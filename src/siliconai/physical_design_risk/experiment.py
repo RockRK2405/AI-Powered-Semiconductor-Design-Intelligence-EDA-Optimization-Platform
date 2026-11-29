@@ -23,8 +23,14 @@ def _lr():
 
 def _hgb(seed: int):
     from sklearn.ensemble import HistGradientBoostingClassifier
+    from sklearn.pipeline import make_pipeline
 
-    return HistGradientBoostingClassifier(random_state=seed)
+    from siliconai.runtime_intelligence.models import DropAllMissing
+
+    # DropAllMissing: scikit-learn 1.9.1's HGB crashes on a column that is entirely missing in
+    # the training rows (as in E1; docs/experiments.md change log). Such a column carries no
+    # information, so the model is unchanged in substance.
+    return make_pipeline(DropAllMissing(), HistGradientBoostingClassifier(random_state=seed))
 
 
 def logo_proba(df: pd.DataFrame, feats: list[str], kind: str, seed: int = 0) -> np.ndarray:
