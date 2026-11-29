@@ -315,6 +315,114 @@ features add anything to a one-number size measure?
   - **Timing and power targets** depend on clock constraints and default activity that differ
     per design. They are secondary for that reason.
 
+## 13. E7 — H7: learned test prioritisation on a simulated RTL regression history (D4)
+
+**Written 2026-11-29, before D4 is collected.** The harness (`verification_intelligence/`) was
+smoke-tested on `counter` and `gen_alu` with 6 commits each. Only that it ran, the test costs and
+the coverage were looked at; no test outcome was inspected. *Status: not yet run.*
+
+**Prior work found at search level (not read in full; the hosts are blocked in this container):**
+- an ASP-DAC 2022 paper on ML-based RTL regression test *selection* from regression, code-change
+  and test history;
+- a hierarchy-aware regression test prioritisation paper for hardware with an APFDc variant
+  (HAPFDc);
+- Luo et al. (ICSME 2018), which found that mutant-based evaluations *overestimate* TCP
+  performance on real faults.
+
+So E7 does not claim to be the first hardware TCP study. It is a reproducible, open, mutation-based
+benchmark with a pre-registered comparison, and research gap G5 is narrowed accordingly.
+
+### D4: the simulated history (labelled `history_origin = simulated_mutation`)
+
+- **Candidate designs**, all single-clock:
+  - generated: `addtree` (inputs 8, width 8), `mac` (lanes 2, width 8), `fifo` (depth 8,
+    width 8), `fsm` (16 states, 2 inputs, 4 outputs, seed 2), `crc` (width 8), `alu` (width 16),
+    `mult` (width 8);
+  - hand-written (`tests/data/rtl`): `counter`, `mac_pipe`, `fsm_seq`, `regfile`, `tree_top`,
+    `alu_case`, `gen_lanes`;
+  - ORFS (pinned image; RTL not committed): `gcd`, `spi`, `uart`, `aes`, `picorv32`,
+    `riscv32i` (core `riscv`), `jpeg`, `dynamic_node`.
+- **Exclusion rules, applied mechanically:** a design is excluded if any of these holds:
+  - its ports are unsupported: not exactly one 1-bit clock, or an inout;
+  - the clean design fails to compile in Icarus;
+  - the Verilator coverage build fails;
+  - it has fewer than 8 valid mutation sites.
+
+  A test whose golden trace differs between 3 clean runs is dropped as nondeterministic.
+- **Suite:** the generic suite of `tbgen.py`, 10–12 tests per design. A test fails if its output
+  trace differs from the clean design's, it times out (limit: 20× its clean time, at least 5 s),
+  or the simulator errors.
+- **Commits:**
+  - Per design, seed 0. Up to **30 buggy commits** draw valid mutation sites *without
+    replacement*: 1 site, or with probability 0.2 two non-overlapping sites.
+  - Then 8 clean commits touch 1–2 site lines without changing anything.
+  - The order is shuffled.
+  - A buggy commit whose mutant does not compile is a build break. It is kept in history and
+    never scored.
+- **Freeze:** D4 v1 is content-hashed with a manifest before E7 runs.
+
+### Prioritisation
+
+- **Unit:** one test run, (commit, test).
+- **Features:** computed only from the design's *earlier* commits and from the clean design.
+  - `cost`: ln(cycles), the test's simulated length. This is also its cost.
+  - `hist_rate`: the test's failure rate over earlier commits (0 with no history), plus
+    `hist_n`, the number of earlier commits.
+  - `last_fail`: whether it failed in the previous commit. `fails_last5`: failures in the last
+    5 commits.
+  - `cov_changed`: the fraction of changed lines the test covers on the clean design (Verilator
+    line + branch points with hits > 0). A changed line with no coverage point (for example a
+    continuous assignment) counts as covered by every test. `cov_any`: whether it covers at
+    least one changed line.
+  - `cofail`: over earlier buggy commits that changed a line within ±2 lines of a line changed
+    now, the fraction in which this test failed. `cofail_n` is the number of such commits;
+    `cofail` is 0 when there are none.
+  - The test's stimulus mode (one-hot).
+- **Orderings:**
+  - **R:** random. Expected APFD as the mean over 200 seeded permutations.
+  - **S:** shortest first.
+  - **H:** `hist_rate` descending.
+  - **CH (the comparator):** `cov_changed` desc, then `hist_rate` desc. This is the strongest
+    non-learned ordering we could name in advance.
+  - **HGB (the primary candidate):** scikit-learn `HistGradientBoostingClassifier` with
+    `max_iter=200`, `learning_rate=0.1`, `random_state=0`, all other parameters default, no
+    tuning. Tests are ordered by P(fail).
+  - **LR (secondary):** logistic regression on standardised features, C = 1.
+  - All ties are broken by cost ascending, then by test name.
+- **Training rows:** every (commit, test) row of the training designs, including clean commits
+  and build breaks; a build break's rows are labelled failing.
+
+### Evaluation
+
+- **Primary split:** leave-one-design-out. Each design is its own group: the generated designs
+  are one per family, and the hand-written and ORFS designs are distinct.
+- **Scored commits:** buggy commits that built and have ≥ 1 failing test.
+- **Primary endpoint:** APFD averaged over all scored commits of the held-out designs. APFD
+  treats each failing test as one fault, as in CI test prioritisation:
+  APFD = 1 − Σ pos_i / (n·m) + 1/(2n), for n tests of which m fail.
+- **Uncertainty:** paired design-level bootstrap (2,000 replicates) of
+  ΔAPFD = APFD(HGB) − APFD(CH).
+- **H7 is supported** only if the 95% CI of ΔAPFD lies entirely above 0.
+- **Secondary (reported, not judged):**
+  1. APFDc with cost = cycles (Elbaum et al., severity 1).
+  2. Every ordering against CH and against R.
+  3. Per-design APFD.
+  4. **Temporal split:** train on the first half of every design's commits, score the second
+     halves.
+  5. **HGB ablations:** without coverage features; without history features (`hist_*`,
+     `last_fail`, `fails_last5`, `cofail*`).
+  6. **Mutation score:** the fraction of buggy commits that some test detects, per design and
+     per operator class.
+  7. Rank of the first failing test.
+- **Threats, acknowledged up front:**
+  - Mutants are not real bugs, and mutant-based TCP results tend to be optimistic (Luo et al.).
+  - Golden-trace tests are stricter than assertion-based checks, so almost any visible change
+    fails some test.
+  - The suites are generic random stimulus, not engineered tests.
+  - About 12 designs pass the rules, so CIs will be wide.
+  - Coverage is measured on the clean design only.
+  - Cost is simulated cycles, not time.
+
 ## Change log
 
 | Date | Change | Reason |
