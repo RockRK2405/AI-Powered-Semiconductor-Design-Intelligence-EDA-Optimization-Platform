@@ -122,10 +122,8 @@ def _valid_sites(
     return valid, len(sites) - len(valid)
 
 
-def plan_commits(
-    sites: list[mutate.Site], n_buggy: int, n_clean: int, seed: int
-) -> list[Commit]:
-    rng = random.Random(seed)
+def plan_commits(sites: list[mutate.Site], n_buggy: int, n_clean: int, seed: int) -> list[Commit]:
+    rng = random.Random(seed)  # noqa: S311 (simulated history, not crypto)
     pool = list(sites)
     rng.shuffle(pool)
     commits: list[Commit] = []
@@ -167,8 +165,14 @@ def _run_commit(args) -> list[dict]:
             outcome[t.name] = (r.outcome, round(r.wall_s, 4))
     shutil.rmtree(work, ignore_errors=True)
     for t in tests:
-        rows.append({"commit": commit.index, "test": t.name, "outcome": outcome[t.name][0],
-                     "wall_s": outcome[t.name][1]})
+        rows.append(
+            {
+                "commit": commit.index,
+                "test": t.name,
+                "outcome": outcome[t.name][0],
+                "wall_s": outcome[t.name][1],
+            }
+        )
     return rows
 
 
@@ -216,8 +220,18 @@ def collect(
     commits = plan_commits(sites, n_buggy, n_clean, seed)
     by_id = {s.id: s for s in sites}
     jobs = [
-        (spec.files, spec.includes, spec.sources, tb, [by_id[i] for i in c.sites], tests, golden,
-         cost, work / f"c{c.index}", c)
+        (
+            spec.files,
+            spec.includes,
+            spec.sources,
+            tb,
+            [by_id[i] for i in c.sites],
+            tests,
+            golden,
+            cost,
+            work / f"c{c.index}",
+            c,
+        )
         for c in commits
         if c.kind == "buggy"
     ]

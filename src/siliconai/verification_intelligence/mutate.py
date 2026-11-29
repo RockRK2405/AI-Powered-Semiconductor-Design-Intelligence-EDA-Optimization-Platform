@@ -128,10 +128,15 @@ def find_sites(file_name: str, text: str, modules: set[str] | None = None) -> li
         if not isinstance(node, syntax.SyntaxNode):
             return
         kind = node.kind.name
-        if kind not in _BINARY and kind not in _UNARY and kind not in (
-            "ConditionalStatement",
-            "IntegerVectorExpression",
-            "IntegerLiteralExpression",
+        if (
+            kind not in _BINARY
+            and kind not in _UNARY
+            and kind
+            not in (
+                "ConditionalStatement",
+                "IntegerVectorExpression",
+                "IntegerLiteralExpression",
+            )
         ):
             return
         if not _in_context(node, modules):

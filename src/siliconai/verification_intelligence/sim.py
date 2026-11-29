@@ -13,7 +13,7 @@ from siliconai.verification_intelligence.tbgen import TestSpec
 
 TB_FILE = "sai_tb.v"
 _FINISH_RE = re.compile(r"\$finish called at|: \$finish|VCD info")
-_METACOMMENT_RE = re.compile(r"/\*\s*verilator[^*]*\*/")
+_METACOMMENT_RE = re.compile(r"/\*\s*verilator[^*]*\*/|//\s*verilator[^\n]*")
 
 
 @dataclass(frozen=True)
@@ -58,9 +58,7 @@ def parse_coverage(text: str, design_files: set[str]) -> dict[str, dict[int, int
         if not raw.startswith("C '"):
             continue
         key, _, count = raw[3:].rpartition("' ")
-        fields = dict(
-            f.split("\x02", 1) for f in key.split("\x01") if f and "\x02" in f
-        )
+        fields = dict(f.split("\x02", 1) for f in key.split("\x01") if f and "\x02" in f)
         f = Path(fields.get("f", "")).name
         if f not in design_files or not fields.get("page", "").startswith(("v_line", "v_branch")):
             continue
