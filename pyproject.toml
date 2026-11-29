@@ -22,7 +22,7 @@ dependencies = [
 dev = ["pytest>=8", "ruff>=0.5"]
 dashboard = ["streamlit>=1.40"]
 rtl = ["pyslang>=12.2,<13"]
-ppa = ["shap>=0.54"]
+ppa = ["shap>=0.48"]  # E6 was run with shap 0.54.1 (Python >= 3.12); 0.48+ supports 3.11
 
 [project.scripts]
 siliconai = "siliconai.cli:main"
