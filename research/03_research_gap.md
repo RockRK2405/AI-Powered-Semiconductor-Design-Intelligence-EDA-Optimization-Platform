@@ -80,8 +80,15 @@ backlog) before we can state them in a paper or README as established.
 ## G5 — Failure-likelihood regression ordering for open RTL test suites
 
 - **Supporting sources:** R62/R63 (coverage-directed selection); R64–R66 (software TCP with APFD).
-- **Gap:** public studies of regression-*failure* prioritization (APFD) on RTL simulation
-  were not found in the first pass.
+- **Gap (narrowed in Phase 6, 2026-11-29):** the first pass found no public studies of
+  regression-*failure* prioritization (APFD) on RTL simulation. A second search found two
+  hardware papers, at search level only (not read; their hosts are blocked here):
+  - ML-based RTL regression test *selection* (R72, ASP-DAC 2022);
+  - hierarchy-aware hardware regression test prioritisation with an APFDc variant (R73).
+
+  So hardware TCP is not new. What remains open is a reproducible, open benchmark with a
+  pre-registered comparison against a strong coverage+history heuristic. R74 warns that
+  mutant-based results tend to be optimistic.
 - **Our approach:** mutation-generated histories on open designs with testbenches; features
   are test history, test–module affinity and the diff touching modules. Ranker is logistic/GBM.
 - **How we test it:** APFD / APFDc against random, failure-rate and shortest-first baselines,

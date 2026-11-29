@@ -102,6 +102,9 @@ Legend: **[P]** peer-reviewed · **[pre]** arXiv preprint / not confirmed peer-r
 | R64 | B. Busjaeger, T. Xie, "Learning for Test Prioritization: An Industrial Case Study," FSE 2016 (industry track) | [P] | https://taoxie.cs.illinois.edu/publications/fse16industry-learning.pdf |
 | R65 | "Test Case Selection and Prioritization Using Machine Learning: A Systematic Literature Review," arXiv 2106.13891 | [P/pre] | https://arxiv.org/abs/2106.13891 |
 | R66 | "Revisiting Machine Learning based Test Case Prioritization for Continuous Integration," arXiv 2311.13413 | [pre] | https://arxiv.org/abs/2311.13413 |
+| R72 | ML-based RTL regression test selection from historical regression, code-change and test data, ASP-DAC 2022, session 4A-3 (authors not recorded; **search level only, not read**: host blocked in this container) | [P] | https://www.aspdac.com/aspdac2022/taoka/pdf/4A-3.pdf |
+| R73 | Hierarchy-aware regression test prioritisation for hardware, with an APFDc variant (HAPFDc) (authors not recorded; **search level only, not read**) | [P] | https://par.nsf.gov/servlets/purl/10563255 |
+| R74 | Q. Luo et al., "Assessing Test Case Prioritization on Real Faults and Mutants," ICSME 2018 (search-level summary: mutant-based TCP evaluations tend to overestimate performance on real faults) | [P] | https://arxiv.org/abs/1807.08823 |
 
 ## H. Uncertainty quantification
 
