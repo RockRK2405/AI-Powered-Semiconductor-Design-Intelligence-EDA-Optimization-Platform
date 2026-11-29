@@ -1,0 +1,258 @@
+# Hand-counted answer key for the Phase 4 RTL feature extractor (TODO P4-01).
+#
+# Method: every value below was counted by hand from the source files in this directory,
+# following the definitions in docs/rtl_features.md. It was written and committed BEFORE the
+# extractor (pyslang, Yosys or Verilator) was run on these designs.
+#
+# If a value later disagrees with a tool, the disagreement is investigated. A value here is
+# changed only if the hand count was wrong. Every such change is logged under `corrections`
+# with the reason; the original value is kept there. Tool limitations are not "corrected":
+# they are listed under `known_tool_differences` in the test and in docs/results_rtl.md.
+#
+# Yosys-only generic synthesis counts (g_*) are not hand-countable and are not in this key.
+
+designs:
+  counter:
+    files: [counter.sv]
+    top: counter
+    ast:
+      loc: 13
+      modules_used: 1
+      instances: 0
+      hier_depth: 1
+      in_ports: 3          # clk, rst, en
+      in_bits: 3
+      out_ports: 2         # q[7:0], wrap
+      out_bits: 9
+      always_ff: 1
+      always_comb: 0
+      cont_assigns: 1
+      ff_bits: 8           # q
+      mem_bits: 0
+      op_addsub: 1         # q + 1'b1
+      addsub_bits: 8       # context: max(8, 1, lhs 8)
+      op_mul: 0
+      mul_bits: 0
+      op_divmod: 0
+      op_shift: 0
+      op_compare: 1        # q == {W{1'b1}}
+      op_logical: 0
+      op_bitwise: 1        # en & (...)
+      op_reduction: 0
+      op_mux: 0
+      if: 2                # if (rst) / else if (en)
+      case: 0
+    yosys: {instances: 0, hier_depth: 1, ff_bits: 8, mem_bits: 0, addsub: 1, mul: 0, divmod: 0, fsm: 0, fsm_states: 0}
+    lint_errors: 0
+
+  mac_pipe:
+    files: [mac_pipe.v]
+    top: mac_pipe
+    ast:
+      loc: 16
+      modules_used: 1
+      instances: 0
+      hier_depth: 1
+      in_ports: 4          # clk, clr, a[7:0], b[7:0]
+      in_bits: 18
+      out_ports: 1         # acc[19:0]
+      out_bits: 20
+      always_ff: 1
+      always_comb: 0
+      cont_assigns: 0
+      ff_bits: 52          # ra 8 + rb 8 + prod 16 + acc 20
+      mem_bits: 0
+      op_addsub: 1         # acc + prod
+      addsub_bits: 20      # context: lhs acc is 20 bits
+      op_mul: 1            # ra * rb
+      mul_bits: 64         # 8 x 8 (self-determined operand widths)
+      op_divmod: 0
+      op_shift: 0
+      op_compare: 0
+      op_logical: 0
+      op_bitwise: 0
+      op_reduction: 0
+      op_mux: 1            # clr ? 20'sd0 : ...
+      if: 0
+      case: 0
+    yosys: {instances: 0, hier_depth: 1, ff_bits: 52, mem_bits: 0, addsub: 1, mul: 1, divmod: 0, fsm: 0, fsm_states: 0}
+    lint_errors: 0
+
+  fsm_seq:
+    files: [fsm_seq.sv]
+    top: fsm_seq
+    ast:
+      loc: 24
+      modules_used: 1
+      instances: 0
+      hier_depth: 1
+      in_ports: 3          # clk, rst_n, din
+      in_bits: 3
+      out_ports: 1         # hit
+      out_bits: 1
+      always_ff: 1
+      always_comb: 1
+      cont_assigns: 1
+      ff_bits: 2           # state (next is written only in always_comb)
+      mem_bits: 0
+      op_addsub: 0
+      addsub_bits: 0
+      op_mul: 0
+      mul_bits: 0
+      op_divmod: 0
+      op_shift: 0
+      op_compare: 1        # state == S_101
+      op_logical: 1        # !rst_n
+      op_bitwise: 0
+      op_reduction: 0
+      op_mux: 4            # one din ? : per case item
+      if: 1
+      case: 1
+    yosys: {instances: 0, hier_depth: 1, ff_bits: 2, mem_bits: 0, addsub: 0, mul: 0, divmod: 0, fsm: 1, fsm_states: 4}
+    lint_errors: 0
+
+  regfile:
+    files: [regfile.v]
+    top: regfile
+    ast:
+      loc: 16
+      modules_used: 1
+      instances: 0
+      hier_depth: 1
+      in_ports: 6          # clk, we, waddr[3:0], wdata[7:0], raddr_a[3:0], raddr_b[3:0]
+      in_bits: 22
+      out_ports: 2         # rdata_a[7:0], rdata_b[7:0]
+      out_bits: 16
+      always_ff: 1
+      always_comb: 0
+      cont_assigns: 2
+      ff_bits: 0           # mem is an unpacked array: counted in mem_bits, not ff_bits
+      mem_bits: 128        # 16 x 8
+      op_addsub: 0
+      addsub_bits: 0
+      op_mul: 0
+      mul_bits: 0
+      op_divmod: 0
+      op_shift: 0
+      op_compare: 0
+      op_logical: 0
+      op_bitwise: 0
+      op_reduction: 0
+      op_mux: 0
+      if: 1
+      case: 0
+    yosys: {instances: 0, hier_depth: 1, ff_bits: 0, mem_bits: 128, addsub: 0, mul: 0, divmod: 0, fsm: 0, fsm_states: 0}
+    lint_errors: 0
+
+  tree_top:
+    files: [tree_top.sv]
+    top: tree_top
+    ast:
+      loc: 31
+      modules_used: 3      # tree_top, sum4, add2
+      instances: 4         # u_sum, u_sum.u0, u_sum.u1, u_sum.u2
+      hier_depth: 3
+      in_ports: 5          # clk, a, b, c, d
+      in_bits: 33
+      out_ports: 1         # s_q[9:0]
+      out_bits: 10
+      always_ff: 1
+      always_comb: 0
+      cont_assigns: 3      # one per add2 instance
+      ff_bits: 10          # s_q
+      mem_bits: 0
+      op_addsub: 3
+      addsub_bits: 28      # u0 9 + u1 9 + u2 10 (context: lhs s is W+1 bits)
+      op_mul: 0
+      mul_bits: 0
+      op_divmod: 0
+      op_shift: 0
+      op_compare: 0
+      op_logical: 0
+      op_bitwise: 0
+      op_reduction: 0
+      op_mux: 0
+      if: 0
+      case: 0
+    yosys: {instances: 4, hier_depth: 3, ff_bits: 10, mem_bits: 0, addsub: 3, mul: 0, divmod: 0, fsm: 0, fsm_states: 0}
+    lint_errors: 0
+
+  alu_case:
+    files: [alu_case.sv]
+    top: alu_case
+    ast:
+      loc: 22
+      modules_used: 1
+      instances: 0
+      hier_depth: 1
+      in_ports: 4          # clk, op[1:0], a[7:0], b[7:0]
+      in_bits: 19
+      out_ports: 3         # y[7:0], zero, parity
+      out_bits: 10
+      always_ff: 1
+      always_comb: 1
+      cont_assigns: 2
+      ff_bits: 8           # y
+      mem_bits: 0
+      op_addsub: 2         # a + b, a - b
+      addsub_bits: 16      # 8 + 8 (lhs r is 8 bits)
+      op_mul: 0
+      mul_bits: 0
+      op_divmod: 0
+      op_shift: 1          # a << b[2:0]
+      op_compare: 1        # y == 8'd0
+      op_logical: 0
+      op_bitwise: 1        # a & b
+      op_reduction: 1      # ^y
+      op_mux: 0
+      if: 0
+      case: 1
+    yosys: {instances: 0, hier_depth: 1, ff_bits: 8, mem_bits: 0, addsub: 2, mul: 0, divmod: 0, fsm: 0, fsm_states: 0}
+    lint_errors: 0
+
+  gen_lanes:
+    files: [gen_lanes.sv]
+    top: gen_lanes
+    ast:
+      loc: 10
+      modules_used: 1
+      instances: 0
+      hier_depth: 1
+      in_ports: 3          # clk, a[15:0], b[15:0]
+      in_bits: 33
+      out_ports: 1         # y[15:0]
+      out_bits: 16
+      always_ff: 4         # one per unrolled generate iteration
+      always_comb: 0
+      cont_assigns: 0
+      ff_bits: 16          # y, counted once at full width although written by 4 blocks
+      mem_bits: 0
+      op_addsub: 0
+      addsub_bits: 0
+      op_mul: 0
+      mul_bits: 0
+      op_divmod: 0
+      op_shift: 0
+      op_compare: 0
+      op_logical: 0
+      op_bitwise: 4        # one ^ per lane
+      op_reduction: 0
+      op_mux: 0
+      if: 0
+      case: 0
+    yosys: {instances: 0, hier_depth: 1, ff_bits: 16, mem_bits: 0, addsub: 0, mul: 0, divmod: 0, fsm: 0, fsm_states: 0}
+    lint_errors: 0
+
+# Lint-gate checks only (no feature counts).
+lint_cases:
+  lint_width:
+    files: [lint_width.v]
+    top: lint_width
+    verdict: warn
+    expect_code_prefix: WIDTH   # Verilator 5 reports WIDTHTRUNC / WIDTHEXPAND
+  lint_syntax:
+    files: [lint_syntax.v]
+    top: lint_syntax
+    verdict: fail
+
+corrections: []
