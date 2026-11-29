@@ -87,3 +87,13 @@ Each item is specific and independently checkable. IDs are stable.
 - [ ] P4-12 FSM detection for table-driven FSMs that Yosys turns into ROMs (run `fsm_detect` before `proc_rom`, or count ROM-fed state registers).
 - [ ] P4-13 OS-level sandbox for the upload path (container, no network) before any untrusted user can submit RTL (Phase 10).
 
+## Phase 5 — PPA baseline (complete 2026-11-29; P5-05…P5-07 open)
+
+- [x] P5-01 Freeze D3 v1 (`d3dae5ee31e05ced`) and pre-register E6 (`docs/experiments.md` §12) before any model.
+- [x] P5-02 `ppa_prediction/` (unit table, BL, hybrid, LOGO runner, SHAP) with tests; `logo_oof` model factory.
+- [x] P5-03 E6 run (`experiments/e6_3f601a94fdbaf60d_d3dae5ee31e05ced.json`): H6 not supported; report [`docs/results_ppa.md`](docs/results_ppa.md).
+- [x] P5-04 ADR-019: BL is the product's area estimate, reported with its measured error.
+- [ ] P5-05 Pre-register "structural features beat BL on power" and test it on design groups not in D1 v2 (needs new designs, as P2-23).
+- [ ] P5-06 Understand why BL underestimates memory-heavy designs (gen_fifo, ethmac): compare generic-synthesis and ORFS mapping of the same memory.
+- [ ] P5-07 Timing features with path structure (logic depth from Yosys `ltp`, or OpenSTA on the generic netlist) before any fmax model.
+

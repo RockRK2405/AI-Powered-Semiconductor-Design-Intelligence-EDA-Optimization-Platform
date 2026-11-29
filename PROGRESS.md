@@ -301,3 +301,28 @@ override conflicts with it. In the image, 20 design configs fix the floorplan (`
 - **Tests:** 302 passed with Docker running (226 before; 76 new: 36 input-safety, 40 feature/lint/CLI). Ruff check and format clean.
 - **Next:** your review, then Phase 5 (PPA baseline: synthesis-level PPA models on the RTL features, leave-design-out vs a linear baseline, SHAP).
 
+## Phase 5 — PPA baseline (complete; your decision 2026-11-29: "ok go with Phase 5")
+
+- **Pre-registered E6** (`docs/experiments.md` §12, commit `2486213`) before any model was fitted on RTL features.
+  - D3 v1 was frozen first (`data/d3/d3_v1.manifest.json`, hash `d3dae5ee31e05ced`).
+  - The code was committed (`3b1d37f`) before the real run.
+- **Built:** `src/siliconai/ppa_prediction/`:
+  - `table.py`: design × platform units; median targets; only `ast_`/`y_`/`g_`/platform features, enforced by a test;
+  - `models.py`: BL = ln(g_cells) + platform; the residual hybrid;
+  - `experiment.py`: LOGO, group bootstrap, ablation, SHAP.
+  - `scripts/run_e6.py`. `logo_oof` now takes a model factory. pyproject extra `ppa` (shap 0.54).
+- **Result (H6 not supported):**
+  - Area MAE (ln): BL 0.354 (median error 25.5%, R² 0.964); hybrid 0.331, ΔMAE −0.022 [−0.167, +0.101], 16 groups.
+  - HGB and RF are significantly *worse* than BL.
+  - By origin: the hybrid helps generated families (0.324 vs 0.377) and hurts real ORFS designs (0.377 vs 0.215). It is better on 6 groups and worse on 10.
+- **Ablation:** without the generic-synthesis counts, area error is 2.0–2.7× higher (AST only: Ridge 0.87, HGB 0.85).
+- **Secondary targets:**
+  - cell count: hybrid − BL −0.045 [−0.105, +0.016];
+  - fmax: nothing beats BL;
+  - **power** (default activity): HGB beats BL, −0.238 [−0.474, −0.022]. This is a lead for a pre-registered test, not a result.
+- **SHAP (descriptive):** HGB is dominated by platform and `g_cells`; the hybrid's residuals by `y_mem_bits`, `ast_in_ports` and `ast_addsub_bits`.
+- **Decision (ADR-019):** the product's PPA estimate is BL, reported with its measured error.
+- **Report:** [`docs/results_ppa.md`](docs/results_ppa.md).
+- **Tests:** 311 passed with Docker running (9 new for E6). Ruff check and format clean.
+- **Next:** your review, then Phase 6 (verification intelligence: mutation harness, D4 simulated regression history, test-prioritisation ranker, APFD vs baselines).
+

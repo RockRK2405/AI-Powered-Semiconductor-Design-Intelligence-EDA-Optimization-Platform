@@ -2,7 +2,7 @@
 
 **AI-Powered Semiconductor Design Intelligence & EDA Optimization Platform**
 
-> **Project status: Phase 4 (RTL intelligence) complete; awaiting review before Phase 5.**
+> **Project status: Phase 5 (PPA baseline) complete; awaiting review before Phase 6.**
 > - Phase 1 delivered a hardened EDA runner, a digest-pinned ORFS Docker wrapper, parsers, a SQLite run registry and a measured pilot ([`data/pilot_phase1/`](data/pilot_phase1/)).
 > - Phase 2 collected dataset D1 v1: 175 successful real ORFS runs, 16 design groups, 5 platforms.
 > - Phase 2 then ran the pre-registered experiments E1–E4 ([`docs/experiments.md`](docs/experiments.md)). **Results ([`docs/results_d1_v1.md`](docs/results_d1_v1.md)):**
@@ -33,6 +33,12 @@
 > - On D1 v2 the extractor completes on 32 of 34 designs.
 > - The technology-independent cell count tracks real ORFS synthesis results with Spearman 0.965.
 > - On real designs the AST and Yosys counts disagree in documented ways: removed constant flops, inferred ROMs, arrays turned into registers. So both feature families are kept.
+>
+> **Phase 5: PPA baseline** ([`docs/results_ppa.md`](docs/results_ppa.md)).
+> - Pre-registered E6: does a model using all RTL features beat a two-term log-linear baseline (Yosys generic cell count + platform) at predicting post-synthesis area on unseen designs? **No.** ΔMAE −0.022, CI [−0.167, +0.101].
+> - The baseline alone has a median error of 25.5%. Pure tree models are significantly worse.
+> - On real designs the baseline beats the learned hybrid outright.
+> - The one lead is power, where structural features did help. It was a secondary target, so it needs its own pre-registered test.
 
 ## What this project is
 
@@ -110,15 +116,16 @@ Set `SILICONAI_ORFS_IMAGE` to the digest above to reproduce our tool versions ex
 | [`DECISIONS.md`](DECISIONS.md) | Architecture decision records |
 | [`PROGRESS.md`](PROGRESS.md) / [`TODO.md`](TODO.md) | Progress log and backlog |
 | [`research/`](research/) | Literature review, existing solutions, gaps, novelty, datasets, toolchain, feasibility, references |
-| [`src/siliconai/`](src/siliconai/) | Package: `eda/` (runner, ORFS wrapper, parsers), `data/` (registry, JSONL exchange, dataset), `sweep/`, `rtlgen/`, `uncertainty/`, `runtime_intelligence/`, `log_intelligence/` (fault injection, Drain, diagnosis, E5), `rtl_intelligence/` (input staging, lint gate, pyslang and Yosys features), `cli.py` |
+| [`src/siliconai/`](src/siliconai/) | Package: `eda/` (runner, ORFS wrapper, parsers), `data/` (registry, JSONL exchange, dataset), `sweep/`, `rtlgen/`, `uncertainty/`, `runtime_intelligence/`, `log_intelligence/` (fault injection, Drain, diagnosis, E5), `rtl_intelligence/` (input staging, lint gate, pyslang and Yosys features), `ppa_prediction/` (E6), `cli.py` |
 | [`tests/`](tests/) | Unit tests + EDA integration tests (marker `eda`); `tests/data/rtl/` holds the hand-checked RTL designs and their answer key |
 | [`sweeps/`](sweeps/) | Sweep specs for datasets D1 and D2 |
 | [`docs/experiments.md`](docs/experiments.md) | Pre-registered protocols for E1–E5 |
 | [`docs/results_d2.md`](docs/results_d2.md) | E5 (log diagnosis) results on D2 v1 |
 | [`docs/rtl_features.md`](docs/rtl_features.md) / [`docs/results_rtl.md`](docs/results_rtl.md) | RTL feature definitions; Phase 4 validation results |
+| [`docs/results_ppa.md`](docs/results_ppa.md) | E6 (PPA from RTL features) results |
 | [`docs/results_d1_v1.md`](docs/results_d1_v1.md) / [`experiments/`](experiments/) | E1–E4 results on D1 v1 and the raw experiment records |
 | [`data/d1/`](data/d1/) | D1 run registry (JSONL), per-chunk logs, frozen `d1_v1.parquet` + manifest, `corrections.jsonl` |
-| [`data/d3/`](data/d3/) | RTL feature table for the D1 v2 designs (`rtl_features_d1v2.jsonl`; ORFS RTL itself is not committed) |
+| [`data/d3/`](data/d3/) | RTL feature table for the D1 v2 designs, frozen as D3 v1 (`d3_v1.manifest.json`; ORFS RTL itself is not committed) |
 | [`data/d2/`](data/d2/) | D2 fault-injection corpus: run records, per-chunk logs, frozen manifest; dev-design probes; natural D1 failures with labels |
 | [`scripts/`](scripts/) | Pilot, probe, chunk runner, dataset freeze, experiment runner |
 | [`data/pilot_phase1/`](data/pilot_phase1/) | Measured pilot results (CSV + report), regenerable with `scripts/pilot_report.py` |

@@ -1,6 +1,6 @@
 # Project Explanation (living document; only describes what actually exists)
 
-## 30-second version (as of Phase 4)
+## 30-second version (as of Phase 5)
 
 > SiliconAI is an ML layer on top of the open-source OpenROAD chip-design flow. It predicts how
 > long each stage of a chip-implementation run will take, with calibrated uncertainty, and it is
@@ -25,6 +25,10 @@
 > Phase 4 extracts RTL features with pyslang and Yosys behind a Verilator lint gate. I validated it
 > against 245 values I had counted by hand before writing the code: all match. On real designs I
 > documented where the source-level and hardware-level counts disagree, and why.
+>
+> Phase 5 asked whether those features predict post-synthesis area on unseen designs better than
+> a two-term baseline (generic cell count + platform). They don't: the baseline's median error is
+> 25%, and the learned models either tie it or are worse, especially on real designs.
 
 ## Why the project exists (research-backed)
 
@@ -154,8 +158,37 @@ All from the 16-run pilot on a 4-vCPU cloud VM (`data/pilot_phase1/`). **Quote o
   - Every tool runs out of process with a timeout and a memory limit.
   - What's still missing is an OS-level sandbox for the upload path. I list it as a known risk.
 
+## Phase 5 — what I built and what I found (PPA baseline)
+
+- **The question:** can RTL features predict post-synthesis area on designs the model has never
+  seen, better than a two-term baseline: ln(cells after a quick technology-independent Yosys
+  synthesis) + platform?
+- **Integrity steps:**
+  - I froze the feature table and pre-registered the test (E6) before fitting anything.
+  - I committed the code before the real run.
+  - I disclosed that Phase 4 had already shown me the cell-count correlation that motivated the
+    baseline.
+- **The answer is no:**
+  - The learned hybrid's improvement was −0.022 on the ln scale, CI [−0.167, +0.101], over 16
+    design groups.
+  - Gradient boosting and random forests were significantly *worse* than the baseline.
+  - The baseline's median error is 25.5%, with slope 0.97: area is almost proportional to the
+    generic cell count.
+- **The useful findings:**
+  - The learned model helps generated families and hurts real designs (MAE 0.377 vs 0.215 on
+    ORFS designs).
+  - Without the generic synthesis step, errors are 2.0–2.7× larger.
+  - Power, a secondary target, is the one place structural features helped. That is now a
+    hypothesis for new data, not a claim.
+
 ## Likely questions
 
+- *So your PPA model is just a linear regression?* Yes, and that is the result. I pre-registered
+  the comparison, and the learned models didn't beat it on unseen designs; on real designs they
+  were worse. Published RTL→PPA work uses ~90 designs and graph models. With 16 design groups,
+  the honest product is the simple model plus its measured error, and a list of what would need
+  to change (more design families, path-level timing features) before a learned model could earn
+  its place.
 - *Why both pyslang and Yosys?* They answer different questions. pyslang tells you what the
   designer wrote, Yosys what hardware will be built. On real designs they disagree (22/32
   designs on flip-flop bits), and the reasons are specific: constant flops removed, ROMs

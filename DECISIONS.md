@@ -230,3 +230,24 @@ Status values: **Proposed** (awaiting your review) · **Accepted** · **Supersed
     constant flops, infers ROMs and turns arrays into registers. Both families are kept, and
     the disagreements are documented, not reconciled.
   - The upload path still lacks an OS-level sandbox (P4-13).
+
+## ADR-019 — The PPA estimate is the log-linear size baseline, not a learned model
+- **Status:** Accepted (Phase 5, 2026-11-29). Based on E6 (`docs/results_ppa.md`).
+- **Context:** E6 compared four models against BL on unseen design groups:
+  - BL: ln(area) from ln(Yosys generic cell count) and platform;
+  - the residual hybrid, Ridge, RF and HGB, using all RTL features.
+- **Findings:**
+  - No model beat BL significantly. Pure tree models were significantly worse.
+  - On real ORFS designs, BL's MAE is 0.215 against the hybrid's 0.377.
+- **Choice:**
+  - Area and cell count are estimated with BL, and the estimate is reported with its measured
+    error: median 25.5% on unseen designs, larger for memory-heavy designs.
+  - No fmax estimate is offered. Nothing beat BL, and BL was barely better than the platform
+    median.
+  - Power is not offered until a pre-registered test on new designs confirms the secondary
+    finding (structural features beat BL on a default-activity power proxy). See TODO P5-05.
+- **Trade-offs:**
+  - BL ignores design structure, so it cannot tell two designs of equal generic size apart.
+  - It needs a Yosys generic synthesis, which takes seconds to a minute on the D1 designs;
+    AST-only estimates are 2.0–2.7× worse (E6 ablation).
+

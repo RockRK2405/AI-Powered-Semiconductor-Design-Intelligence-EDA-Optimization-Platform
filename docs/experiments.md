@@ -242,7 +242,7 @@ Code: `src/siliconai/log_intelligence/` (`faults.py`, `corpus.py`, `logs.py`, `r
 ## 12. E6 — H6: PPA from RTL features on unseen designs (D1 v2 × D3 v1)
 
 **Written 2026-11-29, before any model was fitted on RTL features and before any PPA target was
-looked at against them.** What was already seen is disclosed under *Threats*.
+looked at against them.** What was already seen is disclosed under *Threats*. *Status: run on frozen D1 v2 × D3 v1 with no deviations (`experiments/e6_3f601a94fdbaf60d_d3dae5ee31e05ced.json`). H6 not supported: ΔMAE −0.022 [−0.167, +0.101]. See [`results_ppa.md`](results_ppa.md).*
 
 PPA prediction is a platform feature here, not a research claim (`research/04` lists RTL→PPA as
 mature, with GNN state of the art). E6 asks a narrower, practical question: do structural RTL
