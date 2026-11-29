@@ -360,6 +360,10 @@ benchmark with a pre-registered comparison, and research gap G5 is narrowed acco
   - A buggy commit whose mutant does not compile is a build break. It is kept in history and
     never scored.
 - **Freeze:** D4 v1 is content-hashed with a manifest before E7 runs.
+- **Clarification, before any collection (logged in the change log):** mutation sites are taken
+  only from modules instantiated under the top. Otherwise unused modules, such as aes's inverse
+  cipher, would give mutants that no test can detect. pyslang elaborates with `SYNTHESIS`
+  defined, as in Phase 4.
 
 ### Prioritisation
 
@@ -433,3 +437,5 @@ benchmark with a pre-registered comparison, and research gap G5 is narrowed acco
 | 2026-11-24 (before any data or result) | §6: E3 uses HGB with fixed hyperparameters (learning_rate 0.1, max_leaf_nodes 15, min_samples_leaf 5) and CQR uses the same settings with quantile loss | Keeps E3's nested group-OOF calibration affordable; E3 is about calibration, not accuracy |
 | 2026-11-25 (first E1 attempt crashed before producing any number) | HGB models drop feature columns that are entirely missing in the training rows (`DropAllMissing`) | scikit-learn 1.9.1's HGB crashes while binning an all-NaN column, which happens when a LOGO fold's training groups never report some metric. The column carries no information, so the model is unchanged in substance |
 | 2026-11-25 (after E4 ran) | E4's secondary comparison against "abstaining on the widest conformal intervals" was not implemented | Group-OOF intervals have constant width, so the comparison is degenerate for method (ii); it was not part of the H4 criterion. Reported as a deviation; TODO P2-20 |
+| 2026-11-29 (E7, before D4 collection) | Mutation sites are restricted to modules instantiated under the top | Sites in unused modules (e.g. aes's inverse cipher) give mutants that no test can detect. No D4 data existed yet |
+
