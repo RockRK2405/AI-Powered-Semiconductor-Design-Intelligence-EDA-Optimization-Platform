@@ -74,7 +74,13 @@ def verdict(messages: list[LintMessage], exit_code: int | None) -> str:
     return "warn" if messages else "pass"
 
 
-def lint(staged: StagedDesign, work: Path, top: str | None = None, timeout_s: float = 60):
+def lint(
+    staged: StagedDesign,
+    work: Path,
+    top: str | None = None,
+    timeout_s: float = 60,
+    memory_mb: int = 4096,
+):
     # Synthesis view, as for the other tools: SYNTHESIS defined, delays (#1) ignored.
     argv = [VERILATOR, "--lint-only", "-Wall", "-Wno-fatal", "--no-timing", "-DSYNTHESIS", "-I."]
     if top:
@@ -83,7 +89,12 @@ def lint(staged: StagedDesign, work: Path, top: str | None = None, timeout_s: fl
         argv += ["--top-module", top]
     argv += list(staged.sources)
     tr = run_tool(
-        argv, cwd=staged.root, log_path=Path(work) / "lint.log", timeout_s=timeout_s, measure=False
+        argv,
+        cwd=staged.root,
+        log_path=Path(work) / "lint.log",
+        timeout_s=timeout_s,
+        measure=False,
+        address_space_limit_mb=memory_mb,
     )
     text = tr.log_path.read_text(errors="replace")
     msgs = parse_output(text, strip=str(staged.root) + "/")

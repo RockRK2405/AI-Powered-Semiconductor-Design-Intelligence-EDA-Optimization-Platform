@@ -127,7 +127,7 @@ Each item is specific and independently checkable. IDs are stable.
 - [x] P8-02 `decision/`: scheduler simulator, request policies, E9 runner, tests.
 - [x] P8-03 E9 run: H9 supported; report `docs/results_decision.md`.
 - [x] P8-04 Decision engine with evidence-tagged recommendations and abstention; CLI `siliconai advise`; ADR-022.
-- [ ] P8-05 Pre-register the per-resource level (90% vs 95%) on *total* GB·h and turnaround, on new runs (D1 v3 or a clock sweep).
+- [ ] P8-05 Pre-register the per-resource level (90% vs 95%) on *total* GB·h and turnaround, on new runs (D1 v3 or a clock sweep). Include the pre-run variant (generic cells at 95%) that the app uses and E9 did not simulate.
 - [ ] P8-06 Evaluate the engine's support-based abstention (unseen platform or size range) in the simulator, against no abstention.
 - [ ] P8-07 A richer scheduler: queueing, CPU allocation and per-stage requests (resubmitting only the failed stage).
 
@@ -142,3 +142,15 @@ Each item is specific and independently checkable. IDs are stable.
 - [ ] P9-07 A triage tool (rules-first diagnosis of a D2 or natural failure), with its log lines as data and prompt-injection tests.
 - [ ] P9-08 Prompt caching for the stable system prompt and tool list (verify `cache_read_input_tokens` once runs are approved).
 
+## Phase 10 — Unified app (built 2026-11-29; local use only; P10-05…P10-10 open)
+
+- [x] P10-01 Shared service (`app/service.py`): validation, analysis, predictions with evidence and abstention, SQLite history, HTML report.
+- [x] P10-02 FastAPI API (`app/api.py`) and `siliconai serve`; dashboard tabs Analyse RTL and History over the same service.
+- [x] P10-03 End-to-end test (upload RTL → predictions with intervals → report → history) and security tests (types, names, includes, system tasks, sizes, chunked uploads, cross-site POST, Host allowlist, busy server, hidden errors, escaping).
+- [x] P10-04 `docs/app.md` (security measures and limitations), `.streamlit/config.toml`, ADR-024.
+- [ ] P10-05 Authentication and per-user history before any shared deployment (choose the deployment target first: lab server, SSO, API tokens).
+- [ ] P10-06 A job queue for large designs (the request currently holds its connection up to the tool timeouts).
+- [ ] P10-07 Rate limiting and a history retention policy.
+- [ ] P10-08 TLS (or a reverse proxy) for anything beyond localhost.
+- [ ] P10-09 Run the tools in the OS-level sandbox of P4-13 (container without network, read-only root, a non-root user).
+- [ ] P10-10 Run the copilot (Phase 9) from the app, once E10 has been run and approved.

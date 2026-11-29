@@ -1,6 +1,6 @@
 # Project Explanation (living document; only describes what actually exists)
 
-## 30-second version (as of Phase 9)
+## 30-second version (as of Phase 10)
 
 > SiliconAI is an ML layer on top of the open-source OpenROAD chip-design flow. It predicts how
 > long each stage of a chip-implementation run will take, with calibrated uncertainty, and it is
@@ -49,6 +49,13 @@
 > Phase 9 added a Claude-based copilot that may only answer from tool-returned facts, with every
 > number checked by code against its citations. It's built and tested against a stub model. I
 > haven't spent money evaluating it yet, so I make no accuracy claim.
+>
+> Phase 10 put it together as an app. You upload Verilog and get a lint verdict, features, and
+> memory, time and area predictions with their evidence, all before any flow runs. Behind it is
+> one service, with a FastAPI API and a Streamlit dashboard on top. It treats uploads as hostile:
+> type, size and include checks, refused file-access system tasks, tools with timeouts and memory
+> caps, and defences against the browser attacks that hit unauthenticated local servers. It is
+> explicitly local-only, and the docs list what it would need before anyone else could use it.
 
 ## Why the project exists (research-backed)
 
@@ -270,7 +277,42 @@ All from the 16-run pilot on a 4-vCPU cloud VM (`data/pilot_phase1/`). **Quote o
 - **What I can't claim:** accuracy. The evaluation is pre-registered (accuracy CI lower bound
   ≥ 0.80, grounding ≥ 0.95), but the user hasn't approved API spend yet, so it hasn't run.
 
+## Phase 10 — what I built (unified app)
+
+- **One service, two front ends:** `app/service.py` does validation, analysis, predictions and
+  history. The FastAPI API and the Streamlit tabs are thin layers over it, so they cannot drift
+  apart on checks.
+- **The end-to-end test:** upload RTL → lint → features → memory and time requests with
+  intervals → area → JSON and HTML report → history. It runs the real tools.
+- **What testing found:**
+  - The dashboard crashed when the same report was open in two tabs (a duplicate widget id). I
+    saw it in a screenshot, not a unit test, and added a regression test.
+  - The dashboard cached the service process-wide, so a test got another test's database.
+  - The lint gate had no memory cap, although the docstring said every tool had one. I fixed
+    the code to match the claim, and re-extracted all 34 D1 designs to confirm nothing changed.
+  - The area model extrapolated silently for a design far below the training range, while the
+    memory and time requests abstained for the same design. Now one support check drives all
+    three.
+  - My docstring said the pre-run requests were "E9's CONF_PRE". They aren't exactly: E9 tested
+    90% from RTL and 95% after synthesis, and the app combines 95% with RTL. The report now says
+    so.
+- **Security for a local server:** no auth, so it binds to localhost. That alone isn't enough:
+  a web page can POST to `127.0.0.1` (blocked by the `Origin` check), DNS rebinding can make a
+  hostile domain look same-origin (blocked by the Host allowlist), and a chunked upload skips a
+  Content-Length cap (Content-Length is now required).
+
 ## Likely questions
+
+- *Is your app secure?* For one user on their own machine, I think it is reasonable, and I can
+  name each measure and its test. For anything shared, no: there is no authentication, TLS, rate
+  limiting or OS-level sandbox for the EDA tools. Those are listed as limitations, not hidden.
+  The biggest residual risk is a parser bug in Yosys, Verilator or pyslang triggered by crafted
+  RTL, because the tools run as the server's user.
+
+- *Why synchronous analysis instead of a job queue?* Small designs finish in seconds, and a
+  queue adds moving parts (worker, state, retries) with no current user to justify them. I capped
+  concurrency so it can't be overwhelmed, and kept the report format independent of how it is
+  produced, so a queue can be added later.
 
 - *How do you stop an LLM copilot from making things up?* It can only cite facts that tools
   returned in the same conversation, and code checks every number against those facts. What it

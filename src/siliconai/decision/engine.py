@@ -74,7 +74,17 @@ class ResourceAdvisor:
     GB·h, against 16.1% kills at 0.10. That choice comes from E9's secondary results.
     """
 
-    def __init__(self, table: pd.DataFrame, dataset_hash: str, alpha: float = 0.05) -> None:
+    def __init__(
+        self,
+        table: pd.DataFrame,
+        dataset_hash: str,
+        alpha: float = 0.05,
+        size_label: str = "synthesis cells",
+    ) -> None:
+        """``size_label`` names the size input in texts: "synthesis cells" after synthesis, or
+        "generic cells" before any run, when the table's size column holds D3's ``g_cells``
+        (the inputs of E9's CONF_PRE)."""
+        self.size_label = size_label
         self.table = table.reset_index(drop=True)
         self.dataset_hash = dataset_hash
         self.alpha = alpha
@@ -86,13 +96,14 @@ class ResourceAdvisor:
         row.update({f"plat__{p}": float(platform == p) for p in PLATFORMS})
         return pd.DataFrame([row])
 
-    def _abstain_reason(self, platform: str, synth_cells: float) -> str | None:
+    def support_reason(self, platform: str, synth_cells: float) -> str | None:
+        """Why a design is outside the training support, or None if it is inside."""
         if platform not in self.size_range.index:
             return f"platform {platform!r} has no training runs"
         lo, hi = self.size_range.loc[platform]
         if not lo / SIZE_MARGIN <= synth_cells <= hi * SIZE_MARGIN:
             return (
-                f"{synth_cells:.0f} synthesis cells is outside the {platform} training range "
+                f"{synth_cells:.0f} {self.size_label} is outside the {platform} training range "
                 f"({lo:.0f}-{hi:.0f}, x{SIZE_MARGIN:g} margin)"
             )
         return None
@@ -103,7 +114,7 @@ class ResourceAdvisor:
             Evidence("dataset", f"D1 v2 {self.dataset_hash}", f"{len(self.table)} runs"),
             Evidence("experiment", "E9", "docs/results_decision.md"),
         )
-        reason = self._abstain_reason(platform, synth_cells)
+        reason = self.support_reason(platform, synth_cells)
         out = []
         for topic, col, unit in (
             ("memory_request", "ln_peak_gb", "GB"),
@@ -137,7 +148,7 @@ class ResourceAdvisor:
                     unit,
                     (point, value),
                     (
-                        Evidence("model", "B1: ln y ~ ln(synth cells) + platform"),
+                        Evidence("model", f"B1: ln y ~ ln({self.size_label}) + platform"),
                         Evidence(
                             "model", "one-sided group-out-of-fold conformal", f"alpha={self.alpha}"
                         ),
@@ -180,8 +191,31 @@ def timing_after_floorplan(floorplan_wns: float, period: float) -> Recommendatio
     )
 
 
-def area_estimate(bl_model, platform: str, g_cells: float, dataset_hash: str) -> Recommendation:
-    """ADR-019: BL on the generic cell count, reported with its measured error."""
+def area_estimate(
+    bl_model, platform: str, g_cells: float, dataset_hash: str, outside: str | None = None
+) -> Recommendation:
+    """ADR-019: BL on the generic cell count, reported with its measured error.
+
+    ``outside`` is the reason the design is outside the training support (from
+    :meth:`ResourceAdvisor.support_reason`). Then the estimate abstains and gives no number:
+    unlike a resource request, there is no safe fallback value for area.
+    """
+    common = (
+        Evidence("model", "BL: ln area ~ ln g_cells + platform"),
+        Evidence("dataset", f"D1 v2 x D3 {dataset_hash}"),
+        Evidence("experiment", "E6", "docs/results_ppa.md"),
+        Evidence("decision", "ADR-019"),
+    )
+    if outside is not None:
+        return Recommendation(
+            "area_estimate",
+            "ABSTAIN",
+            f"Insufficient evidence ({outside}). No area estimate: the model would extrapolate.",
+            None,
+            "um^2",
+            None,
+            (Evidence("rule", "abstain outside the training support"), *common),
+        )
     row = pd.DataFrame(
         [{"g_cells": float(g_cells), **{f"plat__{p}": float(platform == p) for p in PLATFORMS}}]
     )
@@ -194,12 +228,7 @@ def area_estimate(bl_model, platform: str, g_cells: float, dataset_hash: str) ->
         area,
         "um^2",
         None,
-        (
-            Evidence("model", "BL: ln area ~ ln g_cells + platform"),
-            Evidence("dataset", f"D1 v2 x D3 {dataset_hash}"),
-            Evidence("experiment", "E6", "docs/results_ppa.md"),
-            Evidence("decision", "ADR-019"),
-        ),
+        common,
     )
 
 

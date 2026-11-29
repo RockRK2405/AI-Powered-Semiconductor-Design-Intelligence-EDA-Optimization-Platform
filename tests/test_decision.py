@@ -120,6 +120,8 @@ def test_timing_rule_test_order_and_area_recommendations():
     bl = LogLinearSize().fit(x, np.log([50.0, 500.0, 5000.0]))
     est = area_estimate(bl, "nangate45", 2000.0, "synthetic")
     assert est.status == "PREDICTED" and est.value == pytest.approx(1000.0, rel=1e-6)
+    out = area_estimate(bl, "nangate45", 5.0, "synthetic", outside="5 cells is outside")
+    assert out.status == "ABSTAIN" and out.value is None and "outside" in out.text
 
 
 def test_diagnosis_wraps_rules_first_triage_with_log_evidence():

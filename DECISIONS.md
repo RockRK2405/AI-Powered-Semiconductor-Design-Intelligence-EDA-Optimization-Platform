@@ -343,3 +343,40 @@ Status values: **Proposed** (awaiting your review) · **Accepted** · **Supersed
   - The tools cover frozen data only (no log access yet).
   - Until E10 runs, the copilot's real accuracy is unknown.
 
+
+## ADR-024 — Unified app: one service behind FastAPI and the dashboard, local-only by design
+- **Status:** Accepted (Phase 10, 2026-11-29).
+- **Context:**
+  - Phase 10 joins the parts into an app: upload RTL → lint → features → predictions with
+    intervals → report, with a history.
+  - The master prompt's security rules apply in full: validate uploads, restrict types and
+    sizes, never execute uploads, treat RTL as untrusted, safe subprocesses with timeouts,
+    generic errors, no secrets in the repository, separate test and development data.
+  - There is no user management, and no deployment target has been chosen.
+- **Choice:**
+  - **One service** (`app/service.py`) does validation, analysis, predictions and history. The
+    FastAPI API (`app/api.py`) and the Streamlit tabs are thin front ends over it, so both
+    enforce the same checks.
+  - **Synchronous analysis** within a request, with at most 2 analyses at once (503 beyond).
+    Small designs take seconds. A job queue can come later without changing the report format.
+  - **Predictions are the validated ones only:** B1 + conformal requests (E9) and BL area
+    (E6), each with its evidence. A single support check makes all three abstain for an unseen
+    platform or size. Area gives no number when it abstains.
+  - **The 95% request level** (ADR-022) is kept for the pre-run requests too. E9 tested 90%
+    from RTL and 95% after synthesis, but not this combination; that is written in every
+    report and in `docs/app.md`.
+  - **History:** SQLite in its own file (`SILICONAI_APP_DB`). It stores the report and an input
+    digest, never the uploaded RTL, and it never feeds a model.
+  - **Local-only security posture:** no authentication, so both servers bind to 127.0.0.1.
+    Against browser attacks on a local server, unsafe requests are checked: a cross-site
+    `Origin` gets 403, an unknown `Host` gets 400 (DNS rebinding), and a missing
+    `Content-Length` gets 411 (an unbounded chunked spool).
+- **Alternatives rejected:**
+  - **Separate API and dashboard logic:** two sets of checks would drift.
+  - **Storing uploads for re-analysis:** a privacy and storage risk with no current use.
+  - **Adding authentication now:** an access model needs a deployment target, and there isn't
+    one (P10-05).
+- **Trade-offs:**
+  - Not deployable beyond one machine as is. There is no authentication, TLS, rate limiting,
+    OS-level sandbox for the tools (P4-13), or job queue. `docs/app.md` lists these
+    limitations.

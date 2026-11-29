@@ -253,6 +253,25 @@ def cmd_ask(args: argparse.Namespace, client=None) -> int:
     return 0 if result.stop == "answered" else 1
 
 
+def cmd_serve(args: argparse.Namespace) -> int:
+    """Run the HTTP API (Phase 10). Binds to 127.0.0.1 unless --host is given: no auth."""
+    try:
+        import uvicorn
+
+        from siliconai.app.api import create_app
+    except ImportError:
+        print("the API needs its extra: pip install -e '.[app,rtl]'")
+        return 2
+    if args.host not in ("127.0.0.1", "localhost"):
+        print(
+            f"warning: binding to {args.host}; the API has no authentication (docs/app.md). "
+            "Requests are answered only for the hosts in SILICONAI_APP_ALLOWED_HOSTS "
+            "(default 127.0.0.1,localhost)."
+        )
+    uvicorn.run(create_app(), host=args.host, port=args.port, log_level="info")
+    return 0
+
+
 def cmd_runs(settings: Settings) -> int:
     with Registry(settings.db_path) as reg:
         print(f"{'run_id':40s} {'stage':10s} {'wall_s':>9s} {'cpu_s':>9s} {'peak_MB':>8s}")
@@ -307,6 +326,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     rtl.add_argument("files", type=Path, nargs="+", help=".v/.sv sources and .vh/.svh headers")
     rtl.add_argument("--top", default=None, help="top module (inferred when unique)")
     rtl.add_argument("--no-generic", action="store_true", help="skip generic synthesis")
+    srv = sub.add_parser("serve", help="run the HTTP API (local; no authentication)")
+    srv.add_argument("--host", default="127.0.0.1")
+    srv.add_argument("--port", type=int, default=8000)
     ask_p = sub.add_parser("ask", help="ask the copilot (paid API call; needs credentials)")
     ask_p.add_argument("question")
     adv = sub.add_parser("advise", help="resource requests and timing risk for a new run (JSON)")
@@ -342,6 +364,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return cmd_advise(args)
     if args.command == "ask":
         return cmd_ask(args)
+    if args.command == "serve":
+        return cmd_serve(args)
     parser.error(f"unknown command {args.command}")
     return 2
 

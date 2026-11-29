@@ -475,3 +475,49 @@ override conflicts with it. In the image, 20 design configs fix the floorplan (`
   app: FastAPI + Streamlit pages, uploads, history; E2E test "upload RTL → prediction with
   interval → report").
 
+
+## Phase 10 — Unified app (built; your decision 2026-11-29: "ok go with Phase 10")
+
+- **Built:**
+  - `src/siliconai/app/service.py`: one service for validation, analysis, predictions, history
+    and the HTML report;
+  - `src/siliconai/app/api.py`: FastAPI. `POST /analyses`, `GET /analyses`, `GET /analyses/{id}`
+    and `/report`, `/health`; started with `siliconai serve`;
+  - dashboard tabs **Analyse RTL** and **History** over the same service;
+  - the `app` extra; `.streamlit/config.toml`; `docs/app.md`; ADR-024.
+- **Acceptance test (passes, real tools):** upload `alu_case.sv` → lint pass → memory and time
+  requests with intervals and E9 evidence → area estimate → JSON and HTML report → history.
+- **Security** (master-prompt rules; `docs/app.md` maps each to its measure):
+  - types, names, sizes, includes and file-access system tasks checked; uploads never executed
+    or stored;
+  - tools with timeouts and memory caps;
+  - generic 500s with an error id;
+  - CSP on reports;
+  - a concurrency cap (503);
+  - for a local server without authentication: cross-site POSTs refused, a Host allowlist (DNS
+    rebinding), Content-Length required (chunked uploads would otherwise spool without a cap);
+  - both servers bind to localhost.
+- **Found and fixed during the phase:**
+  - **Dashboard crash** (a duplicate widget id) when the same report was open in Analyse and
+    History. I saw it in the screenshot and fixed it; the History tab is now tested.
+  - **Process-wide service cache:** a test got another test's database. The service is now
+    keyed by its configuration, and the models are cached once.
+  - **Lint gate without a memory cap,** contrary to the docstring. A 4 GiB cap is added. All 34
+    D1 designs were re-extracted: features, lint verdicts and digests are identical.
+  - **Area extrapolated silently** where memory and time abstained (28 cells on sky130hd,
+    training range 181–10453). Now one support check drives all three, and area abstains with
+    no number.
+  - **Overstated evidence:** I had written that the pre-run requests were "E9's CONF_PRE". E9
+    ran CONF_PRE at 90%; the app uses 95% (ADR-022). Reports, docs and the ADR now say this
+    combination was not simulated; P8-05 covers it.
+- **Live checks** (`siliconai serve` + curl):
+  - health 200; rebinding Host 400; cross-site POST 403; chunked POST 411;
+  - upload 200 with abstention outside support;
+  - report 200 with CSP, nosniff and no-referrer;
+  - no errors in the server log.
+- **Limitations (not mitigated):** no authentication, TLS, rate limiting, OS-level sandbox or
+  job queue; single process, SQLite. Local use only. TODO P10-05…P10-10.
+- **Tests:** 368 passed (`-m "not eda"`), including 20 app tests and 3 dashboard tests; the app, dashboard, decision and RTL tests also pass on Python 3.11 with CI's extras (111). Ruff
+  clean.
+- **Next:** your review. Then Phase 11 (deployment and validation: Docker, CI, a demo, a
+  fresh-clone reproduction of a headline experiment), or E10 if you approve a budget.

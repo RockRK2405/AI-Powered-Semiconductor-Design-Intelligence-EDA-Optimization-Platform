@@ -2,7 +2,7 @@
 
 **AI-Powered Semiconductor Design Intelligence & EDA Optimization Platform**
 
-> **Project status: Phase 9 (copilot) built; its evaluation is pre-registered but not run (no paid API calls approved). Awaiting review.**
+> **Project status: Phase 10 (unified app) built for local, single-user use. The Phase 9 copilot's evaluation is pre-registered but not run (no paid API calls approved). Awaiting review.**
 > - Phase 1 delivered a hardened EDA runner, a digest-pinned ORFS Docker wrapper, parsers, a SQLite run registry and a measured pilot ([`data/pilot_phase1/`](data/pilot_phase1/)).
 > - Phase 2 collected dataset D1 v1: 175 successful real ORFS runs, 16 design groups, 5 platforms.
 > - Phase 2 then ran the pre-registered experiments E1–E4 ([`docs/experiments.md`](docs/experiments.md)). **Results ([`docs/results_d1_v1.md`](docs/results_d1_v1.md)):**
@@ -60,6 +60,12 @@
 > - A Claude tool-use agent (`claude-opus-5-5`) that answers only from SiliconAI's own data. Every sentence carries a tag and citations, which plain code then checks: the citations must exist, and the numbers must match.
 > - It comes with a 44-question gold set generated from the data. It is tested end to end with a stub model.
 > - The real evaluation (E10) is pre-registered and waiting for an API budget.
+>
+> **Phase 10: unified app** ([`docs/app.md`](docs/app.md)).
+> - Upload Verilog, through the API (`siliconai serve`) or the dashboard. You get a lint verdict, features, and memory, time and area predictions with intervals and evidence before any flow runs, plus a stored HTML/JSON report.
+> - Outside the training support, all three predictions abstain.
+> - Uploads are treated as hostile: type, size and include checks; file-access system tasks refused; no execution; tools with timeouts and memory caps; generic errors; defences against cross-site and DNS-rebinding requests to the local server.
+> - **Local-only:** there is no authentication, TLS or OS-level sandbox yet. These are listed as limitations.
 
 ## What this project is
 
@@ -108,14 +114,37 @@ The command prints JSON recommendations: a memory request, a time limit, and the
 after floorplan. Each comes with its status and evidence. See
 [`docs/results_decision.md`](docs/results_decision.md).
 
-## Dashboard
+## App: API and dashboard (Phase 10)
+
+The analysis needs Yosys and Verilator on `PATH`.
 
 ```bash
-pip install -e ".[dev,dashboard]"
+pip install -e ".[rtl,app,dashboard]"
+```
+
+Start the HTTP API on 127.0.0.1:8000 (`/docs` for the interactive API):
+
+```bash
+siliconai serve
+```
+
+Start the dashboard on 127.0.0.1:8501:
+
+```bash
 streamlit run dashboard/app.py
 ```
 
-It is read-only and runs on the committed data: the D1 registry snapshot and the frozen D2 v1 corpus.
+The dashboard has five tabs:
+
+- **Runs**, **Predict an unseen design** and **Diagnose a failed run** read the committed data:
+  the D1 registry snapshot and the frozen D2 v1 corpus.
+- **Analyse RTL** and **History** share the API's service: upload RTL, get predictions and a
+  report, and reopen past analyses.
+
+Endpoints, report format, configuration, security measures and **security limitations** are in
+[`docs/app.md`](docs/app.md).
+
+![Analyse RTL: lint pass, memory and time requests with intervals, area estimate, notes and an HTML report download](docs/img/dashboard_analyse.png)
 
 | Predict an unseen design | Diagnose a failed run |
 |---|---|
@@ -147,7 +176,7 @@ Set `SILICONAI_ORFS_IMAGE` to the digest above to reproduce our tool versions ex
 | [`DECISIONS.md`](DECISIONS.md) | Architecture decision records |
 | [`PROGRESS.md`](PROGRESS.md) / [`TODO.md`](TODO.md) | Progress log and backlog |
 | [`research/`](research/) | Literature review, existing solutions, gaps, novelty, datasets, toolchain, feasibility, references |
-| [`src/siliconai/`](src/siliconai/) | Package: `eda/` (runner, ORFS wrapper, parsers), `data/` (registry, JSONL exchange, dataset), `sweep/`, `rtlgen/`, `uncertainty/`, `runtime_intelligence/`, `log_intelligence/` (fault injection, Drain, diagnosis, E5), `rtl_intelligence/` (input staging, lint gate, pyslang and Yosys features), `ppa_prediction/` (E6), `verification_intelligence/` (mutation harness, D4, E7), `physical_design_risk/` (E8), `decision/` (scheduler simulation, E9, recommendation engine), `copilot/` (tools, agent loop, citation verifier), `cli.py` |
+| [`src/siliconai/`](src/siliconai/) | Package: `eda/` (runner, ORFS wrapper, parsers), `data/` (registry, JSONL exchange, dataset), `sweep/`, `rtlgen/`, `uncertainty/`, `runtime_intelligence/`, `log_intelligence/` (fault injection, Drain, diagnosis, E5), `rtl_intelligence/` (input staging, lint gate, pyslang and Yosys features), `ppa_prediction/` (E6), `verification_intelligence/` (mutation harness, D4, E7), `physical_design_risk/` (E8), `decision/` (scheduler simulation, E9, recommendation engine), `copilot/` (tools, agent loop, citation verifier), `app/` (shared service, FastAPI API, history), `cli.py` |
 | [`tests/`](tests/) | Unit tests + EDA integration tests (marker `eda`); `tests/data/rtl/` holds the hand-checked RTL designs and their answer key |
 | [`sweeps/`](sweeps/) | Sweep specs for datasets D1 and D2 |
 | [`docs/experiments.md`](docs/experiments.md) | Pre-registered protocols for E1–E5 |
@@ -158,6 +187,8 @@ Set `SILICONAI_ORFS_IMAGE` to the digest above to reproduce our tool versions ex
 | [`docs/results_timing_risk.md`](docs/results_timing_risk.md) | E8 (signoff timing risk) results |
 | [`docs/results_decision.md`](docs/results_decision.md) | E9 (simulated scheduling) and the decision engine |
 | [`docs/copilot.md`](docs/copilot.md) | The copilot: design, how to run it, E10 status |
+| [`docs/app.md`](docs/app.md) | The app: running it, endpoints, reports, configuration, security measures and limitations |
+| [`dashboard/`](dashboard/), [`.streamlit/`](.streamlit/) | Streamlit dashboard and its secure defaults (localhost, upload cap) |
 | [`docs/results_d1_v1.md`](docs/results_d1_v1.md) / [`experiments/`](experiments/) | E1–E4 results on D1 v1 and the raw experiment records |
 | [`data/d1/`](data/d1/) | D1 run registry (JSONL), per-chunk logs, frozen `d1_v1.parquet` + manifest, `corrections.jsonl` |
 | [`data/d3/`](data/d3/) | RTL feature table for the D1 v2 designs, frozen as D3 v1 (`d3_v1.manifest.json`; ORFS RTL itself is not committed) |

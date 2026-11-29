@@ -110,8 +110,8 @@ if not (DATA_DIR / "runs.jsonl").exists():
     st.stop()
 
 runs, stages, table = load(str(DATA_DIR))
-tab_runs, tab_predict, tab_diag = st.tabs(
-    ["Runs", "Predict an unseen design", "Diagnose a failed run"]
+tab_runs, tab_predict, tab_diag, tab_analyse, tab_history = st.tabs(
+    ["Runs", "Predict an unseen design", "Diagnose a failed run", "Analyse RTL", "History"]
 )
 
 with tab_runs:
@@ -264,3 +264,125 @@ with tab_predict:
 
 with tab_diag:
     diagnose_tab()
+
+
+# ---------------------------------------------------------------- Phase 10: uploads and history
+@st.cache_resource
+def app_models():
+    from siliconai.app.service import Models
+
+    return Models(Path(__file__).resolve().parents[1])  # fitted once per process
+
+
+@st.cache_resource
+def _service(config_key: str):  # noqa: ARG001 - the cache key
+    from siliconai.app.service import AppConfig, Service
+
+    return Service(AppConfig.from_env(), app_models())
+
+
+def app_service():
+    """One service per configuration, so a different SILICONAI_APP_DB gets its own history."""
+    from siliconai.app.service import AppConfig
+
+    return _service(repr(AppConfig.from_env()))
+
+
+def analyse_tab() -> None:
+    from siliconai.app.service import KNOWN_PLATFORMS, ServiceBusy, render_report_html
+    from siliconai.rtl_intelligence.inputs import RtlInputError
+
+    st.write(
+        "Upload synthesizable Verilog/SystemVerilog. It is linted (Verilator), its features "
+        "are extracted (pyslang, Yosys), and SiliconAI predicts the post-synthesis memory "
+        "request, time limit and area **before any flow runs**. Uploaded files are never "
+        "executed; their contents are not stored, only a digest."
+    )
+    svc = app_service()
+    limits = svc.config.limits
+    files = st.file_uploader(
+        "RTL files (.v, .sv, .vh, .svh)",
+        type=["v", "sv", "vh", "svh"],
+        accept_multiple_files=True,
+    )
+    c1, c2 = st.columns(2)
+    platform = c1.selectbox("Platform", KNOWN_PLATFORMS, index=KNOWN_PLATFORMS.index("nangate45"))
+    top = c2.text_input("Top module (optional if unique)", "")
+    st.caption(
+        f"Limits: {limits.files} files, {limits.file_bytes // 1024} KiB each, "
+        f"{limits.total_bytes // 1024} KiB in all."
+    )
+    if st.button("Analyse", type="primary", disabled=not files):
+        data = {f.name: f.getvalue() for f in files}
+        try:
+            with st.spinner("Linting, extracting features and predicting…"):
+                st.session_state["analysis"] = svc.analyse(data, top.strip() or None, platform)
+        except RtlInputError as exc:
+            st.session_state.pop("analysis", None)
+            st.error(f"Refused: {exc}")
+        except ServiceBusy as exc:
+            st.warning(str(exc))
+    # kept in session state so that reruns caused by other widgets do not hide the result
+    if rep := st.session_state.get("analysis"):
+        show_report(rep, render_report_html, key="analyse")
+
+
+def show_report(rep: dict, render, key: str) -> None:
+    status = rep["status"]
+    (st.success if status == "ok" else st.warning)(
+        f"Status: {status} · lint {rep['lint']['verdict']} ({rep['lint']['errors']} errors, "
+        f"{rep['lint']['warnings']} warnings) · top `{rep.get('top')}`"
+    )
+    if rep["recommendations"]:
+        st.dataframe(
+            pd.DataFrame(
+                [
+                    {
+                        "topic": r["topic"],
+                        "status": r["status"],
+                        "value": r["value"],
+                        "unit": r["unit"],
+                        "interval": " – ".join(f"{x:.4g}" for x in r["interval"])
+                        if r.get("interval")
+                        else "",
+                        "detail": r["text"],
+                    }
+                    for r in rep["recommendations"]
+                ]
+            ),
+            hide_index=True,
+        )
+    for p in rep.get("problems", []):
+        st.write(f"- {p}")
+    for n in rep["notes"]:
+        st.caption(n)
+    st.download_button(
+        "Download HTML report",
+        render(rep),
+        file_name=f"siliconai_{rep['id']}.html",
+        mime="text/html",
+        key=f"download_{key}",  # the same report can be open in two tabs at once
+        on_click="ignore",
+    )
+
+
+def history_tab() -> None:
+    from siliconai.app.service import render_report_html
+
+    svc = app_service()
+    rows = svc.history.list(100)
+    if not rows:
+        st.info("No analyses yet. Use the Analyse RTL tab or `POST /analyses`.")
+        return
+    st.dataframe(pd.DataFrame(rows), hide_index=True)
+    pick = st.selectbox("Open analysis", [r["id"] for r in rows])
+    rep = svc.history.get(pick)
+    if rep:
+        show_report(rep, render_report_html, key="history")
+
+
+with tab_analyse:
+    analyse_tab()
+
+with tab_history:
+    history_tab()

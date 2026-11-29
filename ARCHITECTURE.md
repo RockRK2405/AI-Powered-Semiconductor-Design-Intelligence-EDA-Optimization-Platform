@@ -1,8 +1,9 @@
 # SiliconAI — Architecture (proposed)
 
-**Status:** partly implemented. Built so far: `eda/`, `data/`, `sweep/`, `rtlgen/`, `uncertainty/`,
-`runtime_intelligence/` (Phases 1–2). Everything else is design only. Components are created in the
-phase that needs them (no empty placeholder folders).
+**Status:** implemented through Phase 10; §6 lists the packages and the phase that built each.
+Components are created in the phase that needs them (no empty placeholder folders). Where the
+built system differs from this design, the ADRs record why. In particular, the app (ADR-024) is a
+single service behind FastAPI and the dashboard, built for local use only.
 
 ## 1. Principles
 
@@ -121,6 +122,8 @@ src/siliconai/
   physical_design_risk/ clock.py, table.py, experiment.py   # Phase 7 (built)
   decision/ simulate.py, policies.py, experiment.py, engine.py   # Phase 8 (built)
   copilot/ tools.py, agent.py, verify.py, evaluate.py   # Phase 9 (built; E10 not run)
+  app/ service.py (validation, analysis, predictions, history), api.py (FastAPI)  # Phase 10 (built)
+dashboard/app.py (Streamlit; Analyse RTL and History tabs use app/service.py)    # Phases 2–10
 sweeps/ (YAML specs)  data/ (committed results)  experiments/ (JSON records)
 scripts/  tests/  docs/  research/  interview_prep/
 ```
@@ -130,14 +133,30 @@ This differs from the brainstorm layout in a few places. Those changes are recor
 
 ## 7. Security model
 
-- Uploads: an extension and size allowlist (`.v`, `.sv`, `.svh`, `.vh`, `.log`, `.rpt`, `.json`,
-  `.csv`; size cap), stored under random IDs, never executed.
-- Tool execution: `subprocess.run([...], shell=False, timeout=…)`, working dir
-  sandboxed per run, resource limits (`ulimit`/`prlimit`), no user-supplied Tcl.
-- Configs: validated against an allowlisted parameter schema before being written into
-  ORFS config files.
-- Secrets: environment variables only; `.env.example` committed, `.env` git-ignored.
-- API: generic error messages; details in server logs.
+As built (details, tests and limitations: [`docs/app.md`](docs/app.md)):
+
+- **Uploads:**
+  - RTL only (`.v`, `.sv`, `.vh`, `.svh`): bare names, UTF-8, size caps (64 files, 1 MiB each,
+    8 MiB in all);
+  - `` `include `` of bare names only; file-access and process system tasks refused twice;
+  - never executed. Contents are not stored, only a digest. Log, report and CSV uploads were in
+    the original design but are not built.
+- **Tool execution:**
+  - `subprocess` with an argument list, `shell=False`, a timeout and an address-space limit per
+    tool;
+  - a fresh working directory that holds only the staged files, and an environment allowlist;
+  - no user-supplied Tcl or Yosys scripts.
+  - Not yet: an OS-level sandbox (container, no network; P4-13).
+- **Configs:** sweep parameters are validated against an allowlisted schema before they are
+  written into ORFS config files.
+- **Secrets:** environment variables only. `.env.example` is committed and `.env` is git-ignored.
+  Tools never inherit API keys.
+- **API:**
+  - generic error messages, with details in server logs under an error id;
+  - CSP on HTML reports;
+  - no CORS; cross-site POSTs refused; Host allowlist; Content-Length required;
+  - a concurrency cap.
+  - **No authentication: both servers bind to localhost.**
 
 ## 8. Risk register
 

@@ -1,0 +1,12 @@
+# Secure defaults for `streamlit run dashboard/app.py` from the repository root (docs/app.md).
+[server]
+# Listen on this machine only: the dashboard has no authentication and its Analyse RTL tab runs
+# EDA tools on uploads. Pass --server.address to override, knowingly.
+address = "127.0.0.1"
+# Per-file upload cap in MB. It matches the RTL input limit (1 MiB per file), which the service
+# checks again.
+maxUploadSize = 1
+enableXsrfProtection = true
+
+[browser]
+gatherUsageStats = false
