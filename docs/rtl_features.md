@@ -85,6 +85,11 @@ built-in gate library). From it come `g_cells` (all cells), `g_ff_bits` (single-
 cells) and `g_logic_cells` (`g_cells − g_ff_bits`). These are technology-independent size
 measures for Phase 5. They cannot be counted by hand, so the answer key does not contain them.
 
+*Added in Phase 7 (D3 v2):* `g_depth` is the longest topological path, in cells, of the generic
+netlist, from `ltp -noff` (flip-flops break paths). It is a technology-independent proxy for
+logic depth: unit cells, not real delays. Its test only checks that it is monotone in chain
+length; it is not hand-counted.
+
 ## 3. Which AST and Yosys features should agree
 
 They measure the same hardware only for some features. The cross-check (`ast_*` vs `y_*`) is

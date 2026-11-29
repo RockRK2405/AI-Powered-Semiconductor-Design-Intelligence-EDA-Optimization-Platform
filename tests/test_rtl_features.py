@@ -249,3 +249,32 @@ def test_cli_rtl_prints_a_report_and_refuses_bad_input(capsys):
     assert out["top"] == "counter" and out["features"]["ast_ff_bits"] == 8
     assert main(["rtl", str(DATA / "answer_key.yaml")]) == 2
     assert "extension not allowed" in json.loads(capsys.readouterr().out)["refused"]
+
+
+@needs_tools
+def test_generic_depth_grows_with_a_longer_combinational_chain():
+    def chain(n: int) -> bytes:
+        terms = " ^ ".join(f"(a[{i}] & b[{i}])" for i in range(n))
+        return (
+            f"module c(input clk, input [{n - 1}:0] a, b, output reg y);\n"
+            f"  always @(posedge clk) y <= {terms};\nendmodule\n"
+        ).encode()
+
+    def serial(n: int) -> bytes:
+        body = "x0" + "".join(f" + x{i}" for i in range(1, n))
+        decl = ", ".join(f"input [7:0] x{i}" for i in range(n))
+        return (
+            f"module c(input clk, {decl}, output reg [7:0] y);\n"
+            f"  always @(posedge clk) y <= {body};\nendmodule\n"
+        ).encode()
+
+    d = {n: analyse_files({"c.v": serial(n)}, "c").generic["features"]["depth"] for n in (2, 6)}
+    assert 0 < d[2] < d[6]
+    assert analyse_files({"c.v": chain(2)}, "c").generic["features"]["depth"] > 0
+
+
+def test_ltp_depth_parser():
+    from siliconai.rtl_intelligence.yosys_features import ltp_depth
+
+    assert ltp_depth("x\nLongest topological path in mac_pipe (length=24):\n  0: a") == 24
+    assert ltp_depth("no path") == 0

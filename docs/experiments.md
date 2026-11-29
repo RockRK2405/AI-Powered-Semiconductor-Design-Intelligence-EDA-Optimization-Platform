@@ -459,7 +459,11 @@ Setup violation is also nearly constant within a design group: 10 of 18 groups a
   - generated designs: the generator period × `PERIOD_SCALE[platform]` (`rtlgen/orfs_design.py`);
   - ORFS designs: the `SDC_FILE` of the platform's `config.mk` in the pinned image.
   - **Check:** T must agree with 1/fmax + WNS at floorplan within 1% on every run; otherwise the
-    run is reported and excluded.
+    run is reported and excluded. *(Deviation, logged before any model was fitted: this
+    equality was a wrong assumption. ORFS's fmax comes from register-to-register paths, while
+    WNS also covers I/O paths with input/output delays. So the valid check is
+    1/fmax + WNS ≤ T(1 + 1%), which every run passes. Equality holds on 217 of 354 runs; see
+    the change log.)*
 - **New RTL feature (D3 v2):** `g_depth`, the longest topological path in cells of the generic
   netlist (Yosys `ltp -noff` after `synth -flatten`). D3 v2 must reproduce every D3 v1 feature
   exactly; otherwise the build is investigated before E8 runs.
@@ -520,4 +524,5 @@ Setup violation is also nearly constant within a design group: 10 of 18 groups a
 | 2026-11-25 (first E1 attempt crashed before producing any number) | HGB models drop feature columns that are entirely missing in the training rows (`DropAllMissing`) | scikit-learn 1.9.1's HGB crashes while binning an all-NaN column, which happens when a LOGO fold's training groups never report some metric. The column carries no information, so the model is unchanged in substance |
 | 2026-11-25 (after E4 ran) | E4's secondary comparison against "abstaining on the widest conformal intervals" was not implemented | Group-OOF intervals have constant width, so the comparison is degenerate for method (ii); it was not part of the H4 criterion. Reported as a deviation; TODO P2-20 |
 | 2026-11-29 (E7, before D4 collection) | Mutation sites are restricted to modules instantiated under the top | Sites in unused modules (e.g. aes's inverse cipher) give mutants that no test can detect. No D4 data existed yet |
+| 2026-11-29 (E8, before any risk model was fitted) | The period check 1/fmax + WNS = T (±1%) is replaced by 1/fmax + WNS ≤ T(1 + 1%) | The equality failed on 137 of 354 runs, always with 1/fmax + WNS *below* T (ratio 0.15–0.99). ORFS's fmax comes from register-to-register paths, while WNS includes I/O paths constrained by input/output delays (dynamic_node sets input delays of up to 2.1 ns against a 2.0 ns clock). Applied literally, the rule would have dropped 39% of runs for a reason unrelated to the period. Every run passes the inequality, so no run is excluded. The periods come from the SDC files, or from the generator code that wrote the SDCs |
 

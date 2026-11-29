@@ -1,0 +1,727 @@
+{
+ "description": "Clock period per D1 v2 design id, in the platform's SDC unit",
+ "d1_hash": "3f601a94fdbaf60d",
+ "orfs_image": "openroad/orfs@sha256:620c13d94b80290ccaa6d6d7fbaef9632bdb06ba7e6aedb88da845159b840c09",
+ "periods": {
+  "aes_asap7": {
+   "period": 380.0,
+   "unit": "ps",
+   "source": "asap7/aes/constraint.sdc",
+   "sdc_sha256": "992a8a76e07f2ae3"
+  },
+  "aes_gf180": {
+   "period": 3.0,
+   "unit": "ns",
+   "source": "gf180/aes/constraint.sdc",
+   "sdc_sha256": "4116896fc1e3d3f9"
+  },
+  "aes_ihp-sg13g2": {
+   "period": 2.0,
+   "unit": "ns",
+   "source": "ihp-sg13g2/aes/constraint.sdc",
+   "sdc_sha256": "6280f76a17fbeccf"
+  },
+  "aes_nangate45": {
+   "period": 0.82,
+   "unit": "ns",
+   "source": "nangate45/aes/constraint.sdc",
+   "sdc_sha256": "a22262e1c7d15603"
+  },
+  "aes_sky130hd": {
+   "period": 3.6,
+   "unit": "ns",
+   "source": "sky130hd/aes/constraint.sdc",
+   "sdc_sha256": "d87b13b726bd0f89"
+  },
+  "dynamic_node_nangate45": {
+   "period": 2.0,
+   "unit": "ns",
+   "source": "nangate45/dynamic_node/constraint.sdc",
+   "sdc_sha256": "06c1e5615d8e62d4"
+  },
+  "ethmac_asap7": {
+   "period": 1000.0,
+   "unit": "ps",
+   "source": "asap7/ethmac/constraint.sdc",
+   "sdc_sha256": "d65f3d82bda85026"
+  },
+  "gcd_asap7": {
+   "period": 310.0,
+   "unit": "ps",
+   "source": "asap7/gcd/constraint.sdc",
+   "sdc_sha256": "ae1967dedee793a8"
+  },
+  "gcd_gf180": {
+   "period": 3.0,
+   "unit": "ns",
+   "source": "gf180/gcd/constraint.sdc",
+   "sdc_sha256": "f8c445517a3007d2"
+  },
+  "gcd_ihp-sg13g2": {
+   "period": 1.5,
+   "unit": "ns",
+   "source": "ihp-sg13g2/gcd/constraint.sdc",
+   "sdc_sha256": "5f6e8f4a732ef1df"
+  },
+  "gcd_nangate45": {
+   "period": 0.25,
+   "unit": "ns",
+   "source": "nangate45/gcd/constraint.sdc",
+   "sdc_sha256": "952a1a0a6de30877"
+  },
+  "gcd_sky130hd": {
+   "period": 1.1,
+   "unit": "ns",
+   "source": "sky130hd/gcd/constraint.sdc",
+   "sdc_sha256": "7dc2766d530b78c9"
+  },
+  "ibex_asap7": {
+   "period": 1468.0,
+   "unit": "ps",
+   "source": "asap7/ibex/constraint_pos_slack.sdc",
+   "sdc_sha256": "958d1df2b809e5b7"
+  },
+  "ibex_gf180": {
+   "period": 8.0,
+   "unit": "ns",
+   "source": "gf180/ibex/constraint.sdc",
+   "sdc_sha256": "6f5a52013132ec31"
+  },
+  "ibex_ihp-sg13g2": {
+   "period": 8.0,
+   "unit": "ns",
+   "source": "ihp-sg13g2/ibex/constraint.sdc",
+   "sdc_sha256": "777eeae961579f0d"
+  },
+  "ibex_nangate45": {
+   "period": 2.2,
+   "unit": "ns",
+   "source": "nangate45/ibex/constraint.sdc",
+   "sdc_sha256": "d55ba02e513f05c6"
+  },
+  "jpeg_nangate45": {
+   "period": 1.0,
+   "unit": "ns",
+   "source": "nangate45/jpeg/constraint.sdc",
+   "sdc_sha256": "3761972c5909ba33"
+  },
+  "mock-alu_asap7": {
+   "period": 300.0,
+   "unit": "ps",
+   "source": "asap7/mock-alu/constraints.sdc",
+   "sdc_sha256": "a858627ec6aa7229"
+  },
+  "picorv32_nangate45": {
+   "period": 0.9,
+   "unit": "ns",
+   "source": "nangate45/picorv32/constraint.sdc",
+   "sdc_sha256": "d5223bb2dbbbd184"
+  },
+  "riscv32i_asap7": {
+   "period": 950.0,
+   "unit": "ps",
+   "source": "asap7/riscv32i/constraint.sdc",
+   "sdc_sha256": "58d600aa15cb487f"
+  },
+  "riscv32i_gf180": {
+   "period": 9.0,
+   "unit": "ns",
+   "source": "gf180/riscv32i/constraint.sdc",
+   "sdc_sha256": "6adb9214e999826d"
+  },
+  "riscv32i_ihp-sg13g2": {
+   "period": 2.0,
+   "unit": "ns",
+   "source": "ihp-sg13g2/riscv32i/constraint.sdc",
+   "sdc_sha256": "caee226e27025499"
+  },
+  "riscv32i_sky130hd": {
+   "period": 6.0,
+   "unit": "ns",
+   "source": "sky130hd/riscv32i/constraint.sdc",
+   "sdc_sha256": "db8c16a74c858f9b"
+  },
+  "sai_addtree_i16_w16_asap7": {
+   "period": 1860.0,
+   "unit": "ps",
+   "source": "generator"
+  },
+  "sai_addtree_i16_w16_gf180": {
+   "period": 18.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_addtree_i16_w16_ihp-sg13g2": {
+   "period": 9.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_addtree_i16_w16_nangate45": {
+   "period": 1.5,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_addtree_i16_w16_sky130hd": {
+   "period": 6.6,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_addtree_i32_w16_asap7": {
+   "period": 1860.0,
+   "unit": "ps",
+   "source": "generator"
+  },
+  "sai_addtree_i32_w16_gf180": {
+   "period": 18.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_addtree_i32_w16_ihp-sg13g2": {
+   "period": 9.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_addtree_i32_w16_nangate45": {
+   "period": 1.5,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_addtree_i32_w16_sky130hd": {
+   "period": 6.6,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_addtree_i64_w16_asap7": {
+   "period": 1860.0,
+   "unit": "ps",
+   "source": "generator"
+  },
+  "sai_addtree_i64_w16_gf180": {
+   "period": 18.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_addtree_i64_w16_ihp-sg13g2": {
+   "period": 9.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_addtree_i64_w16_nangate45": {
+   "period": 1.5,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_addtree_i64_w16_sky130hd": {
+   "period": 6.6,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_addtree_i8_w8_asap7": {
+   "period": 1860.0,
+   "unit": "ps",
+   "source": "generator"
+  },
+  "sai_addtree_i8_w8_gf180": {
+   "period": 18.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_addtree_i8_w8_ihp-sg13g2": {
+   "period": 9.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_addtree_i8_w8_nangate45": {
+   "period": 1.5,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_addtree_i8_w8_sky130hd": {
+   "period": 6.6,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_alu_w32_asap7": {
+   "period": 1860.0,
+   "unit": "ps",
+   "source": "generator"
+  },
+  "sai_alu_w32_gf180": {
+   "period": 18.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_alu_w32_ihp-sg13g2": {
+   "period": 9.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_alu_w32_nangate45": {
+   "period": 1.5,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_alu_w32_sky130hd": {
+   "period": 6.6,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_alu_w64_asap7": {
+   "period": 1860.0,
+   "unit": "ps",
+   "source": "generator"
+  },
+  "sai_alu_w64_gf180": {
+   "period": 18.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_alu_w64_ihp-sg13g2": {
+   "period": 9.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_alu_w64_nangate45": {
+   "period": 1.5,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_alu_w64_sky130hd": {
+   "period": 6.6,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_alu_w8_asap7": {
+   "period": 1860.0,
+   "unit": "ps",
+   "source": "generator"
+  },
+  "sai_alu_w8_gf180": {
+   "period": 18.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_alu_w8_ihp-sg13g2": {
+   "period": 9.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_alu_w8_nangate45": {
+   "period": 1.5,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_alu_w8_sky130hd": {
+   "period": 6.6,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_crc_w32_asap7": {
+   "period": 1240.0,
+   "unit": "ps",
+   "source": "generator"
+  },
+  "sai_crc_w32_gf180": {
+   "period": 12.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_crc_w32_ihp-sg13g2": {
+   "period": 6.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_crc_w32_nangate45": {
+   "period": 1.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_crc_w32_sky130hd": {
+   "period": 4.4,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_crc_w64_asap7": {
+   "period": 1240.0,
+   "unit": "ps",
+   "source": "generator"
+  },
+  "sai_crc_w64_gf180": {
+   "period": 12.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_crc_w64_ihp-sg13g2": {
+   "period": 6.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_crc_w64_nangate45": {
+   "period": 1.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_crc_w64_sky130hd": {
+   "period": 4.4,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_crc_w8_asap7": {
+   "period": 1240.0,
+   "unit": "ps",
+   "source": "generator"
+  },
+  "sai_crc_w8_gf180": {
+   "period": 12.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_crc_w8_ihp-sg13g2": {
+   "period": 6.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_crc_w8_nangate45": {
+   "period": 1.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_crc_w8_sky130hd": {
+   "period": 4.4,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_fifo_d16_w16_asap7": {
+   "period": 1240.0,
+   "unit": "ps",
+   "source": "generator"
+  },
+  "sai_fifo_d16_w16_gf180": {
+   "period": 12.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_fifo_d16_w16_ihp-sg13g2": {
+   "period": 6.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_fifo_d16_w16_nangate45": {
+   "period": 1.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_fifo_d16_w16_sky130hd": {
+   "period": 4.4,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_fifo_d32_w32_asap7": {
+   "period": 1240.0,
+   "unit": "ps",
+   "source": "generator"
+  },
+  "sai_fifo_d32_w32_gf180": {
+   "period": 12.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_fifo_d32_w32_ihp-sg13g2": {
+   "period": 6.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_fifo_d32_w32_nangate45": {
+   "period": 1.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_fifo_d32_w32_sky130hd": {
+   "period": 4.4,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_fifo_d8_w8_asap7": {
+   "period": 1240.0,
+   "unit": "ps",
+   "source": "generator"
+  },
+  "sai_fifo_d8_w8_gf180": {
+   "period": 12.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_fifo_d8_w8_ihp-sg13g2": {
+   "period": 6.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_fifo_d8_w8_nangate45": {
+   "period": 1.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_fifo_d8_w8_sky130hd": {
+   "period": 4.4,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_fsm_i2_o4_s1_s32_asap7": {
+   "period": 1240.0,
+   "unit": "ps",
+   "source": "generator"
+  },
+  "sai_fsm_i2_o4_s1_s32_gf180": {
+   "period": 12.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_fsm_i2_o4_s1_s32_ihp-sg13g2": {
+   "period": 6.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_fsm_i2_o4_s1_s32_nangate45": {
+   "period": 1.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_fsm_i2_o4_s1_s32_sky130hd": {
+   "period": 4.4,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_fsm_i2_o4_s2_s16_asap7": {
+   "period": 1240.0,
+   "unit": "ps",
+   "source": "generator"
+  },
+  "sai_fsm_i2_o4_s2_s16_gf180": {
+   "period": 12.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_fsm_i2_o4_s2_s16_ihp-sg13g2": {
+   "period": 6.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_fsm_i2_o4_s2_s16_nangate45": {
+   "period": 1.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_fsm_i2_o4_s2_s16_sky130hd": {
+   "period": 4.4,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_fsm_i3_o8_s3_s128_asap7": {
+   "period": 1240.0,
+   "unit": "ps",
+   "source": "generator"
+  },
+  "sai_fsm_i3_o8_s3_s128_gf180": {
+   "period": 12.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_fsm_i3_o8_s3_s128_ihp-sg13g2": {
+   "period": 6.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_fsm_i3_o8_s3_s128_nangate45": {
+   "period": 1.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_mac_l16_w8_asap7": {
+   "period": 3100.0,
+   "unit": "ps",
+   "source": "generator"
+  },
+  "sai_mac_l16_w8_gf180": {
+   "period": 30.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_mac_l16_w8_ihp-sg13g2": {
+   "period": 15.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_mac_l16_w8_nangate45": {
+   "period": 2.5,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_mac_l16_w8_sky130hd": {
+   "period": 11.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_mac_l2_w8_asap7": {
+   "period": 3100.0,
+   "unit": "ps",
+   "source": "generator"
+  },
+  "sai_mac_l2_w8_gf180": {
+   "period": 30.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_mac_l2_w8_ihp-sg13g2": {
+   "period": 15.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_mac_l2_w8_nangate45": {
+   "period": 2.5,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_mac_l2_w8_sky130hd": {
+   "period": 11.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_mac_l4_w8_asap7": {
+   "period": 3100.0,
+   "unit": "ps",
+   "source": "generator"
+  },
+  "sai_mac_l4_w8_gf180": {
+   "period": 30.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_mac_l4_w8_ihp-sg13g2": {
+   "period": 15.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_mac_l4_w8_nangate45": {
+   "period": 2.5,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_mac_l4_w8_sky130hd": {
+   "period": 11.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_mac_l8_w8_asap7": {
+   "period": 3100.0,
+   "unit": "ps",
+   "source": "generator"
+  },
+  "sai_mac_l8_w8_gf180": {
+   "period": 30.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_mac_l8_w8_ihp-sg13g2": {
+   "period": 15.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_mac_l8_w8_nangate45": {
+   "period": 2.5,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_mac_l8_w8_sky130hd": {
+   "period": 11.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_mult_w16_asap7": {
+   "period": 2480.0,
+   "unit": "ps",
+   "source": "generator"
+  },
+  "sai_mult_w16_gf180": {
+   "period": 24.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_mult_w16_ihp-sg13g2": {
+   "period": 12.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_mult_w16_nangate45": {
+   "period": 2.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_mult_w16_sky130hd": {
+   "period": 8.8,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_mult_w32_asap7": {
+   "period": 2480.0,
+   "unit": "ps",
+   "source": "generator"
+  },
+  "sai_mult_w32_gf180": {
+   "period": 24.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_mult_w32_ihp-sg13g2": {
+   "period": 12.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_mult_w32_nangate45": {
+   "period": 2.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_mult_w32_sky130hd": {
+   "period": 8.8,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_mult_w8_asap7": {
+   "period": 2480.0,
+   "unit": "ps",
+   "source": "generator"
+  },
+  "sai_mult_w8_gf180": {
+   "period": 24.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_mult_w8_ihp-sg13g2": {
+   "period": 12.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_mult_w8_nangate45": {
+   "period": 2.0,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "sai_mult_w8_sky130hd": {
+   "period": 8.8,
+   "unit": "ns",
+   "source": "generator"
+  },
+  "spi_ihp-sg13g2": {
+   "period": 0.8,
+   "unit": "ns",
+   "source": "ihp-sg13g2/spi/constraint.sdc",
+   "sdc_sha256": "e66fd0ff44522d72"
+  },
+  "uart_asap7": {
+   "period": 270.0,
+   "unit": "ps",
+   "source": "asap7/uart/constraint.sdc",
+   "sdc_sha256": "73a46fba5414eb32"
+  }
+ }
+}

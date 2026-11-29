@@ -43,7 +43,8 @@ Y_FEATURES = (
     "fsm",
     "fsm_states",
 )
-G_FEATURES = ("cells", "ff_bits", "logic_cells")
+G_FEATURES = ("cells", "ff_bits", "logic_cells", "depth")
+_LTP_RE = re.compile(r"Longest topological path in \S+ \(length=(\d+)\)")
 
 FF_TYPES = frozenset(
     ["$dff", "$dffe", "$adff", "$adffe", "$sdff", "$sdffe", "$sdffce"]
@@ -110,6 +111,7 @@ def generic_script(staged: StagedDesign, top: str) -> str:
             *_read_cmds(staged),
             f"synth -flatten -top {top}",
             "tee -q -o sai_gstat.json stat -json",
+            "tee -q -o sai_ltp.txt ltp -noff",  # longest combinational path in cells (Phase 7)
             "",
         ]
     )
@@ -165,6 +167,12 @@ def fsm_features(netlist: dict[str, Any]) -> dict[str, int]:
                 f["fsm"] += 1
                 f["fsm_states"] += _param(cell["parameters"]["STATE_NUM"])
     return dict(f)
+
+
+def ltp_depth(text: str) -> int:
+    """Length of the longest topological path from Yosys ``ltp -noff`` output (0 if absent)."""
+    m = _LTP_RE.search(text)
+    return int(m.group(1)) if m else 0
 
 
 def generic_features(stat: dict[str, Any], top: str) -> dict[str, int]:
@@ -245,10 +253,14 @@ def generic(
     if not tr.ok:
         return _fail(tr, staged)
     stat = json.loads((staged.root / "sai_gstat.json").read_text())
-    (staged.root / "sai_gstat.json").unlink(missing_ok=True)
+    ltp = staged.root / "sai_ltp.txt"
+    feats = generic_features(stat, top)
+    feats["depth"] = ltp_depth(ltp.read_text(errors="replace")) if ltp.exists() else 0
+    for p in (staged.root / "sai_gstat.json", ltp):
+        p.unlink(missing_ok=True)
     return {
         "ok": True,
-        "features": generic_features(stat, top),
+        "features": feats,
         "errors": [],
         "wall_s": tr.wall_s,
         "peak_rss_kb": tr.peak_rss_kb,

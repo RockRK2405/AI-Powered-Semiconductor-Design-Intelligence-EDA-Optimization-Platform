@@ -1,0 +1,19 @@
+{
+  "name": "d3_v2",
+  "description": "D3 v1 plus g_depth (Yosys ltp -noff on the generic netlist). Every D3 v1 feature reproduced exactly (checked before freezing).",
+  "records": "rtl_features_d1v2_v2.jsonl",
+  "sha256": "4f335cdcc476bb58e2f12e08b31c4f4ea8cbfedbfe6fb9e7e7ffc48190343c1c",
+  "content_hash": "4f335cdcc476bb58",
+  "n_rows": 34,
+  "n_complete": 32,
+  "extractor_commit": "(this commit)",
+  "previous": "d3_v1 (d3dae5ee31e05ced)",
+  "orfs_image": "openroad/orfs@sha256:620c13d94b80290ccaa6d6d7fbaef9632bdb06ba7e6aedb88da845159b840c09",
+  "tool_versions": {
+    "pyslang": "12.2.0",
+    "verilator": "Verilator 5.020 2024-01-01 rev (Debian 5.020-1)",
+    "yosys": "Yosys 0.33 (git sha1 2584903a060)"
+  },
+  "frozen": "2026-11-29",
+  "built_by": "scripts/rtl_features_d1.py --orfs-src <flow/designs/src from the image> --out data/d3/rtl_features_d1v2_v2.jsonl"
+}
