@@ -22,7 +22,7 @@ jobs:
       - name: Install GNU time, Yosys and Verilator (Ubuntu 24.04: Yosys 0.33, Verilator 5.020)
         run: sudo apt-get update -qq && sudo apt-get install -y -qq time yosys verilator
       - name: Install package
-        run: pip install -e ".[dev,rtl]"
+        run: pip install -e ".[dev,rtl,ppa]"
       - name: Lint
         run: |
           ruff check src tests scripts dashboard

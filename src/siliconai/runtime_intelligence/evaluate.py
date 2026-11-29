@@ -6,11 +6,12 @@ hyperparameters are chosen using the *training* groups only (inner GroupKFold).
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import numpy as np
 import pandas as pd
-from sklearn.base import clone
+from sklearn.base import BaseEstimator, clone
 from sklearn.model_selection import GroupKFold
 
 from siliconai.runtime_intelligence.models import grid_points, make_model
@@ -27,7 +28,13 @@ class OofResult:
 
 
 def _select_params(
-    name: str, x: pd.DataFrame, y: np.ndarray, groups: np.ndarray, seed: int, points: list[dict]
+    name: str,
+    x: pd.DataFrame,
+    y: np.ndarray,
+    groups: np.ndarray,
+    seed: int,
+    points: list[dict],
+    factory: Callable[..., BaseEstimator] = make_model,
 ) -> dict:
     if len(points) <= 1:
         return points[0] if points else {}
@@ -36,7 +43,7 @@ def _select_params(
     for params in points:
         errs = []
         for tr, te in GroupKFold(n_splits=n_splits).split(x, y, groups):
-            model = make_model(name, seed=seed, **params).fit(x.iloc[tr], y[tr])
+            model = factory(name, seed=seed, **params).fit(x.iloc[tr], y[tr])
             errs.append(np.abs(model.predict(x.iloc[te]) - y[te]))
         err = float(np.mean(np.concatenate(errs)))
         if err < best_err:
@@ -51,10 +58,12 @@ def logo_oof(
     groups: np.ndarray,
     seed: int = 0,
     grid: list[dict] | None = None,
+    factory: Callable[..., BaseEstimator] = make_model,
 ) -> OofResult:
     """Out-of-group predictions for every row under leave-one-group-out.
 
-    ``grid`` overrides the pre-registered grid (tests use tiny grids for speed).
+    ``grid`` overrides the pre-registered grid (tests use tiny grids for speed). ``factory``
+    builds a model from its name (default: the runtime models; E6 passes the PPA models).
     """
     points = list(grid_points(name)) if grid is None else grid
     y = np.asarray(y, dtype=float)
@@ -63,8 +72,8 @@ def logo_oof(
     result = OofResult(name, pred)
     for g in np.unique(groups):
         test = groups == g
-        params = _select_params(name, x[~test], y[~test], groups[~test], seed, points)
-        model = clone(make_model(name, seed=seed, **params)).fit(x[~test], y[~test])
+        params = _select_params(name, x[~test], y[~test], groups[~test], seed, points, factory)
+        model = clone(factory(name, seed=seed, **params)).fit(x[~test], y[~test])
         pred[test] = model.predict(x[test])
         result.chosen[str(g)] = params
     return result
