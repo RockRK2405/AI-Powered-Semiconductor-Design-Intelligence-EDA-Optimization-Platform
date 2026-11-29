@@ -1,0 +1,62 @@
+{
+  "LRa_coefficients_standardised": {
+    "ln_g_cells": 0.697,
+    "ln_g_depth": 0.286,
+    "ln_period": -6.057,
+    "plat__asap7": 4.284,
+    "plat__gf180": -0.09,
+    "plat__ihp-sg13g2": -0.667,
+    "plat__nangate45": -2.483,
+    "plat__sky130hd": -0.814
+  },
+  "LRa_minus_origin_only": {
+    "ci_hi": 0.19821186619863979,
+    "ci_lo": 0.043709980221257355,
+    "diff": 0.10958956143901684,
+    "n_groups": 16
+  },
+  "brier": {
+    "LRa": 0.11258048155148809,
+    "origin_only": 0.00299092011247125
+  },
+  "d1_hash": "3f601a94fdbaf60d",
+  "d3_hash": "4f335cdcc476bb58",
+  "exploratory": true,
+  "label_rate_by_group": {
+    "aes": 1.0,
+    "dynamic_node": 1.0,
+    "ethmac": 1.0,
+    "gcd": 1.0,
+    "gen_addtree": 0.0,
+    "gen_alu": 0.03,
+    "gen_crc": 0.0,
+    "gen_fifo": 0.0,
+    "gen_fsm": 0.0,
+    "gen_mac": 0.0,
+    "gen_mult": 0.0,
+    "jpeg": 1.0,
+    "picorv32": 1.0,
+    "riscv32i": 1.0,
+    "spi": 1.0,
+    "uart": 1.0
+  },
+  "label_rate_by_origin": {
+    "generated": 0.004,
+    "orfs": 1.0
+  },
+  "period_overlap_nangate45_ns": {
+    "generated": [
+      1.0,
+      1.5,
+      2.0,
+      2.5
+    ],
+    "orfs": [
+      0.25,
+      0.82,
+      0.9,
+      1.0,
+      2.0
+    ]
+  }
+}

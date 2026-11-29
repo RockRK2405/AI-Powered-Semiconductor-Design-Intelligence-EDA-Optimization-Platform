@@ -433,7 +433,13 @@ benchmark with a pre-registered comparison, and research gap G5 is narrowed acco
 ## 14. E8 — H8: signoff timing risk on unseen designs (D1 v2 × D3 v2)
 
 **Written 2026-11-29, before any risk model was fitted and before any label was looked at
-against any feature.**
+against any feature.** *Status: run with two logged deviations (the period check; HGB
+all-missing columns), `experiments/e8_3f601a94fdbaf60d_4f335cdcc476bb58.json`.*
+- *H8a is supported as pre-registered, but an exploratory check shows the label is confounded
+  with design origin.*
+- *H8b is not supported: the floorplan-slack rule is already almost perfect.*
+
+*See [`results_timing_risk.md`](results_timing_risk.md).*
 
 What had been looked at:
 - the label base rates;

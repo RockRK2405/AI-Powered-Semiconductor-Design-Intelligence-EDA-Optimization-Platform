@@ -272,3 +272,21 @@ Status values: **Proposed** (awaiting your review) · **Accepted** · **Supersed
   - A learned ranker might help on a realistic suite. That needs D4 v2 and a new
     pre-registration (P6-06, P6-07). It is not assumed.
 
+## ADR-021 — Timing risk: the floorplan-slack sign after floorplan; no pre-run timing risk yet
+- **Status:** Accepted (Phase 7, 2026-11-29). Based on E8 (`docs/results_timing_risk.md`).
+- **Context:**
+  - D1 supports one risk label, signoff setup violation. Hold, DRC and run-failure risk lack
+    positives.
+  - Before the run, E8's model beat the platform base rate. But the label follows design origin
+    almost exactly (ORFS always fails, generated designs pass), and an origin-only predictor is
+    near-perfect, so nothing shows that RTL depth and clock predict closure.
+  - After floorplan, the sign of the floorplan WNS mispredicted only 7 of 354 runs, and
+    calibrated models did not improve on it.
+- **Choice:**
+  - Report signoff-timing risk after floorplan as the slack-sign rule, with its measured record.
+  - Offer no pre-run timing risk until a clock-period sweep gives within-design variation
+    (P7-06).
+  - Treat later-stage probabilities as a candidate for a pre-registered test (P7-07).
+- **Trade-offs:** the warning comes only after floorplan, not before the run. But floorplan is a
+  small fraction of the flow, so it is still early.
+

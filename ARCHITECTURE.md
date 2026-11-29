@@ -118,7 +118,7 @@ src/siliconai/
   rtl_intelligence/ inputs.py, lint.py, ast_features.py, yosys_features.py, extract.py  # Phase 4 (built)
   ppa_prediction/ table.py, models.py, experiment.py   # Phase 5 (built)
   verification_intelligence/ mutate.py, tbgen.py, sim.py, history.py, rank.py, experiment.py  # Phase 6 (built)
-  physical_design_risk/            # Phase 7
+  physical_design_risk/ clock.py, table.py, experiment.py   # Phase 7 (built)
   decision/                        # Phase 8
   copilot/                         # Phase 9
 sweeps/ (YAML specs)  data/ (committed results)  experiments/ (JSON records)

@@ -109,3 +109,15 @@ Each item is specific and independently checkable. IDs are stable.
 - [ ] P6-08 Read R72 and R73 in full when a network that reaches their hosts is available (as P0-R1).
 - [ ] P6-09 Real regression histories (an open-source hardware project's CI) to check whether the D4 findings transfer.
 
+## Phase 7 — Physical-design risk (complete 2026-11-29; P7-06…P7-09 open)
+
+- [x] P7-01 Label audit on D1 v2: only setup violation is learnable (115/354); hold 0, DRC 1, run failure 18 (config errors).
+- [x] P7-02 Pre-register E8 (`docs/experiments.md` §14).
+- [x] P7-03 `g_depth` (Yosys `ltp`) and D3 v2 (all D3 v1 features reproduced); clock periods from SDC files or the generator (`data/d1/clock_periods.json`).
+- [x] P7-04 `physical_design_risk/` and E8 run: H8a supported but confounded with origin (exploratory); H8b not supported (the slack rule is already almost perfect).
+- [x] P7-05 ADR-021 and `docs/results_timing_risk.md`.
+- [ ] P7-06 Clock-period sweep: run the same designs (generated and ORFS) at 3–4 periods around their closure point, so that timing closure varies within each design. Then re-test pre-run timing risk with a new pre-registration.
+- [ ] P7-07 Pre-register later-stage risk (LR on normalised slack after detailed placement or CTS) against the sign rule, on new data.
+- [ ] P7-08 Hold, DRC and run-failure risk need data with positives: aggressive utilisation and density sweeps, with routing-layer limits as in D2.
+- [ ] P7-09 Timing-relevant RTL features beyond unit-cell depth: per-path-group depth and real cell delays from a Liberty-aware `abc`.
+

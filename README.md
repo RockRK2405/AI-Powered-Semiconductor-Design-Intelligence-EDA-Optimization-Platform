@@ -2,7 +2,7 @@
 
 **AI-Powered Semiconductor Design Intelligence & EDA Optimization Platform**
 
-> **Project status: Phase 6 (verification intelligence) complete; awaiting review before Phase 7.**
+> **Project status: Phase 7 (physical-design risk) complete; awaiting review before Phase 8.**
 > - Phase 1 delivered a hardened EDA runner, a digest-pinned ORFS Docker wrapper, parsers, a SQLite run registry and a measured pilot ([`data/pilot_phase1/`](data/pilot_phase1/)).
 > - Phase 2 collected dataset D1 v1: 175 successful real ORFS runs, 16 design groups, 5 platforms.
 > - Phase 2 then ran the pre-registered experiments E1–E4 ([`docs/experiments.md`](docs/experiments.md)). **Results ([`docs/results_d1_v1.md`](docs/results_d1_v1.md)):**
@@ -45,6 +45,12 @@
 > - Pre-registered E7: does a learned ranker order failing tests earlier than a coverage+history heuristic? **No.** The heuristic is significantly better (ΔAPFD −0.013 [−0.024, −0.001]).
 > - Failure history is the useful signal: +0.10 APFD over random overall, and about +0.25 where failures are sparse.
 > - Most bugs fail most tests in this benchmark, which compresses all differences. That is documented as its main limitation.
+>
+> **Phase 7: physical-design risk** ([`docs/results_timing_risk.md`](docs/results_timing_risk.md)).
+> - D1 supports only one risk label: signoff setup violation, in 115 of 354 runs. Hold and DRC violations and run failures are too rare to model.
+> - Pre-registered E8:
+>   - **Before the run**, a model on RTL depth and clock period beats the platform base rate. But the label turned out to follow design origin almost exactly (ORFS designs always fail, generated designs pass), so this says nothing about RTL-based timing prediction yet.
+>   - **After floorplan**, the sign of the floorplan slack already predicts signoff violations correctly in 98% of runs, and calibrated models do not beat it.
 
 ## What this project is
 
@@ -122,7 +128,7 @@ Set `SILICONAI_ORFS_IMAGE` to the digest above to reproduce our tool versions ex
 | [`DECISIONS.md`](DECISIONS.md) | Architecture decision records |
 | [`PROGRESS.md`](PROGRESS.md) / [`TODO.md`](TODO.md) | Progress log and backlog |
 | [`research/`](research/) | Literature review, existing solutions, gaps, novelty, datasets, toolchain, feasibility, references |
-| [`src/siliconai/`](src/siliconai/) | Package: `eda/` (runner, ORFS wrapper, parsers), `data/` (registry, JSONL exchange, dataset), `sweep/`, `rtlgen/`, `uncertainty/`, `runtime_intelligence/`, `log_intelligence/` (fault injection, Drain, diagnosis, E5), `rtl_intelligence/` (input staging, lint gate, pyslang and Yosys features), `ppa_prediction/` (E6), `verification_intelligence/` (mutation harness, D4, E7), `cli.py` |
+| [`src/siliconai/`](src/siliconai/) | Package: `eda/` (runner, ORFS wrapper, parsers), `data/` (registry, JSONL exchange, dataset), `sweep/`, `rtlgen/`, `uncertainty/`, `runtime_intelligence/`, `log_intelligence/` (fault injection, Drain, diagnosis, E5), `rtl_intelligence/` (input staging, lint gate, pyslang and Yosys features), `ppa_prediction/` (E6), `verification_intelligence/` (mutation harness, D4, E7), `physical_design_risk/` (E8), `cli.py` |
 | [`tests/`](tests/) | Unit tests + EDA integration tests (marker `eda`); `tests/data/rtl/` holds the hand-checked RTL designs and their answer key |
 | [`sweeps/`](sweeps/) | Sweep specs for datasets D1 and D2 |
 | [`docs/experiments.md`](docs/experiments.md) | Pre-registered protocols for E1–E5 |
@@ -130,6 +136,7 @@ Set `SILICONAI_ORFS_IMAGE` to the digest above to reproduce our tool versions ex
 | [`docs/rtl_features.md`](docs/rtl_features.md) / [`docs/results_rtl.md`](docs/results_rtl.md) | RTL feature definitions; Phase 4 validation results |
 | [`docs/results_ppa.md`](docs/results_ppa.md) | E6 (PPA from RTL features) results |
 | [`docs/results_verification.md`](docs/results_verification.md) | E7 (test prioritisation on the simulated history D4) results |
+| [`docs/results_timing_risk.md`](docs/results_timing_risk.md) | E8 (signoff timing risk) results |
 | [`docs/results_d1_v1.md`](docs/results_d1_v1.md) / [`experiments/`](experiments/) | E1–E4 results on D1 v1 and the raw experiment records |
 | [`data/d1/`](data/d1/) | D1 run registry (JSONL), per-chunk logs, frozen `d1_v1.parquet` + manifest, `corrections.jsonl` |
 | [`data/d3/`](data/d3/) | RTL feature table for the D1 v2 designs, frozen as D3 v1 (`d3_v1.manifest.json`; ORFS RTL itself is not committed) |

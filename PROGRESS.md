@@ -373,3 +373,46 @@ override conflicts with it. In the image, 20 design configs fix the floorplan (`
 - **Next:** your review, then Phase 7 (physical-design risk: design-level classifiers for
   timing, DRC and run failure from D1, with PR-AUC and calibration).
 
+## Phase 7 — Physical-design risk (complete; your decision 2026-11-29: "ok go with Phase 7")
+
+- **Label audit (before the protocol):** on D1 v2's 354 successful runs only signoff **setup**
+  violation is learnable (115 positives).
+  - Hold violations: 0.
+  - DRC errors: 1.
+  - Run failures: 18, mostly config errors that the preflight now blocks.
+  - This is reported as a limitation, not worked around.
+- **Pre-registered E8** (`docs/experiments.md` §14, `e6020b3`):
+  - H8a, before the run: depth, period, size + platform vs the platform base rate;
+  - H8b, after floorplan: calibrated LR on normalised slack vs the rule "floorplan WNS < 0";
+  - Brier score; LOGO; group bootstrap.
+- **Built:**
+  - `g_depth` (Yosys `ltp -noff` on the generic netlist) in the RTL extractor. D3 v2
+    (`4f335cdcc476bb58`) reproduces every D3 v1 feature exactly.
+  - `physical_design_risk/`: `clock.py` (periods from SDC files or the generator),
+    `table.py`, `experiment.py`.
+  - `data/d1/clock_periods.json`, `scripts/run_e8.py`, `scripts/exploratory_e8.py`, tests.
+- **Two deviations, both logged before any number:**
+  1. The pre-registered period equality T = 1/fmax + WNS was wrong. fmax is
+     register-to-register, while WNS includes I/O paths. It was replaced by the inequality,
+     which all runs pass; none were excluded.
+  2. HGB drops all-missing columns, as in E1.
+- **Results:**
+  - **H8a supported as pre-registered:** Brier 0.113 vs 0.255, Δ −0.142 [−0.225, −0.076].
+    **But it is confounded (exploratory).** Every ORFS group always fails and every generated
+    group passes. An origin-only predictor has Brier 0.003 and beats LRa significantly, so this
+    is no evidence that RTL features predict timing closure.
+  - **H8b not supported:** the floorplan-slack sign errs on only 7 of 354 runs (Brier 0.020).
+    LR +0.009 [−0.002, +0.020]; HGB slightly worse.
+  - **Later stages (secondary):** after detailed placement and CTS, LR on slack beats the sign
+    rule (CTS 0.018 vs 0.031).
+- **Decision (ADR-021):** after floorplan, show the slack-sign rule with its record; no pre-run
+  timing risk until a clock-period sweep exists.
+- **Report:** [`docs/results_timing_risk.md`](docs/results_timing_risk.md).
+- **Session note:** the worker restarted mid-phase and the usage limit was hit once. Nothing was
+  lost: the work was resumed from the committed state.
+- **Tests:** 326 passed (`-m "not eda"`). Ruff clean.
+- **Next:** your review, then Phase 8 (decision engine: risk aggregation, resource
+  recommendations, abstention policy), built on the parts that held up: the B1 runtime model
+  with group-aware conformal intervals, rules-first log triage, BL area estimates, history-based
+  test ordering, and the floorplan-slack timing rule.
+

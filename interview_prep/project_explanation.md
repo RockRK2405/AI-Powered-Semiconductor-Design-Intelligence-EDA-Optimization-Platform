@@ -1,6 +1,6 @@
 # Project Explanation (living document; only describes what actually exists)
 
-## 30-second version (as of Phase 6)
+## 30-second version (as of Phase 7)
 
 > SiliconAI is an ML layer on top of the open-source OpenROAD chip-design flow. It predicts how
 > long each stage of a chip-implementation run will take, with calibrated uncertainty, and it is
@@ -35,6 +35,11 @@
 > heuristic. It doesn't. The heuristic was significantly better. The analysis showed why: in
 > this benchmark most bugs fail most tests, so ordering barely matters except on a few designs,
 > and there history wins by a lot.
+>
+> Phase 7 asked whether a run will miss timing at signoff. The pre-run model "passed" its
+> pre-registered test, but a follow-up showed the label tracks design origin almost perfectly.
+> So I report that as no evidence yet. After floorplan, the slack sign alone is right 98% of the
+> time, and models don't beat it.
 
 ## Why the project exists (research-backed)
 
@@ -209,7 +214,30 @@ All from the 16-run pilot on a 4-vCPU cloud VM (`data/pilot_phase1/`). **Quote o
     benchmark weak at telling orderings apart, so it is the first thing to fix (D4 v2).
   - Shortest-first wins once you weight by test cost, and my learned models ignore cost.
 
+## Phase 7 — what I built and what I found (physical-design risk)
+
+- **Label audit first:** D1 has 0 hold violations, 1 DRC failure and 18 run failures (mostly
+  config errors), so only signoff setup violation (115/354) was learnable. I said so instead of
+  forcing four risk models.
+- **Built:**
+  - a timing-depth feature (Yosys's longest path in the generic netlist), checking that every
+    older feature reproduced exactly;
+  - clock periods for every run, from the SDC files.
+- **Two protocol deviations, both logged before any model:**
+  - My pre-registered sanity check was wrong. I assumed fmax = 1/(T − WNS), but ORFS computes
+    fmax from register-to-register paths only, so I replaced it with the correct inequality.
+  - A known scikit-learn crash.
+- **Result:** the pre-run model beat the platform base rate, as pre-registered. But a follow-up
+  showed every ORFS design fails and every generated design passes. An origin-only guess is
+  nearly perfect, so the "win" isn't evidence about RTL. After floorplan, the slack sign is
+  right 98% of the time, and calibrated models don't beat it.
+
 ## Likely questions
+
+- *Your hypothesis passed, so why do you say it's not evidence?* Because the baseline I
+  pre-registered didn't know design origin, and origin explains the label almost completely.
+  Passing a weak baseline isn't the same as learning the physics. The fix is data, not
+  modelling: run the same designs at several clock periods so each one both passes and fails.
 
 - *Isn't a simulated history meaningless?* It's a controlled benchmark, not evidence about real
   projects. I label it everywhere, and I cite the known optimism of mutant-based evaluations.
