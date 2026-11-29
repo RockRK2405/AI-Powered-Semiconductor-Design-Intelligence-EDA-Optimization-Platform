@@ -239,6 +239,82 @@ Code: `src/siliconai/log_intelligence/` (`faults.py`, `corpus.py`, `logs.py`, `r
   - **The gold patterns share an author with B-kw:** they are close to its rules. So S4 favours B-kw, which is why P3 compares against the generic error-line heuristic instead.
   - **The natural failures were read before their labels were fixed.** Some keyword-rule prefixes, GPL and IFP, come from general ORFS knowledge and were not seen in the dev logs. S5 is a sanity check, not evidence.
 
+## 12. E6 — H6: PPA from RTL features on unseen designs (D1 v2 × D3 v1)
+
+**Written 2026-11-29, before any model was fitted on RTL features and before any PPA target was
+looked at against them.** What was already seen is disclosed under *Threats*.
+
+PPA prediction is a platform feature here, not a research claim (`research/04` lists RTL→PPA as
+mature, with GNN state of the art). E6 asks a narrower, practical question: do structural RTL
+features add anything to a one-number size measure?
+
+- **Hypothesis H6.** On unseen design groups, the residual hybrid predicts post-synthesis
+  standard-cell area more accurately than the log-linear size baseline BL. The hybrid is BL,
+  then HGB on BL's residuals, using all RTL features.
+- **Data.**
+  - D1 v2 (frozen, `3f601a94fdbaf60d`) joined with D3 v1 (frozen, `d3dae5ee31e05ced`,
+    `data/d3/d3_v1.manifest.json`) by design name, after removing the platform suffix.
+  - **Included:** designs whose D3 row is complete (lint not `fail`, AST, Yosys and generic
+    stages all ok).
+  - **Excluded, rule fixed now:**
+    - ibex: no Yosys features;
+    - mock-alu: stopped by the lint gate;
+    - riscv32i on asap7: its ORFS top is `riscv_top`, with memory macros, not the `riscv` core
+      the features describe.
+  - **Unit:** one design × platform. Targets are the **median over that unit's runs**. Synthesis
+    knobs (`SYNTH_HIERARCHICAL`) vary between runs and are absorbed by the median.
+  - **Data-quality check, reported:** the within-unit spread of each target, as max/min − 1.
+  - Expected size: 32 designs, 16 design groups (7 generated, 9 ORFS), about 134 units.
+- **Features.** The D3 `ast_*`, `y_*` and `g_*` features plus platform one-hot. **No ORFS metric
+  is a feature.** A test enforces that only those prefixes reach the models.
+- **Targets** (ln scale; medians per unit):
+  - **Primary:** `ln(synth stdcell area)` (`m__1_synth__synth__design__instance__area__stdcell`).
+  - **Secondary:**
+    - `ln(synth stdcell count)`;
+    - `ln(fmax at floorplan)`, the earliest timing ORFS reports (`m__2_1_floorplan__floorplan__timing__fmax`);
+    - `ln(total power at floorplan)`. This uses OpenSTA's default switching activity, not a
+      workload, so it is a proxy only.
+- **Split.** LOGO over `design_group`, as in E1. All units of a design group, on every platform,
+  are held out together.
+- **Models.**
+  - **B0:** platform median.
+  - **BL (baseline):** `ln(y) ~ a + b·ln(g_cells) + platform one-hot` (OLS), where `g_cells` is the
+    generic-synthesis cell count from Yosys.
+  - **Hybrid (primary candidate):** BL, then HGB on BL's residuals with all features. The grid is
+    the E1 HGB grid, selected by inner GroupKFold(5) on the training groups.
+  - **Secondary candidates:** Ridge, RF and HGB on all features (E1 grids, inner GroupKFold).
+  - Seed 0.
+- **Primary endpoint.** MAE of `ln(area)`, over units, under LOGO.
+- **Uncertainty.** Paired group bootstrap (2,000 replicates, resampling design groups) of
+  ΔMAE = MAE(hybrid) − MAE(BL).
+- **H6 is supported** only if the 95% CI of ΔMAE lies entirely below 0. Otherwise it is
+  reported as not supported. If the CI lies entirely above 0, the baseline is better, and that
+  is reported too.
+- **Secondary (reported, not judged).**
+  1. All models on all four targets: MAE, MdAPE on the original scale, R² (ln scale).
+  2. The hybrid − BL bootstrap for the three secondary targets.
+  3. Results by origin (ORFS vs generated) and by platform.
+  4. **Feature-set ablation** with Ridge and HGB:
+     - AST only (no synthesis at all);
+     - AST + Yosys structural;
+     - all features.
+     This asks how much each extraction step buys.
+  5. **SHAP** (TreeExplainer): mean |SHAP| of the hybrid's residual model and of HGB, fitted on
+     all units, for the primary target. Descriptive only: an explanation of a model, not
+     evidence of causes.
+- **Threats, acknowledged up front.**
+  - **Already seen (Phase 4, exploratory):** `g_cells` vs the synthesis *cell count* on these same
+    designs, Spearman 0.965. That informed the choice of BL. Area, fmax and power have not been
+    looked at against any RTL feature. No model has been fitted.
+  - **Origin of the hybrid's form:** E1b (runtime), where it was not supported. It is reused
+    here unchanged, not tuned.
+  - **16 groups:** CIs will be wide. Generated families dominate the unit count (23 of 32
+    designs).
+  - **Platforms:** area depends on the platform's cell library. Platform enters as one-hot, so
+    an unseen platform is out of scope.
+  - **Timing and power targets** depend on clock constraints and default activity that differ
+    per design. They are secondary for that reason.
+
 ## Change log
 
 | Date | Change | Reason |
