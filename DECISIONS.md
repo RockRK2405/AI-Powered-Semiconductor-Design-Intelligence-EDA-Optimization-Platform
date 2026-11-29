@@ -251,3 +251,24 @@ Status values: **Proposed** (awaiting your review) · **Accepted** · **Supersed
   - It needs a Yosys generic synthesis, which takes seconds to a minute on the D1 designs;
     AST-only estimates are 2.0–2.7× worse (E6 ablation).
 
+## ADR-020 — Regression ordering uses the failure-history heuristic, not a learned ranker
+- **Status:** Accepted (Phase 6, 2026-11-29). Based on E7 (`docs/results_verification.md`).
+- **Context:** E7 compared learned rankers with simple orderings on D4, a simulated mutation
+  history of 16 designs, in a pre-registered test:
+  - HGB was significantly *worse* than coverage+history (CH): ΔAPFD −0.013 [−0.024, −0.001].
+    It was also worse in the temporal split.
+  - Logistic regression tied CH.
+  - History-based orderings beat random by about 0.1 APFD, and by about 0.25 on commits where
+    failures are sparse.
+  - Coverage added nothing measurable over history.
+- **Choice:**
+  - The product orders tests by failure history (H), with coverage of the changed lines as the
+    first key when coverage exists (CH).
+  - Where test costs differ a lot, shortest-first is shown as well. It had the best
+    cost-weighted APFDc, because most tests fail together in D4.
+- **Trade-offs:**
+  - D4's golden-trace suites make failures unrealistically dense (median 80% of tests fail per
+    bug), which compresses every APFD difference.
+  - A learned ranker might help on a realistic suite. That needs D4 v2 and a new
+    pre-registration (P6-06, P6-07). It is not assumed.
+

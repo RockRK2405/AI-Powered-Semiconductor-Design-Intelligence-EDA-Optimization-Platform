@@ -97,3 +97,15 @@ Each item is specific and independently checkable. IDs are stable.
 - [ ] P5-06 Understand why BL underestimates memory-heavy designs (gen_fifo, ethmac): compare generic-synthesis and ORFS mapping of the same memory.
 - [ ] P5-07 Timing features with path structure (logic depth from Yosys `ltp`, or OpenSTA on the generic netlist) before any fmax model.
 
+## Phase 6 — Verification intelligence (complete 2026-11-29; P6-06…P6-09 open)
+
+- [x] P6-01 Research refresh. Hardware TCP prior work found at search level (R72, R73); G5 narrowed; R74 on mutant optimism.
+- [x] P6-02 Pre-register E7 (`docs/experiments.md` §13) before any history existed.
+- [x] P6-03 Mutation harness, generic golden-trace suite, Icarus simulation, Verilator per-test coverage, commit planner (`verification_intelligence/`), with tests.
+- [x] P6-04 Collect and freeze D4 v1 (`5ea1a470fdf65ac2`): 16 designs, 528 commits, simulated.
+- [x] P6-05 E7 run: H7 not supported (CH better than HGB); report `docs/results_verification.md`; ADR-020.
+- [ ] P6-06 D4 v2 with sparser, more realistic failures: per-output or assertion-style checks instead of whole-trace comparison, and protocol-aware stimulus for jpeg, dynamic_node and uart.
+- [ ] P6-07 Pre-register a cost-aware learned ordering (P(fail)/cost) against shortest-first on APFDc, on D4 v2.
+- [ ] P6-08 Read R72 and R73 in full when a network that reaches their hosts is available (as P0-R1).
+- [ ] P6-09 Real regression histories (an open-source hardware project's CI) to check whether the D4 findings transfer.
+

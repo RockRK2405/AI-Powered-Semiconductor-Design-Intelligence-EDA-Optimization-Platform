@@ -1,6 +1,6 @@
 # Project Explanation (living document; only describes what actually exists)
 
-## 30-second version (as of Phase 5)
+## 30-second version (as of Phase 6)
 
 > SiliconAI is an ML layer on top of the open-source OpenROAD chip-design flow. It predicts how
 > long each stage of a chip-implementation run will take, with calibrated uncertainty, and it is
@@ -29,6 +29,12 @@
 > Phase 5 asked whether those features predict post-synthesis area on unseen designs better than
 > a two-term baseline (generic cell count + platform). They don't: the baseline's median error is
 > 25%, and the learned models either tie it or are worse, especially on real designs.
+>
+> Phase 6 built a mutation-based regression history (16 designs, 6,161 simulated test runs)
+> and asked whether a learned model orders failing tests earlier than a coverage+history
+> heuristic. It doesn't. The heuristic was significantly better. The analysis showed why: in
+> this benchmark most bugs fail most tests, so ordering barely matters except on a few designs,
+> and there history wins by a lot.
 
 ## Why the project exists (research-backed)
 
@@ -181,7 +187,34 @@ All from the 16-run pilot on a 4-vCPU cloud VM (`data/pilot_phase1/`). **Quote o
   - Power, a secondary target, is the one place structural features helped. That is now a
     hypothesis for new data, not a claim.
 
+## Phase 6 — what I built and what I found (verification intelligence)
+
+- **Why simulate:** real regression histories are proprietary, so I simulated one.
+- **Mutations:** pyslang finds mutation sites as exact tokens (`+`→`-`, `==`→`!=`, negated
+  `if`, changed literals) inside the logic of modules that are actually used.
+- **Suites:** every design gets a generic suite of 10–12 tests: random, long, all-zeros,
+  one-hot, reset storms, held inputs. Each test compares its output trace with the clean
+  design's. Verilator measures per-test line and branch coverage.
+- **D4:** 400 buggy and 128 clean commits over 16 designs, run in Icarus. 69% of the bugs are
+  caught by at least one test.
+- **Integrity steps:**
+  - I wrote the protocol before collecting anything. The only change, restricting mutations to
+    used modules, was logged before collection.
+  - I found and fixed a harness bug (a missed `// verilator` comment form) before freezing.
+- **Result:** the learned ranker lost to the coverage+history heuristic, significantly.
+  Logistic regression tied it.
+- **What I learned:**
+  - The history signal is real: +0.25 APFD over random where failures are sparse.
+  - My golden-trace tests are too strict: 80% of tests fail on a typical bug. That makes the
+    benchmark weak at telling orderings apart, so it is the first thing to fix (D4 v2).
+  - Shortest-first wins once you weight by test cost, and my learned models ignore cost.
+
 ## Likely questions
+
+- *Isn't a simulated history meaningless?* It's a controlled benchmark, not evidence about real
+  projects. I label it everywhere, and I cite the known optimism of mutant-based evaluations.
+  It is still good enough to show that a learned ranker isn't automatically better than a
+  heuristic, and to show what the benchmark needs (sparser failures) before it can say more.
 
 - *So your PPA model is just a linear regression?* Yes, and that is the result. I pre-registered
   the comparison, and the learned models didn't beat it on unseen designs; on real designs they

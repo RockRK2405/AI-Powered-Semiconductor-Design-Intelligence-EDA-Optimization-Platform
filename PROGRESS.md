@@ -326,3 +326,50 @@ override conflicts with it. In the image, 20 design configs fix the floorplan (`
 - **Tests:** 311 passed with Docker running (9 new for E6). Ruff check and format clean.
 - **Next:** your review, then Phase 6 (verification intelligence: mutation harness, D4 simulated regression history, test-prioritisation ranker, APFD vs baselines).
 
+## Phase 6 — Verification intelligence (complete; your decision 2026-11-29: "ok go with Phase 6")
+
+- **Research refresh:**
+  - Hardware test-prioritisation prior work exists: R72 (ML-based RTL regression test
+    selection, ASP-DAC 2022) and R73 (hierarchy-aware hardware TCP, HAPFDc). Both were found at
+    search level only; their hosts are blocked here.
+  - Gap G5 is narrowed accordingly.
+  - R74 (Luo et al.) warns that mutant-based TCP results tend to be optimistic.
+- **Pre-registered E7** (`docs/experiments.md` §13, `ccf5bcf`) before any history existed. One
+  clarification was logged before collection: mutation sites only in modules under the top.
+- **Built:** `src/siliconai/verification_intelligence/`:
+  - `mutate.py`: pyslang-located token edits; 7 operator classes; only inside always blocks
+    and continuous assignments of used modules;
+  - `tbgen.py`: generic golden-trace suite of 10–12 tests per design; clock and reset
+    recognised by name;
+  - `sim.py`: Icarus via `run_tool`; Verilator line + branch coverage per test, written by the
+    testbench itself through `$c`;
+  - `history.py`: seeded commit planner, parallel simulation;
+  - `rank.py`: features from earlier commits only, orderings, APFD/APFDc;
+  - `experiment.py`: LOGO, temporal split, ablations.
+  - Scripts: `collect_d4.py`, `run_e7.py`, `exploratory_e7.py`.
+- **D4 v1** (`5ea1a470fdf65ac2`, simulated):
+  - 16 designs (6 generated, 2 hand-written, 8 ORFS);
+  - 528 commits (400 buggy, 128 clean), 6,161 test runs;
+  - 69% of the buggy commits are detected (jpeg only 2/30, dynamic_node 5/30);
+  - 6 small designs excluded by the fewer-than-8-sites rule.
+  - A harness defect (`// verilator` line comments not stripped) first excluded gcd. It was
+    fixed and gcd re-collected before the freeze.
+- **Result (H7 not supported):**
+  - APFD: CH 0.607, H 0.606, HGB 0.595, LR 0.617, random 0.500, shortest-first 0.465.
+  - HGB − CH −0.013 [−0.024, −0.001].
+  - APFDc: shortest-first is best (0.697); the learned rankers are worst (0.48/0.37).
+  - Temporal split: HGB − CH −0.031 [−0.053, −0.014].
+- **Exploratory:**
+  - Failures are dense: on the median buggy commit 80% of the tests fail, and 53 of 276 commits
+    fail every test.
+  - On sparse-failure commits, history beats random by about 0.25 APFD, and HGB ties CH.
+- **Decision (ADR-020):** order regression tests by failure history (+ coverage where
+  available); no learned ranker.
+- **Report:** [`docs/results_verification.md`](docs/results_verification.md).
+- **CI incident:** an unquoted `: ` in a step name (Phase 4) made `ci.yml` invalid, so 3 pushes
+  ran no jobs. Fixed in `4137537`: step name quoted, Icarus installed, `shap>=0.48` for
+  Python 3.11. It was verified in a local 3.11 environment, and GitHub run 44 passed.
+- **Tests:** 319 passed locally (`-m "not eda"`; Docker was not running, so the 2 ORFS integration tests were deselected). Ruff clean.
+- **Next:** your review, then Phase 7 (physical-design risk: design-level classifiers for
+  timing, DRC and run failure from D1, with PR-AUC and calibration).
+

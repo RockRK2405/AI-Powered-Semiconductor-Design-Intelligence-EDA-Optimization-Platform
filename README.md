@@ -2,7 +2,7 @@
 
 **AI-Powered Semiconductor Design Intelligence & EDA Optimization Platform**
 
-> **Project status: Phase 5 (PPA baseline) complete; awaiting review before Phase 6.**
+> **Project status: Phase 6 (verification intelligence) complete; awaiting review before Phase 7.**
 > - Phase 1 delivered a hardened EDA runner, a digest-pinned ORFS Docker wrapper, parsers, a SQLite run registry and a measured pilot ([`data/pilot_phase1/`](data/pilot_phase1/)).
 > - Phase 2 collected dataset D1 v1: 175 successful real ORFS runs, 16 design groups, 5 platforms.
 > - Phase 2 then ran the pre-registered experiments E1–E4 ([`docs/experiments.md`](docs/experiments.md)). **Results ([`docs/results_d1_v1.md`](docs/results_d1_v1.md)):**
@@ -39,6 +39,12 @@
 > - The baseline alone has a median error of 25.5%. Pure tree models are significantly worse.
 > - On real designs the baseline beats the learned hybrid outright.
 > - The one lead is power, where structural features did help. It was a secondary target, so it needs its own pre-registered test.
+>
+> **Phase 6: verification intelligence** ([`docs/results_verification.md`](docs/results_verification.md)).
+> - Built a mutation harness and a *simulated* regression history, D4: 16 designs, 528 commits, 6,161 Icarus test runs.
+> - Pre-registered E7: does a learned ranker order failing tests earlier than a coverage+history heuristic? **No.** The heuristic is significantly better (ΔAPFD −0.013 [−0.024, −0.001]).
+> - Failure history is the useful signal: +0.10 APFD over random overall, and about +0.25 where failures are sparse.
+> - Most bugs fail most tests in this benchmark, which compresses all differences. That is documented as its main limitation.
 
 ## What this project is
 
@@ -116,16 +122,18 @@ Set `SILICONAI_ORFS_IMAGE` to the digest above to reproduce our tool versions ex
 | [`DECISIONS.md`](DECISIONS.md) | Architecture decision records |
 | [`PROGRESS.md`](PROGRESS.md) / [`TODO.md`](TODO.md) | Progress log and backlog |
 | [`research/`](research/) | Literature review, existing solutions, gaps, novelty, datasets, toolchain, feasibility, references |
-| [`src/siliconai/`](src/siliconai/) | Package: `eda/` (runner, ORFS wrapper, parsers), `data/` (registry, JSONL exchange, dataset), `sweep/`, `rtlgen/`, `uncertainty/`, `runtime_intelligence/`, `log_intelligence/` (fault injection, Drain, diagnosis, E5), `rtl_intelligence/` (input staging, lint gate, pyslang and Yosys features), `ppa_prediction/` (E6), `cli.py` |
+| [`src/siliconai/`](src/siliconai/) | Package: `eda/` (runner, ORFS wrapper, parsers), `data/` (registry, JSONL exchange, dataset), `sweep/`, `rtlgen/`, `uncertainty/`, `runtime_intelligence/`, `log_intelligence/` (fault injection, Drain, diagnosis, E5), `rtl_intelligence/` (input staging, lint gate, pyslang and Yosys features), `ppa_prediction/` (E6), `verification_intelligence/` (mutation harness, D4, E7), `cli.py` |
 | [`tests/`](tests/) | Unit tests + EDA integration tests (marker `eda`); `tests/data/rtl/` holds the hand-checked RTL designs and their answer key |
 | [`sweeps/`](sweeps/) | Sweep specs for datasets D1 and D2 |
 | [`docs/experiments.md`](docs/experiments.md) | Pre-registered protocols for E1–E5 |
 | [`docs/results_d2.md`](docs/results_d2.md) | E5 (log diagnosis) results on D2 v1 |
 | [`docs/rtl_features.md`](docs/rtl_features.md) / [`docs/results_rtl.md`](docs/results_rtl.md) | RTL feature definitions; Phase 4 validation results |
 | [`docs/results_ppa.md`](docs/results_ppa.md) | E6 (PPA from RTL features) results |
+| [`docs/results_verification.md`](docs/results_verification.md) | E7 (test prioritisation on the simulated history D4) results |
 | [`docs/results_d1_v1.md`](docs/results_d1_v1.md) / [`experiments/`](experiments/) | E1–E4 results on D1 v1 and the raw experiment records |
 | [`data/d1/`](data/d1/) | D1 run registry (JSONL), per-chunk logs, frozen `d1_v1.parquet` + manifest, `corrections.jsonl` |
 | [`data/d3/`](data/d3/) | RTL feature table for the D1 v2 designs, frozen as D3 v1 (`d3_v1.manifest.json`; ORFS RTL itself is not committed) |
+| [`data/d4/`](data/d4/) | D4 v1: simulated mutation-based regression history per design (frozen manifest; ORFS RTL not committed) |
 | [`data/d2/`](data/d2/) | D2 fault-injection corpus: run records, per-chunk logs, frozen manifest; dev-design probes; natural D1 failures with labels |
 | [`scripts/`](scripts/) | Pilot, probe, chunk runner, dataset freeze, experiment runner |
 | [`data/pilot_phase1/`](data/pilot_phase1/) | Measured pilot results (CSV + report), regenerable with `scripts/pilot_report.py` |

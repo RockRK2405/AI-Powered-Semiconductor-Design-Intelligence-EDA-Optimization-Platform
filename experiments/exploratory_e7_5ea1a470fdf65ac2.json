@@ -1,0 +1,76 @@
+{
+  "cov_changed_mean_by_outcome": {
+    "fail": 0.8539003966505069,
+    "pass": 0.5245424292845258
+  },
+  "d4_hash": "5ea1a470fdf65ac2",
+  "exploratory": true,
+  "fail_fraction": {
+    "all_tests_fail_commits": 53,
+    "histogram": {
+      "(0.0, 0.25]": 32,
+      "(0.25, 0.5]": 21,
+      "(0.5, 0.75]": 81,
+      "(0.75, 0.999]": 89,
+      "(0.999, 1.0]": 53
+    },
+    "mean": 0.7114789196310934,
+    "median": 0.8,
+    "median_by_design": {
+      "aes": 0.875,
+      "alu_case": 0.727,
+      "dynamic_node": 0.083,
+      "gcd": 0.833,
+      "gen_addtree": 0.8,
+      "gen_alu": 0.727,
+      "gen_crc": 0.833,
+      "gen_fifo": 0.833,
+      "gen_fsm": 0.636,
+      "gen_lanes": 1.0,
+      "gen_mac": 0.833,
+      "jpeg": 0.917,
+      "picorv32": 0.417,
+      "riscv32i": 0.208,
+      "spi": 0.75,
+      "uart": 1.0
+    }
+  },
+  "fail_rate_by_test_kind": {
+    "hold_*": 0.359,
+    "long": 0.652,
+    "onehot": 0.48,
+    "ones": 0.385,
+    "rand_s1": 0.612,
+    "rand_s2": 0.612,
+    "rand_s3": 0.6,
+    "reset_storm": 0.55,
+    "smoke": 0.485,
+    "sparse": 0.56,
+    "zeros": 0.162
+  },
+  "share_rows_cov_changed_1": 0.6567515514658677,
+  "sparse_commits": {
+    "HGB_minus_CH": {
+      "ci_hi": 0.03935976918191061,
+      "ci_lo": -0.06217341930171276,
+      "diff": -0.006805471698113297,
+      "n_groups": 9
+    },
+    "LR_minus_CH": {
+      "ci_hi": 0.05391428214285719,
+      "ci_lo": -0.08076158522727273,
+      "diff": 0.010249433962263965,
+      "n_groups": 9
+    },
+    "mean_apfd": {
+      "CH": 0.7526194339622642,
+      "H": 0.7463443396226414,
+      "HGB": 0.7458139622641509,
+      "LR": 0.7628688679245281,
+      "R": 0.500389245283019,
+      "S": 0.37184943396226416
+    },
+    "n_commits": 53,
+    "n_designs": 9
+  }
+}

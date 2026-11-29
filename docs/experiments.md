@@ -319,7 +319,10 @@ features add anything to a one-number size measure?
 
 **Written 2026-11-29, before D4 is collected.** The harness (`verification_intelligence/`) was
 smoke-tested on `counter` and `gen_alu` with 6 commits each. Only that it ran, the test costs and
-the coverage were looked at; no test outcome was inspected. *Status: not yet run.*
+the coverage were looked at; no test outcome was inspected. *Status: run on frozen D4 v1
+(`5ea1a470fdf65ac2`) with no deviations (`experiments/e7_5ea1a470fdf65ac2.json`). H7 not
+supported; CH is significantly better: ΔAPFD −0.013 [−0.024, −0.001]. See
+[`results_verification.md`](results_verification.md).*
 
 **Prior work found at search level (not read in full; the hosts are blocked in this container):**
 - an ASP-DAC 2022 paper on ML-based RTL regression test *selection* from regression, code-change

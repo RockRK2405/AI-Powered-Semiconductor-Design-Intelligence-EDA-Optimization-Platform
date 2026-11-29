@@ -117,7 +117,7 @@ src/siliconai/
   log_intelligence/ faults.py, corpus.py, logs.py, drain.py, rules.py, diagnose.py, triage.py, e5.py  # Phase 3 (built)
   rtl_intelligence/ inputs.py, lint.py, ast_features.py, yosys_features.py, extract.py  # Phase 4 (built)
   ppa_prediction/ table.py, models.py, experiment.py   # Phase 5 (built)
-  verification_intelligence/       # Phase 6
+  verification_intelligence/ mutate.py, tbgen.py, sim.py, history.py, rank.py, experiment.py  # Phase 6 (built)
   physical_design_risk/            # Phase 7
   decision/                        # Phase 8
   copilot/                         # Phase 9
