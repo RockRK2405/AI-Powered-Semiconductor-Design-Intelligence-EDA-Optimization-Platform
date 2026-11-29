@@ -86,6 +86,16 @@ def test_bundled_sources_referenced_in_place_unless_mutated():
     assert fd.files["top.v"] != TOY_V and "a.v" not in fd.files
 
 
+def test_mutated_bundled_rtl_keeps_its_original_include_dir():
+    # D2 v1 artefact: a mutated copy outside its source dir broke a relative `include.
+    inc = "export VERILOG_INCLUDE_DIRS += $(DESIGN_HOME)/src/toy"
+    assert (
+        inc in build_faulted(toy_bundled(), "syntax_error", "missing_semicolon").files["config.mk"]
+    )
+    for key in (("none", "clean"), ("sdc_error", "unknown_command"), ("timeout", "t_25pct")):
+        assert "VERILOG_INCLUDE_DIRS" not in build_faulted(toy_bundled(), *key).files["config.mk"]
+
+
 def test_sdc_and_runtime_faults():
     inj = MASKED_FAULTS[("timing_infeasible", "impossible_clock")](toy_bundled())
     assert "set clk_period 0.001" in inj.sdc

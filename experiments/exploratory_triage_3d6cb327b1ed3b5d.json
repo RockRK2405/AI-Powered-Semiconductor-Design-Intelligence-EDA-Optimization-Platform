@@ -1,0 +1,373 @@
+{
+  "dataset_hash": "3d6cb327b1ed3b5d",
+  "exploratory": true,
+  "natural": {
+    "aes_ihp-sg13g2_44136fa3_r0": {
+      "evidence": [
+        "make[1]: *** wait: No child processes.  Stop."
+      ],
+      "label": "timeout",
+      "method": "rule",
+      "novelty": 0.0206,
+      "threshold": 0.0733,
+      "verdict": "timeout"
+    },
+    "aes_ihp-sg13g2_b3c1da72_r0": {
+      "evidence": [
+        "make: *** [Makefile:629: /work/results/ihp-sg13g2/aes/aes_ihp-sg13g2_b3c1da72_r0/5_2_route.odb] Terminated"
+      ],
+      "label": "timeout",
+      "method": "rule",
+      "novelty": 0.0149,
+      "threshold": 0.0733,
+      "verdict": "timeout"
+    },
+    "aes_ihp-sg13g2_f6c4ccd8_r0": {
+      "evidence": [
+        "make: *** [Makefile:629: /work/results/ihp-sg13g2/aes/aes_ihp-sg13g2_f6c4ccd8_r0/5_2_route.odb] Terminated"
+      ],
+      "label": "timeout",
+      "method": "rule",
+      "novelty": 0.0085,
+      "threshold": 0.0733,
+      "verdict": "timeout"
+    },
+    "chi_async_bridge_asap7_11a5b960_r0": {
+      "evidence": [
+        "make: *** [Makefile:629: /work/results/asap7/chi_async_bridge/chi_async_bridge_asap7_11a5b960_r0/5_2_route.odb] Terminated"
+      ],
+      "label": "timeout",
+      "method": "rule",
+      "novelty": 0.0481,
+      "threshold": 0.0733,
+      "verdict": "timeout"
+    },
+    "chi_async_bridge_asap7_44136fa3_r0": {
+      "evidence": [
+        "make[1]: *** wait: No child processes.  Stop."
+      ],
+      "label": "timeout",
+      "method": "rule",
+      "novelty": 0.0175,
+      "threshold": 0.0733,
+      "verdict": "timeout"
+    },
+    "gcd_sky130hd_e49b90fc_r0": {
+      "evidence": [
+        "[ERROR DPL-0038] Utilization greater than 100%, impossible to legalize"
+      ],
+      "label": "floorplan_capacity",
+      "method": "rule",
+      "novelty": 0.0313,
+      "threshold": 0.0733,
+      "verdict": "floorplan_capacity"
+    },
+    "gcd_sky130hd_f6c4ccd8_r0": {
+      "evidence": [
+        "[ERROR GPL-0301] Utilization 109.246 % exceeds 100%."
+      ],
+      "label": "floorplan_capacity",
+      "method": "rule",
+      "novelty": 0.0174,
+      "threshold": 0.0733,
+      "verdict": "floorplan_capacity"
+    },
+    "sai_fsm_i2_o4_s2_s16_ihp-sg13g2_e49b90fc_r0": {
+      "evidence": [
+        "[ERROR PDN-0185] Insufficient width (52.80 um) to add straps on layer TopMetal1 in grid \"grid\" with total strap width 40.0 um and offset 13.6 um."
+      ],
+      "label": "floorplan_capacity",
+      "method": "rule",
+      "novelty": 0.0273,
+      "threshold": 0.0733,
+      "verdict": "floorplan_capacity"
+    },
+    "sai_fsm_i3_o8_s3_s128_sky130hd_44136fa3_r0": {
+      "evidence": [
+        "make: *** [Makefile:629: /work/results/sky130hd/sai_fsm_i3_o8_s3_s128/sai_fsm_i3_o8_s3_s128_sky130hd_44136fa3_r0/5_2_route.odb] Terminated"
+      ],
+      "label": "timeout",
+      "method": "rule",
+      "novelty": 0.0129,
+      "threshold": 0.0733,
+      "verdict": "timeout"
+    },
+    "sai_fsm_i3_o8_s3_s128_sky130hd_fdf49769_r0": {
+      "evidence": [
+        "make[1]: *** wait: No child processes.  Stop."
+      ],
+      "label": "timeout",
+      "method": "rule",
+      "novelty": 0.0248,
+      "threshold": 0.0733,
+      "verdict": "timeout"
+    },
+    "tage_update_asap7_44136fa3_r0": {
+      "evidence": [],
+      "label": "novel",
+      "method": "novelty",
+      "novelty": 0.0487,
+      "threshold": 0.0733,
+      "verdict": "unknown"
+    },
+    "tage_update_asap7_4a3f8fd7_r0": {
+      "evidence": [
+        "Writing failure checkpoint /work/results/asap7/tage_update/tage_update_asap7_4a3f8fd7_r0/4_1_cts-failed.odb",
+        "child process exited abnormally",
+        "\"if { [catch { uplevel #0 [list source $::env(STEP_TCL)] } msg opts] != 0 } {"
+      ],
+      "label": "novel",
+      "method": "novelty",
+      "novelty": 0.0854,
+      "threshold": 0.0733,
+      "verdict": "unfamiliar"
+    }
+  },
+  "rules_unknown_runs": [
+    {
+      "evidence": [],
+      "group": "aes",
+      "novelty": 0.018,
+      "run_id": "d2_sai_fi_aes_cipher_top_d382f65690",
+      "threshold": 0.0733,
+      "truth": "clean",
+      "verdict": "unknown"
+    },
+    {
+      "evidence": [],
+      "group": "dynamic_node",
+      "novelty": 0.0505,
+      "run_id": "d2_sai_fi_dynamic_node_top_wrap_05613dcc41",
+      "threshold": 0.0735,
+      "truth": "clean",
+      "verdict": "unknown"
+    },
+    {
+      "evidence": [
+        "designs/nangate45/sai_fi_dynamic_node_top_wrap_0e4d600570/dynamic_node.pickle.v:2935:22: error: expected a declaration name",
+        "Build failed: 2 errors, 0 warnings",
+        "[ERROR SYN-0001] Elaboration failed."
+      ],
+      "group": "dynamic_node",
+      "novelty": 0.287,
+      "run_id": "d2_sai_fi_dynamic_node_top_wrap_0e4d600570",
+      "threshold": 0.0735,
+      "truth": "syntax_error",
+      "verdict": "unfamiliar"
+    },
+    {
+      "evidence": [
+        "designs/nangate45/sai_fi_dynamic_node_top_wrap_57ff8bb25d/dynamic_node.pickle.v:6109:40: error: expected ';'",
+        "Build failed: 1 error, 0 warnings",
+        "[ERROR SYN-0001] Elaboration failed."
+      ],
+      "group": "dynamic_node",
+      "novelty": 0.3028,
+      "run_id": "d2_sai_fi_dynamic_node_top_wrap_57ff8bb25d",
+      "threshold": 0.0735,
+      "truth": "syntax_error",
+      "verdict": "unfamiliar"
+    },
+    {
+      "evidence": [
+        "designs/nangate45/sai_fi_dynamic_node_top_wrap_6b77b85b0d/dynamic_node.pickle.v:6253:8: error: duplicate definition of 'dynamic_node_top_wrap' [-Wduplicate-defi",
+        "Build failed: 1 error, 0 warnings",
+        "[ERROR SYN-0001] Elaboration failed."
+      ],
+      "group": "dynamic_node",
+      "novelty": 0.287,
+      "run_id": "d2_sai_fi_dynamic_node_top_wrap_6b77b85b0d",
+      "threshold": 0.0735,
+      "truth": "elaboration_error",
+      "verdict": "unfamiliar"
+    },
+    {
+      "evidence": [
+        "designs/nangate45/sai_fi_dynamic_node_top_wrap_7a279c0cf9/dynamic_node.pickle.v:6251:9: error: expected a declaration name",
+        "Build failed: 1 error, 0 warnings",
+        "[ERROR SYN-0001] Elaboration failed."
+      ],
+      "group": "dynamic_node",
+      "novelty": 0.2844,
+      "run_id": "d2_sai_fi_dynamic_node_top_wrap_7a279c0cf9",
+      "threshold": 0.0735,
+      "truth": "syntax_error",
+      "verdict": "unfamiliar"
+    },
+    {
+      "evidence": [
+        "designs/nangate45/sai_fi_dynamic_node_top_wrap_abeb23d586/dynamic_node.pickle.v:1:10: error: 'sai_missing_defs.vh': No such file or directory",
+        "Build failed: 1 error, 0 warnings",
+        "[ERROR SYN-0001] Elaboration failed."
+      ],
+      "group": "dynamic_node",
+      "novelty": 0.2844,
+      "run_id": "d2_sai_fi_dynamic_node_top_wrap_abeb23d586",
+      "threshold": 0.0735,
+      "truth": "missing_file",
+      "verdict": "unfamiliar"
+    },
+    {
+      "evidence": [
+        "error: 'dynamic_node_top_wrap_sai_missing_top' is not a valid top-level module",
+        "Build failed: 1 error, 1 warning",
+        "[ERROR SYN-0001] Elaboration failed."
+      ],
+      "group": "dynamic_node",
+      "novelty": 0.301,
+      "run_id": "d2_sai_fi_dynamic_node_top_wrap_b1370fe0f1",
+      "threshold": 0.0735,
+      "truth": "elaboration_error",
+      "verdict": "unfamiliar"
+    },
+    {
+      "evidence": [
+        "designs/nangate45/sai_fi_dynamic_node_top_wrap_fd4fa74d34/dynamic_node.pickle.v:6236:738: error: expected 'end'",
+        "Build failed: 14 errors, 0 warnings",
+        "[ERROR SYN-0001] Elaboration failed."
+      ],
+      "group": "dynamic_node",
+      "novelty": 0.4611,
+      "run_id": "d2_sai_fi_dynamic_node_top_wrap_fd4fa74d34",
+      "threshold": 0.0735,
+      "truth": "syntax_error",
+      "verdict": "unfamiliar"
+    },
+    {
+      "evidence": [
+        "Short                0      1   1521      6    225      1     12      0      6      0      2      7",
+        "Viol/Layer      metal1   via1 metal2   via2 metal3 metal4 metal5",
+        "Viol/Layer      metal2   via2 metal3   via4 metal5"
+      ],
+      "group": "picorv32",
+      "novelty": 0.0733,
+      "run_id": "d2_sai_fi_picorv32_7bc2e01573",
+      "threshold": 0.0508,
+      "truth": "clean",
+      "verdict": "unfamiliar"
+    },
+    {
+      "evidence": [],
+      "group": "riscv32i",
+      "novelty": 0.0147,
+      "run_id": "d2_sai_fi_riscv_660cfaf1b6",
+      "threshold": 0.0765,
+      "truth": "clean",
+      "verdict": "unknown"
+    },
+    {
+      "evidence": [],
+      "group": "gen_addtree",
+      "novelty": 0.0,
+      "run_id": "d2_sai_fi_sai_addtree_i8_w8_8a2e2fe86c",
+      "threshold": 0.0733,
+      "truth": "clean",
+      "verdict": "unknown"
+    },
+    {
+      "evidence": [],
+      "group": "gen_alu",
+      "novelty": 0.0025,
+      "run_id": "d2_sai_fi_sai_alu_w8_829f331110",
+      "threshold": 0.0733,
+      "truth": "clean",
+      "verdict": "unknown"
+    },
+    {
+      "evidence": [],
+      "group": "gen_crc",
+      "novelty": 0.015,
+      "run_id": "d2_sai_fi_sai_crc_w8_7d82c8bb09",
+      "threshold": 0.0733,
+      "truth": "clean",
+      "verdict": "unknown"
+    },
+    {
+      "evidence": [],
+      "group": "gen_fifo",
+      "novelty": 0.0142,
+      "run_id": "d2_sai_fi_sai_fifo_d8_w8_42ea1e8677",
+      "threshold": 0.0776,
+      "truth": "clean",
+      "verdict": "unknown"
+    },
+    {
+      "evidence": [],
+      "group": "gen_fsm",
+      "novelty": 0.0,
+      "run_id": "d2_sai_fi_sai_fsm_i2_o4_s2_s16_58799efa09",
+      "threshold": 0.0733,
+      "truth": "clean",
+      "verdict": "unknown"
+    },
+    {
+      "evidence": [],
+      "group": "gen_mac",
+      "novelty": 0.0,
+      "run_id": "d2_sai_fi_sai_mac_l2_w8_bb550ee7b3",
+      "threshold": 0.0733,
+      "truth": "clean",
+      "verdict": "unknown"
+    },
+    {
+      "evidence": [],
+      "group": "gen_mult",
+      "novelty": 0.0011,
+      "run_id": "d2_sai_fi_sai_mult_w8_6dcceea6fb",
+      "threshold": 0.0733,
+      "truth": "clean",
+      "verdict": "unknown"
+    },
+    {
+      "evidence": [],
+      "group": "spi",
+      "novelty": 0.0369,
+      "run_id": "d2_sai_fi_spi_766c148b25",
+      "threshold": 0.0733,
+      "truth": "clean",
+      "verdict": "unknown"
+    },
+    {
+      "evidence": [],
+      "group": "uart",
+      "novelty": 0.0045,
+      "run_id": "d2_sai_fi_uart_0e901f63d9",
+      "threshold": 0.0746,
+      "truth": "clean",
+      "verdict": "unknown"
+    }
+  ],
+  "thresholds_by_held_out_group": {
+    "None": 0.0733,
+    "aes": 0.0733,
+    "dynamic_node": 0.0735,
+    "gen_addtree": 0.0733,
+    "gen_alu": 0.0733,
+    "gen_crc": 0.0733,
+    "gen_fifo": 0.0776,
+    "gen_fsm": 0.0733,
+    "gen_mac": 0.0733,
+    "gen_mult": 0.0733,
+    "picorv32": 0.0508,
+    "riscv32i": 0.0765,
+    "spi": 0.0733,
+    "uart": 0.0746
+  },
+  "verdict_counts": {
+    "clean -> unfamiliar": 1,
+    "clean -> unknown": 12,
+    "elaboration_error -> elaboration_error": 37,
+    "elaboration_error -> missing_file": 3,
+    "elaboration_error -> unfamiliar": 2,
+    "floorplan_capacity -> floorplan_capacity": 27,
+    "missing_file -> missing_file": 49,
+    "missing_file -> unfamiliar": 1,
+    "out_of_memory -> out_of_memory": 39,
+    "routing_resources -> routing_resources": 15,
+    "sdc_error -> sdc_error": 39,
+    "syntax_error -> missing_file": 4,
+    "syntax_error -> syntax_error": 36,
+    "syntax_error -> unfamiliar": 4,
+    "timeout -> timeout": 39
+  }
+}

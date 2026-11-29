@@ -1,0 +1,19 @@
+# P3-11 re-probe (after D2 v1): the RTL-mutating faults on aes, which in D2 v1 failed on a
+# broken relative `include instead of the injected error (docs/results_d2.md §3).
+# Not part of any dataset; records go to data/d2/probe/p3_11_aes_include.jsonl.
+seed: 20261129
+cap_s: 600
+bases:
+  - name: aes_cipher_top
+    group: aes
+    platform: nangate45
+    sources: [src/aes/aes_cipher_top.v, src/aes/aes_inv_cipher_top.v, src/aes/aes_inv_sbox.v,
+              src/aes/aes_key_expand_128.v, src/aes/aes_rcon.v, src/aes/aes_sbox.v,
+              src/aes/timescale.v]
+    top_file: src/aes/aes_cipher_top.v
+    sdc: nangate45/aes/constraint.sdc
+    ref_wall_s: 306
+    ref_peak_mb: 924
+    skip_faults: [none/clean, missing_file/verilog, missing_file/sdc, missing_file/pdn_script,
+                  "sdc_error/*", "floorplan_capacity/*", "routing_resources/*",
+                  "out_of_memory/*", "timeout/*", elaboration_error/wrong_top]

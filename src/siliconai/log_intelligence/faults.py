@@ -406,6 +406,13 @@ def build_faulted(base: BaseDesign, fault_class: str, variant: str) -> FaultedDe
     )
     if inj.rtl is not None:
         files[top_name] = inj.rtl
+        if base.origin != "generated":
+            # The mutated copy no longer sits next to the original sources, so a relative
+            # `include in it would not resolve (the aes artefact in D2 v1, results_d2.md §3).
+            # Yosys, slang and SYN search the include dirs too (ORFS synth_preamble/synth_syn).
+            lines.append(
+                f"export VERILOG_INCLUDE_DIRS += $(DESIGN_HOME)/{Path(base.top_file).parent}"
+            )
     if inj.sdc is not None:
         files[sdc_name] = inj.sdc
     lines += list(inj.config)

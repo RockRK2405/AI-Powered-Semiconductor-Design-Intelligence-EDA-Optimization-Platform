@@ -242,3 +242,23 @@ override conflicts with it. In the image, 20 design configs fix the floorplan (`
     - the include-path fix for overlays;
     - SYN-frontend bases.
   - **Phase 4** (RTL intelligence: pyslang + Yosys feature extractor, Verilator lint gate) per PLAN §12 can start on your go-ahead. PLAN names Phases 1–3 plus a minimal dashboard as the portfolio cut, so the alternative is consolidation first (P3-10, P2-21).
+
+### Consolidation round (your decision, 2026-11-29: option A, before Phase 4)
+
+- **Goal:** turn the Phase 2–3 findings into a usable prototype before adding modules.
+- **P3-11, injector include fix.** A mutated bundled top file now adds its original directory to `VERILOG_INCLUDE_DIRS`. Re-probed on aes in Docker: all 8 RTL-mutating faults fail with their injected class, where in D2 v1 7 of them failed on the broken include (`data/d2/probe/p3_11_aes_include.*`). D2 v1 stays frozen and unchanged.
+  - ADR-017 is corrected: the fault directory name hashes the fault's identity, not its content, so a future corpus needs its own workspace.
+- **P3-10, rules-first triage** (`log_intelligence/triage.py`) plus a dashboard tab, "Diagnose a failed run":
+  - If a rule matches, its class is the verdict and its trigger line is the evidence.
+  - Otherwise, template novelty is compared against clean runs of other design groups, giving `unfamiliar` or `unknown`. No class is guessed.
+  - The tab reads the frozen D2 v1 archives (SHA-256 checked against the manifest, extracted with tarfile's `data` filter) and the 12 natural D1 failures.
+  - Known artefact runs are flagged on the page.
+- **P3-15, checked post hoc on D2 v1** (`scripts/exploratory_triage.py`, results_d2.md §8):
+  - all 7 rule misses (dynamic_node, SYN frontend) are flagged `unfamiliar`, with the compiler error line as evidence;
+  - 1 of the 2 natural novel failures is flagged;
+  - 1 of 13 clean runs is a false alarm.
+  - The threshold and evidence rule were chosen after seeing D2 v1 and rest on 12–13 reference runs, so they are not validated (P3-17).
+- **P2-21, runtime prediction.** `predict_unseen` takes `model=` and defaults to B1. The dashboard shows B1 as the reference with its group-OOF interval, and the residual hybrid in a collapsed "experimental" panel with the E1b caveat.
+- **Screenshots:** `docs/img/dashboard_predict.png`, `docs/img/dashboard_diagnose.png`.
+- **Tests:** 226 passed with Docker running, including new triage, fault and dashboard tests (the AppTest drives the diagnosis tab through a rule hit, an `unfamiliar` run and an artefact run). Ruff check and format clean.
+- **Next:** your review, then Phase 4 (RTL intelligence: pyslang + Yosys feature extractor, Verilator lint gate, validated on ≥ 5 hand-checked designs).

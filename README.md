@@ -2,7 +2,7 @@
 
 **AI-Powered Semiconductor Design Intelligence & EDA Optimization Platform**
 
-> **Project status: Phase 3 (log intelligence) complete; awaiting review before Phase 4.**
+> **Project status: Phase 3 (log intelligence) and a consolidation round complete; awaiting review before Phase 4.**
 > - Phase 1 delivered a hardened EDA runner, a digest-pinned ORFS Docker wrapper, parsers, a SQLite run registry and a measured pilot ([`data/pilot_phase1/`](data/pilot_phase1/)).
 > - Phase 2 collected dataset D1 v1: 175 successful real ORFS runs, 16 design groups, 5 platforms.
 > - Phase 2 then ran the pre-registered experiments E1–E4 ([`docs/experiments.md`](docs/experiments.md)). **Results ([`docs/results_d1_v1.md`](docs/results_d1_v1.md)):**
@@ -22,6 +22,10 @@
 >   - The rules' trigger line names the root cause in 95% of runs.
 >   - What the learned side does well is anomaly detection: template novelty separates failed from clean runs with AUROC 0.81.
 >   - A post-hoc analysis shows why the classifier loses: it learned which stage a run reached, not what went wrong.
+>
+> **Consolidation round:** the prototype dashboard now
+> - predicts runtime with the log-linear baseline as the reference, and shows the hybrid as experimental;
+> - diagnoses failed runs rules first. Runs no rule explains are flagged *unfamiliar* instead of being given a guessed class.
 
 ## What this project is
 
@@ -44,6 +48,19 @@ designs*, plus a **fault-injected, labelled corpus of open-EDA failure logs**. S
 [`research/04_novelty_analysis.md`](research/04_novelty_analysis.md) for the hypotheses
 (H1–H5) and for what would falsify them. We do not claim this is "first": a systematic
 literature check is still in progress.
+
+## Dashboard
+
+```bash
+pip install -e ".[dev,dashboard]"
+streamlit run dashboard/app.py
+```
+
+It is read-only and runs on the committed data: the D1 registry snapshot and the frozen D2 v1 corpus.
+
+| Predict an unseen design | Diagnose a failed run |
+|---|---|
+| ![Runtime prediction: B1 reference with a 90% interval, hybrid as experimental](docs/img/dashboard_predict.png) | ![Diagnosis of an injected syntax error on the SYN frontend: no rule matched, flagged unfamiliar, with the compiler error line as evidence](docs/img/dashboard_diagnose.png) |
 
 ## Quickstart (Phase 1)
 

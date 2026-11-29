@@ -1,6 +1,6 @@
 # Project Explanation (living document; only describes what actually exists)
 
-## 30-second version (as of Phase 3)
+## 30-second version (as of Phase 3 and its consolidation round)
 
 > SiliconAI is an ML layer on top of the open-source OpenROAD chip-design flow. It predicts how
 > long each stage of a chip-implementation run will take, with calibrated uncertainty, and it is
@@ -90,6 +90,17 @@
 **Data problems I found in my own corpus:**
 - On aes, copying a mutated file broke a relative `` `include ``, so 7 "syntax error" runs really failed as missing includes. I reported it, and a sensitivity check without those runs gave the same result.
 - One ORFS design uses a newer synthesis frontend whose messages neither the rules nor the model had seen. The rules said "unknown"; the model confidently said "SDC error".
+
+### Consolidation round (after Phase 3)
+
+- **I turned the negative results into product decisions.**
+  - The runtime page shows the two-term baseline as the reference prediction, and the hybrid only as "experimental".
+  - Failure diagnosis is rules first, and the rule's trigger line is the evidence.
+  - When no rule matches, the run is compared with successful runs of *other* designs and flagged "unfamiliar". It never gets a guessed class.
+- **On D2 v1 that flags all 7 runs the rules missed**, the unseen synthesis frontend, with the compiler error line as evidence. It also raises 1 false alarm in 13 clean runs.
+  - I say plainly that this was designed after seeing the data.
+  - The threshold rests on 13 reference runs, so it still needs a pre-registered test on new designs.
+- **I fixed the injector bug I'd found** (a broken relative `` `include ``) and re-ran it in Docker: 8 of 8 faults now fail as injected.
 
 ## Phase 1 numbers I can quote (from my own runs; see PROGRESS.md)
 

@@ -177,13 +177,14 @@ Status values: **Proposed** (awaiting your review) · **Accepted** · **Supersed
   reproducible from the repository, and every faulted run must be tied to a known label decided before it runs.
 - **Choice:**
   - Each faulted design is a directory `sai_fi_<name>_<hash>`. It holds the base `config.mk` followed by an injection block, plus mutated copies of RTL/SDC where the fault needs them. It is bind-mounted read-only next to the original design (as for generated designs, ADR-013).
-  - The directory name hashes the content, so a run ID identifies its exact fault.
+  - The directory name hashes the fault's identity (platform, base, group, class, variant), so a run ID names its fault uniquely within a corpus. It does *not* hash the generated content: after an injector change (as with P3-11) the same fault keeps its name. A new corpus therefore needs its own workspace, and its records must say which code version built it.
   - Flow variables that the platform config reassigns are injected with make's `override export`, for example the routing layers on nangate45.
   - On the two bases whose ORFS config uses the slang frontend, the 9 RTL-frontend faults are skipped. In this image slang prints the same single line ("Design elaboration failed") for all of them, so no log-based method could separate them, and including them would only add noise labels.
 - **Known defect (post hoc, results_d2 §3):** copying a mutated RTL file into the overlay breaks
   a *relative* `` `include `` in the original source directory. On aes this turned 7 syntax and
-  elaboration injections into missing-include failures. Fix before reuse: put the original source directory
-  on the include path (TODO P3-11).
+  elaboration injections into missing-include failures. **Fixed (P3-11, 2026-11-29):** a mutated bundled top file now
+  adds its original directory to `VERILOG_INCLUDE_DIRS`. The re-probe on aes (`data/d2/probe/p3_11_aes_include.*`) shows
+  all 8 RTL-mutating faults failing with their injected class. D2 v1 itself is frozen and unchanged.
 - **Trade-offs:**
   - Injected faults are cleaner than real failures.
   - Some injections do not manifest on every design (25 of 320 on D2). They are reported, not relabelled.

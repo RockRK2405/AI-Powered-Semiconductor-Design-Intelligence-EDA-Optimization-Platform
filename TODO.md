@@ -47,11 +47,11 @@ Each item is specific and independently checkable. IDs are stable.
 - [x] P2-18 *(done: `sweeps/d1_v2.yaml` complete in chunks v2c00–v2c05; D1 v2 frozen, hash `3f601a94fdbaf60d`)* D1 v2 sweep: mid-size (1k–5k cells) and large designs on asap7, gf180, ihp-sg13g2 and sky130hd; fewer gcd configs; more design groups. Depends on P2-16.
 - [x] P2-19 E1b run on D1 v2 ([`docs/results_d1_v2.md`](docs/results_d1_v2.md)): H1b not supported (hybrid − B1 = −0.135 on both endpoints, CIs include 0); E2 repeated with the hybrid. *(Interval width vs. horizon still not reported: P2-22.)*
 - [ ] P2-20 E4 follow-ups: an OOD score based on platform × size support; risk–coverage curves; comparison with abstaining on the widest CQR/Mondrian intervals.
-- [ ] P2-21 Dashboard: show B1 as the reference prediction with group-OOF intervals, and the hybrid next to it labelled experimental (results_d1_v2.md §4).
+- [x] P2-21 Dashboard: B1 is the reference prediction with group-OOF intervals; the hybrid is shown next to it, labelled experimental (`predict_unseen(model=...)`, default `b1`).
 - [ ] P2-22 Conformal interval width vs. horizon (left over from P2-07/P2-19).
 - [ ] P2-23 More *design groups*, not more runs: real ORFS designs on several platforms (E1b's CIs are limited by 9 scored groups). Candidates must pass a one-run probe on each platform first; tage_update/asap7 needs `LEC_CHECK=0`, as ORFS already sets for cva6.
 
-## Phase 3 — Log intelligence (complete; E5 executed, H5 not supported; follow-ups P3-10…P3-16 open)
+## Phase 3 — Log intelligence (complete; E5 executed, H5 not supported; consolidation round done 2026-11-29; P3-12…P3-14, P3-16, P3-17 open)
 
 - [x] P3-01 Fault injectors (`log_intelligence/faults.py`): 26 faults in 8 classes as read-only overlay designs (ADR-017); OOM and timeout limits scaled to each base's clean run; `run_orfs --memory`.
 - [x] P3-02 Dev-design probes on gcd/nangate45 (yosys and slang frontends); masked or misattributed injectors moved to `MASKED_FAULTS` (`data/d2/probe/`).
@@ -62,11 +62,11 @@ Each item is specific and independently checkable. IDs are stable.
 - [x] P3-07 Collect D2 v1: 333/333 runs in chunks d2c01–d2c02; frozen (hash `3d6cb327b1ed3b5d`).
 - [x] P3-08 E5 run (`experiments/e5_3d6cb327b1ed3b5d.json`); per-class F1 reported in [`docs/results_d2.md`](docs/results_d2.md). H5a and H5b not supported (keyword rules significantly better).
 - [x] P3-09 Exploratory analysis and sensitivity check (`scripts/exploratory_e5.py`), labelled post hoc.
-- [ ] P3-10 Product diagnosis = rules first with the triggering line as evidence; template novelty flags runs the rules call `unknown` (shown as "unfamiliar", no guessed class). Add to the dashboard.
-- [ ] P3-11 Fix the overlay include path: put the original source directory on the include path of mutated RTL (aes artefact, results_d2 §3). Re-probe on aes before any reuse.
+- [x] P3-10 Rules-first triage (`log_intelligence/triage.py`) and the dashboard tab "Diagnose a failed run" (D2 v1 archives verified against the manifest, extracted with the `data` filter). Known artefact runs are flagged on the page.
+- [x] P3-11 Overlay include path fixed (`VERILOG_INCLUDE_DIRS += <original dir>` for a mutated bundled top file); re-probe on aes: 8/8 RTL-mutating faults fail with their injected class (`data/d2/probe/p3_11_aes_include.*`).
 - [ ] P3-12 Rules v2: add SYN-frontend messages (`[ERROR SYN-0001]`, `error: expected`, `is not a valid top-level module`) to the keyword rules and GOLD. Judge them only on new data.
 - [ ] P3-13 Severity-aware masking: keep exit codes and message IDs (`Error 247`, `GPL-0301`); features and evidence only from error, warning, make and kill lines; rank evidence by rarity in clean runs. Pre-register it as H5' for D2 v2.
 - [ ] P3-14 D2 v2 corpus: new design groups, including SYN-frontend bases; drop or rescale `no_whitespace` and `three_layers` (mostly masked); the include fix (P3-11) applied.
-- [ ] P3-15 Measure whether template novelty flags the runs the rules call `unknown` (the dynamic_node SYN runs, the natural tage_update failures).
+- [x] P3-15 Measured post hoc on D2 v1 (`scripts/exploratory_triage.py`, results_d2.md §8): 7/7 rule misses flagged `unfamiliar`; 1/2 natural novel failures; 1/13 clean runs is a false alarm.
 - [ ] P3-16 Read the full texts of the log-diagnosis papers found at search level (EDATracer, LoFI, the GPU log-parsing paper, EDA-Debugger); blocked in this container, as P0-R1.
-
+- [ ] P3-17 Validate the `unfamiliar` threshold and evidence rule on new data: pre-register the false-alarm rate on clean runs and the flag rate on rules-`unknown` failures, on design groups not in D2 v1 (with P3-14). The current threshold rests on 12–13 reference runs and is set by one of them.

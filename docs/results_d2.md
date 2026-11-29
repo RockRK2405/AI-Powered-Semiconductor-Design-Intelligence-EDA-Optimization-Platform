@@ -190,3 +190,25 @@ Per-class F1:
 - The slang frontend prints one identical line for every RTL fault, so 2 bases cover only 17 of the 26 faults.
 - The keyword rules were written by the same author as the gold patterns (S4), and from a dev design on the same tool image.
 - S5 has 12 runs and its labels were fixed after reading the logs.
+
+## 8. Follow-up after E5: rules-first triage (post hoc, 2026-11-29)
+
+These follow-ups put §6's product proposal into practice. They are **not** new evidence: the design was chosen after seeing E5, and it is checked on the same D2 v1 corpus.
+- **Triage** (`log_intelligence/triage.py`, the dashboard's "Diagnose a failed run" tab):
+  - If a keyword rule matches, its class is the verdict and its trigger line is the evidence.
+  - Otherwise the run's template novelty is compared with the largest leave-one-out novelty of the reference clean runs, which come from *other* design groups. Above that threshold the verdict is `unfamiliar`, with the last unseen non-wrapper lines as evidence. Below it the verdict is `unknown`.
+  - Nothing guesses a class.
+- **Check on D2 v1** (`scripts/exploratory_triage.py` → `experiments/exploratory_triage_3d6cb327b1ed3b5d.json`):
+
+  | Runs | Verdicts |
+  |---|---|
+  | 295 labelled failures | 288 named by a rule (281 match the injected label; the other 7 are the aes artefact runs, called missing_file, which is what actually happened); the **7 rule misses (dynamic_node, SYN frontend) are all `unfamiliar`** (novelty 0.28–0.46 vs threshold 0.074); 0 end as `unknown` |
+  | 13 clean runs | 12 `unknown`, **1 false alarm** (picorv32: novelty 0.073 vs 0.051; with picorv32 held out, the threshold drops, because picorv32 itself sets it for every other group) |
+  | 12 natural D1 failures | 10 named by a rule, all 10 correct; of the 2 novel tage_update failures, 1 is `unfamiliar` (0.085 vs 0.073) and 1 is `unknown` (0.049) |
+
+- **Evidence lines.** The first version used the last unseen lines as evidence for `unfamiliar` runs. On the dynamic_node runs those were make and Tcl-traceback wrappers. After skipping those wrappers and preferring lines that mention an error, they show the compiler error itself, e.g. `dynamic_node.pickle.v:6109:40: error: expected ';'`. That rule was chosen by looking at these runs, so it is not validated.
+- **What this does and doesn't show.**
+  - The threshold rests on 12–13 reference runs and is set by one of them (picorv32).
+  - Neither the false-alarm rate nor the miss rate on genuinely new failures can be estimated from this.
+  - Testing it needs a pre-registered check on new design groups (TODO P3-17).
+- **The aes include artefact is fixed for future corpora** (P3-11). A mutated bundled top file now adds its original directory to `VERILOG_INCLUDE_DIRS`. The re-probe (`data/d2/probe/p3_11_aes_include.*`) shows all 8 RTL-mutating faults on aes failing with their injected class.
