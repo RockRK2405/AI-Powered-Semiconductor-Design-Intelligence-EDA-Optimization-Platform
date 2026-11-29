@@ -430,6 +430,85 @@ benchmark with a pre-registered comparison, and research gap G5 is narrowed acco
   - Coverage is measured on the clean design only.
   - Cost is simulated cycles, not time.
 
+## 14. E8 — H8: signoff timing risk on unseen designs (D1 v2 × D3 v2)
+
+**Written 2026-11-29, before any risk model was fitted and before any label was looked at
+against any feature.**
+
+What had been looked at:
+- the label base rates;
+- the slack and fmax *units* per platform, to normalise slack by the clock period.
+
+Base rates on the 354 successful D1 v2 runs:
+
+| Label | Positives |
+|---|---|
+| Setup violation at signoff (`finish` WNS < 0) | 115 (32%) |
+| Hold violation | 0 |
+| DRC errors after routing | 1 |
+| Run failure (failed or timeout) | 18 runs in 6 design × platform combinations, mostly configuration errors that the preflight (P2-10) now blocks |
+
+So **setup violation is the only learnable risk label in D1**. Hold, DRC and run-failure risk are
+out of scope for lack of positives. That limitation is reported, not worked around.
+
+Setup violation is also nearly constant within a design group: 10 of 18 groups always fail and
+6 never do. So the question is whether an *unseen* design closes timing at its clock.
+
+- **Unit:** one D1 v2 run (`status = success`). **Label:** `m__6_report__finish__timing__setup__ws` < 0.
+- **Clock period T:**
+  - generated designs: the generator period × `PERIOD_SCALE[platform]` (`rtlgen/orfs_design.py`);
+  - ORFS designs: the `SDC_FILE` of the platform's `config.mk` in the pinned image.
+  - **Check:** T must agree with 1/fmax + WNS at floorplan within 1% on every run; otherwise the
+    run is reported and excluded.
+- **New RTL feature (D3 v2):** `g_depth`, the longest topological path in cells of the generic
+  netlist (Yosys `ltp -noff` after `synth -flatten`). D3 v2 must reproduce every D3 v1 feature
+  exactly; otherwise the build is investigated before E8 runs.
+- **Split:** LOGO over `design_group`.
+- **Endpoint:** Brier score (a proper scoring rule: it rewards calibration and discrimination).
+- **Uncertainty:** paired group bootstrap (2,000 replicates) of ΔBrier.
+
+### H8a: before the run (RTL features + clock period)
+
+- **Rows:** runs whose design has a complete D3 v2 row. This excludes ibex, mock-alu, and
+  riscv32i on asap7, whose top differs. 16 groups.
+- **Candidate LRa:** logistic regression, L2, C = 1, standardised features
+  `[ln g_depth, ln T, ln g_cells]` + platform one-hot.
+- **Baseline B0:** the training-fold prevalence per platform (the global prevalence for an
+  unseen platform).
+- **H8a is supported** only if the 95% CI of ΔBrier = Brier(LRa) − Brier(B0) lies entirely
+  below 0.
+
+### H8b: after floorplan (the earliest STA in ORFS)
+
+- **Rows:** all 354 runs, 18 groups.
+- **Candidate LRb:** logistic regression, L2, C = 1, standardised
+  `[WNS_fp / T, sign · ln(1 + |TNS_fp| / T)]` + platform one-hot.
+- **Baseline rule:** P(violation) = 1 if WNS_fp < 0, else 0.
+- **H8b is supported** only if the 95% CI of ΔBrier = Brier(LRb) − Brier(rule) lies entirely
+  below 0.
+
+### Secondary (reported, not judged)
+
+1. PR-AUC (average precision) and expected calibration error (ECE, 10 equal-width bins) for
+   every model.
+2. HGB (`HistGradientBoostingClassifier`, defaults, `random_state=0`) at both horizons:
+   - before the run: all D3 v2 features + ln T + platform + the `cfg__*` knobs;
+   - after floorplan: LRb's features + all `h_floorplan` metrics.
+3. **Progressive risk:** LRb's form with the normalised WNS/TNS of each later stage (global
+   place, detailed place, CTS, global route). Brier and PR-AUC per stage.
+4. Results by origin and by platform.
+5. A reliability table (predicted vs observed rate per bin) for LRa and LRb.
+
+### Threats, acknowledged up front
+
+- 16–18 groups, and labels nearly constant within a group, so the effective sample is
+  about the number of groups.
+- Clock periods were chosen per design by its authors, or scaled from one gcd period for the
+  generated designs, so T carries the designers' own expectations.
+- `g_depth` counts unit cells of Yosys's generic library, not real delays.
+- Floorplan STA has no wire delay, and ORFS repairs timing after it, so floorplan slack can be
+  pessimistic as well as optimistic.
+
 ## Change log
 
 | Date | Change | Reason |
