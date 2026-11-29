@@ -290,3 +290,27 @@ Status values: **Proposed** (awaiting your review) · **Accepted** · **Supersed
 - **Trade-offs:** the warning comes only after floorplan, not before the run. But floorplan is a
   small fraction of the flow, so it is still early.
 
+## ADR-022 — The decision engine: only validated components, evidence on every recommendation
+- **Status:** Accepted (Phase 8, 2026-11-29). Based on E9 (`docs/results_decision.md`) and
+  ADR-016/019/020/021.
+- **Context:**
+  - E9 showed that requesting resources at B1's conformal upper bounds beats a static
+    per-platform policy on mean log-regret (−0.211 [−0.329, −0.080]).
+  - At 90% per resource, though, the kill rate is 16%, and total reserved GB·h is no better
+    than STATIC_MAX.
+  - At 95% per resource the kill rate is 7.9%, and total GB·h and turnaround are the lowest of
+    all policies.
+- **Choice:**
+  - The engine (`decision/engine.py`) builds recommendations only from components that passed,
+    or were chosen by, their tests: B1 + conformal requests, the floorplan-slack timing rule, BL
+    area, rules-first triage, and history test ordering.
+  - Each recommendation carries a status (OBSERVED, PREDICTED, RECOMMENDED or ABSTAIN) and its
+    evidence: the model or rule, the dataset hash, the experiment record and the ADR.
+  - Resource requests default to **95% per resource**. This choice rests on E9's secondary
+    results, not on a pre-registered comparison, and `--alpha` changes it.
+  - The engine abstains, recommending the per-platform maximum, when the platform has no
+    training runs or the size is outside [½ ×, 2 ×] the training range. This support check was
+    not evaluated.
+- **Trade-offs:** the scheduler in E9 is simplified, so no production saving is claimed. The
+  timing and diagnosis parts are as good as their own experiments showed, and no better.
+

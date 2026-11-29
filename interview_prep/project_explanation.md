@@ -1,6 +1,6 @@
 # Project Explanation (living document; only describes what actually exists)
 
-## 30-second version (as of Phase 7)
+## 30-second version (as of Phase 8)
 
 > SiliconAI is an ML layer on top of the open-source OpenROAD chip-design flow. It predicts how
 > long each stage of a chip-implementation run will take, with calibrated uncertainty, and it is
@@ -40,6 +40,11 @@
 > pre-registered test, but a follow-up showed the label tracks design origin almost perfectly.
 > So I report that as no evidence yet. After floorplan, the slack sign alone is right 98% of the
 > time, and models don't beat it.
+>
+> Phase 8 turned the parts that survived into a decision engine. In a pre-registered,
+> simulated batch-scheduling test, requesting memory and time at calibrated upper bounds cost
+> 1.74× the oracle, against 2.15× for a static policy. Every recommendation says whether it's
+> observed, predicted or an abstention, and cites the experiment behind it.
 
 ## Why the project exists (research-backed)
 
@@ -232,7 +237,27 @@ All from the 16-run pilot on a 4-vCPU cloud VM (`data/pilot_phase1/`). **Quote o
   nearly perfect, so the "win" isn't evidence about RTL. After floorplan, the slack sign is
   right 98% of the time, and calibrated models don't beat it.
 
+## Phase 8 — what I built and what I found (decision engine)
+
+- **The decision:** after synthesis, how much memory and time should a run request? Too little
+  and the scheduler kills and retries it; too much wastes reserved capacity.
+- **The simulator:** kills and retries on recorded runs, scored against an oracle that requests
+  exactly what was used.
+- **The result (pre-registered):** B1 with group-aware conformal upper bounds beat a static
+  per-platform 90th-percentile policy, at 1.74× vs 2.15× the oracle. The CI excludes zero over
+  18 held-out design groups.
+- **The nuance I report:** in *total* GB·h, large runs dominate. A 90% bound on each of two
+  resources only gives about 81% joint success, so 95% per resource did best on totals. I made
+  that the product default and said it came from secondary results.
+- **The engine:** only validated components. Every recommendation carries a status (OBSERVED,
+  PREDICTED, RECOMMENDED or ABSTAIN) and cites the model, the dataset hash, the experiment and
+  the ADR.
+
 ## Likely questions
+
+- *Isn't beating a static policy easy?* Yes, and the protocol said so up front. The useful
+  findings are the size of the gain, the fact that it holds on held-out designs, and the
+  metric-choice caveat: mean per-run regret and total cost prefer different policies.
 
 - *Your hypothesis passed, so why do you say it's not evidence?* Because the baseline I
   pre-registered didn't know design origin, and origin explains the label almost completely.

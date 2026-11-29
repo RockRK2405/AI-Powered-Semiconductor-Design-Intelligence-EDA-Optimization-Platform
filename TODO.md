@@ -121,3 +121,13 @@ Each item is specific and independently checkable. IDs are stable.
 - [ ] P7-08 Hold, DRC and run-failure risk need data with positives: aggressive utilisation and density sweeps, with routing-layer limits as in D2.
 - [ ] P7-09 Timing-relevant RTL features beyond unit-cell depth: per-path-group depth and real cell delays from a Liberty-aware `abc`.
 
+## Phase 8 — Decision engine (complete 2026-11-29; P8-05…P8-07 open)
+
+- [x] P8-01 Pre-register E9 (simulated scheduling of resource requests).
+- [x] P8-02 `decision/`: scheduler simulator, request policies, E9 runner, tests.
+- [x] P8-03 E9 run: H9 supported; report `docs/results_decision.md`.
+- [x] P8-04 Decision engine with evidence-tagged recommendations and abstention; CLI `siliconai advise`; ADR-022.
+- [ ] P8-05 Pre-register the per-resource level (90% vs 95%) on *total* GB·h and turnaround, on new runs (D1 v3 or a clock sweep).
+- [ ] P8-06 Evaluate the engine's support-based abstention (unseen platform or size range) in the simulator, against no abstention.
+- [ ] P8-07 A richer scheduler: queueing, CPU allocation and per-stage requests (resubmitting only the failed stage).
+

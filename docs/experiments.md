@@ -521,7 +521,9 @@ Setup violation is also nearly constant within a design group: 10 of 18 groups a
 
 ## 15. E9 — H9: resource requests from calibrated predictions (simulated scheduling, D1 v2)
 
-**Written 2026-11-29, before any request policy was simulated.** The only check on D1 v2 for
+**Written 2026-11-29, before any request policy was simulated.** *Status: run with no deviations
+(`experiments/e9_3f601a94fdbaf60d_4f335cdcc476bb58.json`). H9 supported: ΔMLR −0.211
+[−0.329, −0.080]. See [`results_decision.md`](results_decision.md).* The only check on D1 v2 for
 E9 was that the post-synthesis stages' wall time and peak memory are complete (they are, for
 all 354 runs).
 

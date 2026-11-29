@@ -416,3 +416,31 @@ override conflicts with it. In the image, 20 design configs fix the floorplan (`
   with group-aware conformal intervals, rules-first log triage, BL area estimates, history-based
   test ordering, and the floorplan-slack timing rule.
 
+## Phase 8 — Decision engine (complete; your decision 2026-11-29: "ok go with Phase 8")
+
+- **Pre-registered E9** (`docs/experiments.md` §15, `f8bd489`) before any simulation. It asks:
+  after synthesis, what memory and time limit should be requested for the rest of the flow?
+  - Simulated scheduler: kills when a request is exceeded, retries at double the request.
+  - Cost = reserved GB·h. Regret against an oracle. LOGO over 18 groups.
+- **Built:** `src/siliconai/decision/`:
+  - `simulate.py`: kill and retry model;
+  - `policies.py`: static quantiles, B1 point, one-sided group-OOF conformal bound;
+  - `experiment.py`: E9;
+  - `engine.py`: evidence-tagged recommendations from validated components, with abstention.
+  - CLI `siliconai advise`, `scripts/run_e9.py`, tests.
+- **Result (H9 supported):**
+  - CONF costs 1.74× the oracle on average, vs 2.15× for STATIC_Q90: ΔMLR −0.211
+    [−0.329, −0.080]. Similar kill rate (16.1% vs 15.8%).
+  - Secondary: in *total* GB·h, large runs dominate, and STATIC_MAX (60.3) edges out CONF
+    (62.5). CONF at 95% per resource is best on totals (49.5), turnaround and kills (7.9%).
+  - Before the run, with D3's generic cell count: −0.132 [−0.233, −0.013].
+  - Early abort with the floorplan rule (descriptive): it would save 94% of post-floorplan
+    time on violating runs, wrongly stopping 2 runs.
+- **Decision (ADR-022):** the engine uses only validated components and tags every
+  recommendation with status and evidence. Resource requests default to 95% per resource.
+- **Report:** [`docs/results_decision.md`](docs/results_decision.md).
+- **Tests:** 336 passed (`-m "not eda"`). Ruff clean.
+- **Next:** your review, then Phase 9 (copilot: an evidence-tagged, tool-calling assistant over
+  the run database and the decision engine, evaluated by citation precision on a gold
+  question set).
+

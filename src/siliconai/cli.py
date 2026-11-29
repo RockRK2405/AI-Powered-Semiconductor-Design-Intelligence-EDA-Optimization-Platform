@@ -205,6 +205,28 @@ def cmd_rtl(args: argparse.Namespace) -> int:
     return 0 if report.ok else 1
 
 
+def cmd_advise(args: argparse.Namespace) -> int:
+    """Resource requests (and, given floorplan slack, timing risk) for a new run (Phase 8)."""
+    import json
+
+    import pandas as pd
+
+    from siliconai.decision.engine import ResourceAdvisor, timing_after_floorplan
+    from siliconai.decision.experiment import build_table
+
+    manifest = json.loads(args.d1_manifest.read_text())
+    table = build_table(pd.read_parquet(args.d1_manifest.parent / manifest["file"]))
+    advisor = ResourceAdvisor(table, manifest["content_hash"], alpha=args.alpha)
+    recs = advisor.recommend(args.platform, args.synth_cells)
+    if args.floorplan_wns is not None:
+        if args.period is None:
+            print(json.dumps({"error": "--floorplan-wns needs --period"}))
+            return 2
+        recs.append(timing_after_floorplan(args.floorplan_wns, args.period))
+    print(json.dumps([r.to_dict() for r in recs], indent=1))
+    return 0
+
+
 def cmd_runs(settings: Settings) -> int:
     with Registry(settings.db_path) as reg:
         print(f"{'run_id':40s} {'stage':10s} {'wall_s':>9s} {'cpu_s':>9s} {'peak_MB':>8s}")
@@ -259,6 +281,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     rtl.add_argument("files", type=Path, nargs="+", help=".v/.sv sources and .vh/.svh headers")
     rtl.add_argument("--top", default=None, help="top module (inferred when unique)")
     rtl.add_argument("--no-generic", action="store_true", help="skip generic synthesis")
+    adv = sub.add_parser("advise", help="resource requests and timing risk for a new run (JSON)")
+    adv.add_argument("--platform", required=True)
+    adv.add_argument("--synth-cells", type=float, required=True, help="synthesis cell count")
+    adv.add_argument("--floorplan-wns", type=float, default=None, help="floorplan setup WNS")
+    adv.add_argument("--period", type=float, default=None, help="clock period (same unit)")
+    adv.add_argument("--alpha", type=float, default=0.05, help="per-resource miss rate")
+    adv.add_argument("--d1-manifest", type=Path, default=Path("data/d1/d1_v2.manifest.json"))
 
     args = parser.parse_args(argv)
     settings = Settings.from_env()
@@ -281,6 +310,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return cmd_import(settings, args)
     if args.command == "rtl":
         return cmd_rtl(args)
+    if args.command == "advise":
+        return cmd_advise(args)
     parser.error(f"unknown command {args.command}")
     return 2
 
