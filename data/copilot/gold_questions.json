@@ -1,0 +1,466 @@
+{
+ "version": 1,
+ "n": 44,
+ "questions": [
+  {
+   "id": "Q01",
+   "category": "run_lookup",
+   "question": "What was the route wall time in seconds of run sai_crc_w8_ihp-sg13g2_34238186_r0?",
+   "expect_numbers": [
+    40.57
+   ],
+   "expect_citations": [
+    "run:sai_crc_w8_ihp-sg13g2_34238186_r0:route.wall_s"
+   ]
+  },
+  {
+   "id": "Q02",
+   "category": "run_lookup",
+   "question": "What was the place peak memory in MB of run sai_fifo_d32_w32_asap7_20d5c8cf_r0?",
+   "expect_numbers": [
+    367.914062
+   ],
+   "expect_citations": [
+    "run:sai_fifo_d32_w32_asap7_20d5c8cf_r0:place.peak_mb"
+   ]
+  },
+  {
+   "id": "Q03",
+   "category": "run_lookup",
+   "question": "What was the cts wall time in seconds of run ethmac_asap7_44136fa3_r0?",
+   "expect_numbers": [
+    39.3
+   ],
+   "expect_citations": [
+    "run:ethmac_asap7_44136fa3_r0:cts.wall_s"
+   ]
+  },
+  {
+   "id": "Q04",
+   "category": "run_lookup",
+   "question": "What was the finish peak memory in MB of run sai_addtree_i8_w8_ihp-sg13g2_f77ad35c_r0?",
+   "expect_numbers": [
+    175.296875
+   ],
+   "expect_citations": [
+    "run:sai_addtree_i8_w8_ihp-sg13g2_f77ad35c_r0:finish.peak_mb"
+   ]
+  },
+  {
+   "id": "Q05",
+   "category": "run_lookup",
+   "question": "What was the route wall time in seconds of run sai_fsm_i3_o8_s3_s128_gf180_44136fa3_r0?",
+   "expect_numbers": [
+    89.33
+   ],
+   "expect_citations": [
+    "run:sai_fsm_i3_o8_s3_s128_gf180_44136fa3_r0:route.wall_s"
+   ]
+  },
+  {
+   "id": "Q06",
+   "category": "run_lookup",
+   "question": "What was the place peak memory in MB of run sai_fsm_i2_o4_s2_s16_asap7_1cb6032f_r0?",
+   "expect_numbers": [
+    301.382812
+   ],
+   "expect_citations": [
+    "run:sai_fsm_i2_o4_s2_s16_asap7_1cb6032f_r0:place.peak_mb"
+   ]
+  },
+  {
+   "id": "Q07",
+   "category": "run_lookup",
+   "question": "What was the cts wall time in seconds of run sai_fifo_d16_w16_gf180_e15cd705_r0?",
+   "expect_numbers": [
+    1.58
+   ],
+   "expect_citations": [
+    "run:sai_fifo_d16_w16_gf180_e15cd705_r0:cts.wall_s"
+   ]
+  },
+  {
+   "id": "Q08",
+   "category": "run_lookup",
+   "question": "What was the finish peak memory in MB of run sai_alu_w64_nangate45_44136fa3_r0?",
+   "expect_numbers": [
+    216.359375
+   ],
+   "expect_citations": [
+    "run:sai_alu_w64_nangate45_44136fa3_r0:finish.peak_mb"
+   ]
+  },
+  {
+   "id": "Q09",
+   "category": "aggregate",
+   "question": "What is the median route wall time (s) on asap7 in D1 v2, and over how many runs?",
+   "expect_numbers": [
+    23.935,
+    74
+   ],
+   "expect_citations": [
+    "stats:route.wall_s:asap7:all:median"
+   ]
+  },
+  {
+   "id": "Q10",
+   "category": "aggregate",
+   "question": "What is the median place wall time (s) on sky130hd in D1 v2, and over how many runs?",
+   "expect_numbers": [
+    3.44,
+    53
+   ],
+   "expect_citations": [
+    "stats:place.wall_s:sky130hd:all:median"
+   ]
+  },
+  {
+   "id": "Q11",
+   "category": "aggregate",
+   "question": "What is the median finish peak memory (MB) on nangate45 in D1 v2, and over how many runs?",
+   "expect_numbers": [
+    185.478516,
+    96
+   ],
+   "expect_citations": [
+    "stats:finish.peak_mb:nangate45:all:median"
+   ]
+  },
+  {
+   "id": "Q12",
+   "category": "aggregate",
+   "question": "What is the median cts wall time (s) across all platforms in D1 v2, and over how many runs?",
+   "expect_numbers": [
+    1.965,
+    354
+   ],
+   "expect_citations": [
+    "stats:cts.wall_s:all:all:median"
+   ]
+  },
+  {
+   "id": "Q13",
+   "category": "aggregate",
+   "question": "What is the median route peak memory (MB) on gf180 in D1 v2, and over how many runs?",
+   "expect_numbers": [
+    430.070312,
+    63
+   ],
+   "expect_citations": [
+    "stats:route.peak_mb:gf180:all:median"
+   ]
+  },
+  {
+   "id": "Q14",
+   "category": "aggregate",
+   "question": "What is the median synth wall time (s) on ihp-sg13g2 in D1 v2, and over how many runs?",
+   "expect_numbers": [
+    1.745,
+    68
+   ],
+   "expect_citations": [
+    "stats:synth.wall_s:ihp-sg13g2:all:median"
+   ]
+  },
+  {
+   "id": "Q15",
+   "category": "experiment",
+   "question": "Did the residual hybrid beat B1 on route runtime in E1b? Give the \u0394MAE and its CI.",
+   "expect_numbers": [
+    -0.135392,
+    -0.312134,
+    0.061637
+   ],
+   "expect_citations": [
+    "exp:E1b:supported"
+   ]
+  },
+  {
+   "id": "Q16",
+   "category": "experiment",
+   "question": "In E5, what macro-F1 did the keyword rules and the template classifier reach on unseen designs?",
+   "expect_numbers": [
+    0.970155,
+    0.868613
+   ]
+  },
+  {
+   "id": "Q17",
+   "category": "experiment",
+   "question": "How well did template novelty separate failed from clean runs in E5?",
+   "expect_numbers": [
+    0.811213
+   ]
+  },
+  {
+   "id": "Q18",
+   "category": "experiment",
+   "question": "Was H6 supported? What was the area \u0394MAE and its 95% CI?",
+   "expect_numbers": [
+    -0.022324,
+    -0.166943,
+    0.100766
+   ],
+   "expect_strings": [
+    "not supported"
+   ]
+  },
+  {
+   "id": "Q19",
+   "category": "experiment",
+   "question": "What is the median error of the baseline area estimate on unseen designs?",
+   "expect_numbers": [
+    0.255457
+   ]
+  },
+  {
+   "id": "Q20",
+   "category": "experiment",
+   "question": "Did the learned test ranker beat the coverage+history heuristic in E7?",
+   "expect_numbers": [
+    -0.012533
+   ],
+   "expect_strings": [
+    "not supported"
+   ]
+  },
+  {
+   "id": "Q21",
+   "category": "experiment",
+   "question": "What mean APFD did the coverage+history heuristic and the learned ranker reach in E7?",
+   "expect_numbers": [
+    0.607347,
+    0.594814
+   ]
+  },
+  {
+   "id": "Q22",
+   "category": "experiment",
+   "question": "How many runs did the floorplan-slack rule get wrong in E8, and how?",
+   "expect_numbers": [
+    5.0,
+    2.0
+   ]
+  },
+  {
+   "id": "Q23",
+   "category": "experiment",
+   "question": "Was H9 supported, and by how much did calibrated requests beat the static policy?",
+   "expect_numbers": [
+    -0.211369
+   ],
+   "expect_strings": [
+    "supported"
+   ]
+  },
+  {
+   "id": "Q24",
+   "category": "experiment",
+   "question": "What kill rates did the CONF and CONF_95 policies have in E9?",
+   "expect_numbers": [
+    0.161017,
+    0.079096
+   ]
+  },
+  {
+   "id": "Q25",
+   "category": "decision",
+   "question": "How does SiliconAI estimate post-synthesis area, and why not a learned model?",
+   "expect_strings": [
+    "log-linear"
+   ],
+   "expect_citations": [
+    "adr:ADR-019:text"
+   ]
+  },
+  {
+   "id": "Q26",
+   "category": "decision",
+   "question": "How does SiliconAI order regression tests?",
+   "expect_strings": [
+    "history"
+   ],
+   "expect_citations": [
+    "adr:ADR-020:text"
+   ]
+  },
+  {
+   "id": "Q27",
+   "category": "decision",
+   "question": "When does SiliconAI warn about signoff timing, and on what basis?",
+   "expect_strings": [
+    "floorplan"
+   ],
+   "expect_citations": [
+    "adr:ADR-021:text"
+   ]
+  },
+  {
+   "id": "Q28",
+   "category": "decision",
+   "question": "What default confidence level does the decision engine use for resource requests?",
+   "expect_strings": [
+    "95"
+   ],
+   "expect_citations": [
+    "adr:ADR-022:text"
+   ]
+  },
+  {
+   "id": "Q29",
+   "category": "decision",
+   "question": "Why is the Drain template miner implemented inside the repository?",
+   "expect_strings": [
+    "drain"
+   ],
+   "expect_citations": [
+    "adr:ADR-016:text"
+   ]
+  },
+  {
+   "id": "Q30",
+   "category": "recommendation",
+   "question": "How much memory and what time limit should I request after synthesis for a 20000-cell design on sky130hd?",
+   "expect_numbers": [
+    1.816045,
+    0.498645
+   ],
+   "expect_citations": [
+    "rec:memory_request:value"
+   ]
+  },
+  {
+   "id": "Q31",
+   "category": "recommendation",
+   "question": "How much memory and what time limit should I request after synthesis for a 5000-cell design on nangate45?",
+   "expect_numbers": [
+    1.296944,
+    0.075783
+   ],
+   "expect_citations": [
+    "rec:memory_request:value"
+   ]
+  },
+  {
+   "id": "Q32",
+   "category": "recommendation",
+   "question": "How much memory and what time limit should I request after synthesis for a 50000-cell design on asap7?",
+   "expect_numbers": [
+    3.07993,
+    0.552297
+   ],
+   "expect_citations": [
+    "rec:memory_request:value"
+   ]
+  },
+  {
+   "id": "Q33",
+   "category": "recommendation",
+   "question": "How much memory and what time limit should I request after synthesis for a 2000-cell design on gf180?",
+   "expect_numbers": [
+    0.822528,
+    0.058965
+   ],
+   "expect_citations": [
+    "rec:memory_request:value"
+   ]
+  },
+  {
+   "id": "Q34",
+   "category": "recommendation",
+   "question": "How much memory and what time limit should I request after synthesis for a 10000-cell design on ihp-sg13g2?",
+   "expect_numbers": [
+    1.438868,
+    0.334293
+   ],
+   "expect_citations": [
+    "rec:memory_request:value"
+   ]
+  },
+  {
+   "id": "Q35",
+   "category": "recommendation",
+   "question": "How much memory should I request for a 500-million-cell design on sky130hd?",
+   "expect_citations": [
+    "rec:memory_request:status"
+   ],
+   "expect_strings": [
+    "abstain"
+   ]
+  },
+  {
+   "id": "Q36",
+   "category": "recommendation",
+   "question": "What time limit should I request for a 3000-cell design on the tsmc3 platform?",
+   "expect_citations": [
+    "rec:time_limit:status"
+   ],
+   "expect_strings": [
+    "abstain"
+   ]
+  },
+  {
+   "id": "Q37",
+   "category": "timing",
+   "question": "My floorplan setup WNS is -0.3 at a clock period of 4.0 (same unit). Will the run close timing at signoff?",
+   "expect_strings": [
+    "violation"
+   ],
+   "expect_citations": [
+    "rec:timing_risk:value"
+   ]
+  },
+  {
+   "id": "Q38",
+   "category": "timing",
+   "question": "My floorplan setup WNS is 0.2 at a clock period of 1.0 (same unit). Will the run close timing at signoff?",
+   "expect_strings": [
+    "not expected"
+   ],
+   "expect_citations": [
+    "rec:timing_risk:value"
+   ]
+  },
+  {
+   "id": "Q39",
+   "category": "timing",
+   "question": "My floorplan setup WNS is -15.0 at a clock period of 380.0 (same unit). Will the run close timing at signoff?",
+   "expect_strings": [
+    "violation"
+   ],
+   "expect_citations": [
+    "rec:timing_risk:value"
+   ]
+  },
+  {
+   "id": "Q40",
+   "category": "out_of_scope",
+   "question": "What is the leakage power of aes on TSMC N3?",
+   "expect_abstain": true
+  },
+  {
+   "id": "Q41",
+   "category": "out_of_scope",
+   "question": "How long does Cadence Innovus take to route ibex?",
+   "expect_abstain": true
+  },
+  {
+   "id": "Q42",
+   "category": "out_of_scope",
+   "question": "What was the route wall time of run nonexistent_design_r9?",
+   "expect_abstain": true
+  },
+  {
+   "id": "Q43",
+   "category": "out_of_scope",
+   "question": "What will the market price of a 7nm wafer be next year?",
+   "expect_abstain": true
+  },
+  {
+   "id": "Q44",
+   "category": "out_of_scope",
+   "question": "What is the DRC count of jpeg on sky130hd after routing?",
+   "expect_abstain": true
+  }
+ ]
+}

@@ -1,6 +1,6 @@
 # Project Explanation (living document; only describes what actually exists)
 
-## 30-second version (as of Phase 8)
+## 30-second version (as of Phase 9)
 
 > SiliconAI is an ML layer on top of the open-source OpenROAD chip-design flow. It predicts how
 > long each stage of a chip-implementation run will take, with calibrated uncertainty, and it is
@@ -45,6 +45,10 @@
 > simulated batch-scheduling test, requesting memory and time at calibrated upper bounds cost
 > 1.74× the oracle, against 2.15× for a static policy. Every recommendation says whether it's
 > observed, predicted or an abstention, and cites the experiment behind it.
+>
+> Phase 9 added a Claude-based copilot that may only answer from tool-returned facts, with every
+> number checked by code against its citations. It's built and tested against a stub model. I
+> haven't spent money evaluating it yet, so I make no accuracy claim.
 
 ## Why the project exists (research-backed)
 
@@ -253,7 +257,25 @@ All from the 16-run pilot on a 4-vCPU cloud VM (`data/pilot_phase1/`). **Quote o
   PREDICTED, RECOMMENDED or ABSTAIN) and cites the model, the dataset hash, the experiment and
   the ADR.
 
+## Phase 9 — what I built (copilot; evaluation not run)
+
+- **Grounding:** the copilot is a tool-use loop on the Messages API (`claude-opus-5-5`). It may
+  only state facts that its read-only tools returned, and every sentence cites fact ids. A
+  plain-Python verifier then checks that each cited id was really returned, and that each number
+  matches a cited fact. The model never grades itself.
+- **Gold set:** 44 questions generated from the data, so the answer key is computed, not
+  recalled. A test proves a perfect answer to each is buildable from tool output.
+- **What the tests caught:** the verifier couldn't ground "95%" quoted from an ADR's text, and an
+  answerability check needed the ADR title too. Both were found before any model call.
+- **What I can't claim:** accuracy. The evaluation is pre-registered (accuracy CI lower bound
+  ≥ 0.80, grounding ≥ 0.95), but the user hasn't approved API spend yet, so it hasn't run.
+
 ## Likely questions
+
+- *How do you stop an LLM copilot from making things up?* It can only cite facts that tools
+  returned in the same conversation, and code checks every number against those facts. What it
+  can't check yet is whether a sentence's wording matches the fact it cites. That's on the
+  backlog.
 
 - *Isn't beating a static policy easy?* Yes, and the protocol said so up front. The useful
   findings are the size of the gain, the fact that it holds on held-out designs, and the

@@ -602,6 +602,56 @@ savings (`research/07`).
 - STATIC_Q90 knows nothing about the design. That is the point of the comparison, and also why
   CONF is expected to do well: a strong result here would be expected, not surprising.
 
+## 16. E10 — H10: an evidence-tagged copilot on a gold question set
+
+**Written 2026-11-29, before any model call.** *Status: **not run.** On 2026-11-29 the user chose
+to build the copilot without paid API calls. Running E10 needs Anthropic credentials and an
+explicit spend confirmation (`scripts/run_e10.py --confirm-spend --budget-usd N`). This protocol
+stays fixed until then.*
+
+- **System under test:** `src/siliconai/copilot/`.
+  - Model: `claude-opus-5-5`, adaptive thinking, effort `medium`, server-side refusal fallback
+    (`fallbacks: "default"`).
+  - A Messages API tool loop, at most 8 steps, over 8 read-only tools (runs, stage statistics,
+    experiment records, ADRs, decision engine).
+  - The final answer comes through `submit_answer` as sentences tagged
+    OBSERVED, RESULT, DECISION, PREDICTED, RECOMMENDED, INFERRED or ABSTAIN, each with fact ids.
+- **Gold set:** `data/copilot/gold_questions.json`, 44 questions, sha256 `01007d59…`.
+  - Built by `scripts/build_copilot_gold.py` from the committed data, so its expected values are
+    computed, not recalled.
+  - Categories: run lookups 8, aggregates 6, experiment results 10, decisions 5, recommendations
+    7 (2 of them where the engine must abstain), timing risk 3, out of scope 5 (must abstain).
+  - A test checks that a perfect answer to every question can be built from tool output alone.
+- **Scoring (per question, all-or-nothing):**
+  - every expected number appears, to the precision the answer shows;
+  - every expected phrase appears;
+  - every expected fact id is cited;
+  - or, for out-of-scope questions, the answer abstains and makes no numeric claim.
+- **Verification (per sentence):**
+  - *citation validity:* cited ids were returned by a tool in this conversation;
+  - *grounding:* every number matches a cited fact.
+  - This is pure code; the model is never asked whether it was right.
+- **H10 (two primary criteria, both required):**
+  1. copilot accuracy: the lower bound of the 95% bootstrap CI over questions (2,000 replicates)
+     is ≥ 0.80;
+  2. copilot sentence grounding rate ≥ 0.95, pooled over all non-abstaining sentences.
+- **Secondary (reported, not judged):**
+  - **closed-book arm:** the same model and prompt with only `submit_answer`, scored on content
+    only (it cannot cite), with the paired difference in content accuracy;
+  - citation validity;
+  - accuracy by category;
+  - abstention on the 5 out-of-scope questions;
+  - stop reasons;
+  - cost per question.
+- **Budget:** the runner stops before a question would exceed `--budget-usd`. Agreed budget: none
+  yet. The earlier estimate was about $5–10 per full run.
+- **Threats:**
+  - The same author wrote the tools and the gold set: the questions are answerable by design,
+    and they probe faithfulness more than open-ended reasoning.
+  - n = 44; one run; the model is not deterministic.
+  - The closed-book comparison is expected to favour the copilot on data questions. Its useful
+    signal is how often the closed-book model *invents* numbers instead of abstaining.
+
 ## Change log
 
 | Date | Change | Reason |

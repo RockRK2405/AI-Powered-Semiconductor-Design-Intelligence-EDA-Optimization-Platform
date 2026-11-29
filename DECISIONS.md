@@ -314,3 +314,32 @@ Status values: **Proposed** (awaiting your review) · **Accepted** · **Supersed
 - **Trade-offs:** the scheduler in E9 is simplified, so no production saving is claimed. The
   timing and diagnosis parts are as good as their own experiments showed, and no better.
 
+## ADR-023 — Copilot: a Messages API tool loop over read-only tools, answers checked by code
+- **Status:** Accepted (Phase 9, 2026-11-29). The user chose the surface and chose to make no
+  paid calls yet.
+- **Context:**
+  - The copilot must answer only from SiliconAI's own data, and its claims must be checkable
+    (research gap G6).
+  - Two places to run the agent loop were offered: our own Messages API loop, or Anthropic's
+    Managed Agents. The user chose the Messages API loop, hosted in the repository.
+  - The user approved no API spend, so the build had to be testable without the model.
+- **Choice:**
+  - **Model and loop:** `claude-opus-5-5` with adaptive thinking and effort `medium`, called
+    through `client.beta.messages.create` with the server-side refusal fallback. The manual loop
+    keeps every tool result for verification, caps steps, and takes an injectable client, so
+    tests run on a stub.
+  - **Tools:** 8 read-only tools return facts with stable ids, kinds and source paths.
+    Arguments are validated, and tool output is passed as data.
+  - **Answers:** they come through a strict `submit_answer` tool as tagged, cited sentences.
+    Forced `tool_choice` is unavailable on this model, so the prompt asks for it and the loop
+    re-prompts once.
+  - **Checking:** a pure-Python verifier checks citation existence and numeric grounding. The
+    model never grades itself.
+  - **Gold set:** 44 questions, generated from committed data. A test proves each one is
+    answerable from tool output.
+  - **E10** is pre-registered but not run.
+- **Trade-offs:**
+  - The verifier checks numbers and ids, not the meaning of a sentence.
+  - The tools cover frozen data only (no log access yet).
+  - Until E10 runs, the copilot's real accuracy is unknown.
+

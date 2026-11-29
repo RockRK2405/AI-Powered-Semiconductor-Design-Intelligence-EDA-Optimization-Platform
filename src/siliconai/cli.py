@@ -227,6 +227,32 @@ def cmd_advise(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_ask(args: argparse.Namespace, client=None) -> int:
+    """One copilot question (Phase 9). Calls a paid API unless ``client`` is injected (tests)."""
+    import json
+
+    from siliconai.copilot.agent import AnthropicMessages, ask
+    from siliconai.copilot.tools import CopilotData, CopilotTools
+
+    if client is None:
+        try:
+            import anthropic
+        except ImportError:
+            print("the copilot needs the Anthropic SDK: pip install -e '.[copilot]'")
+            return 2
+        client = AnthropicMessages()
+        errors: tuple = (anthropic.AuthenticationError, anthropic.APIConnectionError)
+    else:
+        errors = ()
+    try:
+        result = ask(args.question, CopilotTools(CopilotData(Path("."))), client)
+    except errors as exc:
+        print(f"copilot unavailable: {type(exc).__name__} (check Anthropic credentials/network)")
+        return 2
+    print(json.dumps(result.to_dict(), indent=1, default=str))
+    return 0 if result.stop == "answered" else 1
+
+
 def cmd_runs(settings: Settings) -> int:
     with Registry(settings.db_path) as reg:
         print(f"{'run_id':40s} {'stage':10s} {'wall_s':>9s} {'cpu_s':>9s} {'peak_MB':>8s}")
@@ -281,6 +307,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     rtl.add_argument("files", type=Path, nargs="+", help=".v/.sv sources and .vh/.svh headers")
     rtl.add_argument("--top", default=None, help="top module (inferred when unique)")
     rtl.add_argument("--no-generic", action="store_true", help="skip generic synthesis")
+    ask_p = sub.add_parser("ask", help="ask the copilot (paid API call; needs credentials)")
+    ask_p.add_argument("question")
     adv = sub.add_parser("advise", help="resource requests and timing risk for a new run (JSON)")
     adv.add_argument("--platform", required=True)
     adv.add_argument("--synth-cells", type=float, required=True, help="synthesis cell count")
@@ -312,6 +340,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return cmd_rtl(args)
     if args.command == "advise":
         return cmd_advise(args)
+    if args.command == "ask":
+        return cmd_ask(args)
     parser.error(f"unknown command {args.command}")
     return 2
 

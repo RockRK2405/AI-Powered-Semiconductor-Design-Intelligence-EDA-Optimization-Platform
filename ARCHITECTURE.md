@@ -120,7 +120,7 @@ src/siliconai/
   verification_intelligence/ mutate.py, tbgen.py, sim.py, history.py, rank.py, experiment.py  # Phase 6 (built)
   physical_design_risk/ clock.py, table.py, experiment.py   # Phase 7 (built)
   decision/ simulate.py, policies.py, experiment.py, engine.py   # Phase 8 (built)
-  copilot/                         # Phase 9
+  copilot/ tools.py, agent.py, verify.py, evaluate.py   # Phase 9 (built; E10 not run)
 sweeps/ (YAML specs)  data/ (committed results)  experiments/ (JSON records)
 scripts/  tests/  docs/  research/  interview_prep/
 ```

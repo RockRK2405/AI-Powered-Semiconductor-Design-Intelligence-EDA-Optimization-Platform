@@ -131,3 +131,14 @@ Each item is specific and independently checkable. IDs are stable.
 - [ ] P8-06 Evaluate the engine's support-based abstention (unseen platform or size range) in the simulator, against no abstention.
 - [ ] P8-07 A richer scheduler: queueing, CPU allocation and per-stage requests (resubmitting only the failed stage).
 
+## Phase 9 — Copilot (built 2026-11-29; P9-05…P9-08 open)
+
+- [x] P9-01 Copilot tools with cited facts (`copilot/tools.py`); agent loop (`agent.py`); verifier (`verify.py`); scoring (`evaluate.py`).
+- [x] P9-02 Gold question set (44, generated from committed data), with a test that it is answerable from the tools.
+- [x] P9-03 E10 pre-registered (`docs/experiments.md` §16); runner with a spend guard (`scripts/run_e10.py`).
+- [x] P9-04 CLI `siliconai ask`; `copilot` extra; `docs/copilot.md`; ADR-023.
+- [ ] P9-05 **Run E10** (needs Anthropic credentials and an approved budget; estimated $5–10 per full run).
+- [ ] P9-06 A semantic check in the verifier: does the cited fact's label match the sentence's claim (e.g. "route time" cites a route fact)?
+- [ ] P9-07 A triage tool (rules-first diagnosis of a D2 or natural failure), with its log lines as data and prompt-injection tests.
+- [ ] P9-08 Prompt caching for the stable system prompt and tool list (verify `cache_read_input_tokens` once runs are approved).
+

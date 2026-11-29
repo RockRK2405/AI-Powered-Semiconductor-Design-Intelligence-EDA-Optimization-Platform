@@ -2,7 +2,7 @@
 
 **AI-Powered Semiconductor Design Intelligence & EDA Optimization Platform**
 
-> **Project status: Phase 8 (decision engine) complete; awaiting review before Phase 9.**
+> **Project status: Phase 9 (copilot) built; its evaluation is pre-registered but not run (no paid API calls approved). Awaiting review.**
 > - Phase 1 delivered a hardened EDA runner, a digest-pinned ORFS Docker wrapper, parsers, a SQLite run registry and a measured pilot ([`data/pilot_phase1/`](data/pilot_phase1/)).
 > - Phase 2 collected dataset D1 v1: 175 successful real ORFS runs, 16 design groups, 5 platforms.
 > - Phase 2 then ran the pre-registered experiments E1–E4 ([`docs/experiments.md`](docs/experiments.md)). **Results ([`docs/results_d1_v1.md`](docs/results_d1_v1.md)):**
@@ -55,6 +55,11 @@
 > **Phase 8: decision engine** ([`docs/results_decision.md`](docs/results_decision.md)).
 > - Pre-registered E9: a simulated batch scheduler on held-out designs. Requesting memory and time at calibrated upper bounds costs 1.74× the oracle, against 2.15× for a static per-platform policy (significant).
 > - The engine (`siliconai advise`) turns only the validated parts into recommendations. Each one says whether it is observed, predicted, recommended or an abstention, and cites the model, the dataset and the experiment behind it.
+>
+> **Phase 9: copilot** ([`docs/copilot.md`](docs/copilot.md)).
+> - A Claude tool-use agent (`claude-opus-5-5`) that answers only from SiliconAI's own data. Every sentence carries a tag and citations, which plain code then checks: the citations must exist, and the numbers must match.
+> - It comes with a 44-question gold set generated from the data. It is tested end to end with a stub model.
+> - The real evaluation (E10) is pre-registered and waiting for an API budget.
 
 ## What this project is
 
@@ -142,7 +147,7 @@ Set `SILICONAI_ORFS_IMAGE` to the digest above to reproduce our tool versions ex
 | [`DECISIONS.md`](DECISIONS.md) | Architecture decision records |
 | [`PROGRESS.md`](PROGRESS.md) / [`TODO.md`](TODO.md) | Progress log and backlog |
 | [`research/`](research/) | Literature review, existing solutions, gaps, novelty, datasets, toolchain, feasibility, references |
-| [`src/siliconai/`](src/siliconai/) | Package: `eda/` (runner, ORFS wrapper, parsers), `data/` (registry, JSONL exchange, dataset), `sweep/`, `rtlgen/`, `uncertainty/`, `runtime_intelligence/`, `log_intelligence/` (fault injection, Drain, diagnosis, E5), `rtl_intelligence/` (input staging, lint gate, pyslang and Yosys features), `ppa_prediction/` (E6), `verification_intelligence/` (mutation harness, D4, E7), `physical_design_risk/` (E8), `decision/` (scheduler simulation, E9, recommendation engine), `cli.py` |
+| [`src/siliconai/`](src/siliconai/) | Package: `eda/` (runner, ORFS wrapper, parsers), `data/` (registry, JSONL exchange, dataset), `sweep/`, `rtlgen/`, `uncertainty/`, `runtime_intelligence/`, `log_intelligence/` (fault injection, Drain, diagnosis, E5), `rtl_intelligence/` (input staging, lint gate, pyslang and Yosys features), `ppa_prediction/` (E6), `verification_intelligence/` (mutation harness, D4, E7), `physical_design_risk/` (E8), `decision/` (scheduler simulation, E9, recommendation engine), `copilot/` (tools, agent loop, citation verifier), `cli.py` |
 | [`tests/`](tests/) | Unit tests + EDA integration tests (marker `eda`); `tests/data/rtl/` holds the hand-checked RTL designs and their answer key |
 | [`sweeps/`](sweeps/) | Sweep specs for datasets D1 and D2 |
 | [`docs/experiments.md`](docs/experiments.md) | Pre-registered protocols for E1–E5 |
@@ -152,9 +157,11 @@ Set `SILICONAI_ORFS_IMAGE` to the digest above to reproduce our tool versions ex
 | [`docs/results_verification.md`](docs/results_verification.md) | E7 (test prioritisation on the simulated history D4) results |
 | [`docs/results_timing_risk.md`](docs/results_timing_risk.md) | E8 (signoff timing risk) results |
 | [`docs/results_decision.md`](docs/results_decision.md) | E9 (simulated scheduling) and the decision engine |
+| [`docs/copilot.md`](docs/copilot.md) | The copilot: design, how to run it, E10 status |
 | [`docs/results_d1_v1.md`](docs/results_d1_v1.md) / [`experiments/`](experiments/) | E1–E4 results on D1 v1 and the raw experiment records |
 | [`data/d1/`](data/d1/) | D1 run registry (JSONL), per-chunk logs, frozen `d1_v1.parquet` + manifest, `corrections.jsonl` |
 | [`data/d3/`](data/d3/) | RTL feature table for the D1 v2 designs, frozen as D3 v1 (`d3_v1.manifest.json`; ORFS RTL itself is not committed) |
+| [`data/copilot/`](data/copilot/) | Copilot gold question set (generated from committed data) |
 | [`data/d4/`](data/d4/) | D4 v1: simulated mutation-based regression history per design (frozen manifest; ORFS RTL not committed) |
 | [`data/d2/`](data/d2/) | D2 fault-injection corpus: run records, per-chunk logs, frozen manifest; dev-design probes; natural D1 failures with labels |
 | [`scripts/`](scripts/) | Pilot, probe, chunk runner, dataset freeze, experiment runner |

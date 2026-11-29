@@ -444,3 +444,34 @@ override conflicts with it. In the image, 20 design configs fix the floorplan (`
   the run database and the decision engine, evaluated by citation precision on a gold
   question set).
 
+## Phase 9 — Copilot (built, evaluation not run; your decisions 2026-11-29)
+
+- **Your choices:** the agent loop runs on the Messages API in the repository (not Managed
+  Agents), and there are **no paid API calls**. So the copilot is built and tested with a
+  scripted stub model, and its evaluation (E10) is pre-registered but not run.
+- **Built:** `src/siliconai/copilot/`:
+  - `tools.py`: 8 read-only tools; facts with stable ids, kinds and sources; validated inputs;
+  - `agent.py`: `claude-opus-5-5`, adaptive thinking, effort `medium`, refusal fallback,
+    strict tools, `submit_answer`, append-only history, step cap, injectable client;
+  - `verify.py`: citation validity and numeric grounding, pure Python;
+  - `evaluate.py`: gold scoring, with a content-only mode for the closed-book arm.
+  - Also: CLI `siliconai ask`, `scripts/build_copilot_gold.py`, `scripts/run_e10.py` (refuses
+    without `--confirm-spend`; budget-capped), `docs/copilot.md`, ADR-023.
+- **Gold set:** `data/copilot/gold_questions.json`, 44 questions in 7 categories, with expected
+  values computed from committed data (reproducible, sha256 `01007d59…`).
+- **The tests found two real problems before any model was involved:**
+  - the verifier could not ground a number quoted from text (the "95%" in ADR-022): fixed;
+  - an answerability check needed both the ADR title and its text.
+- **E10 protocol** (`docs/experiments.md` §16):
+  - H10 requires the lower bound of the copilot's accuracy CI to be ≥ 0.80 and its sentence
+    grounding rate to be ≥ 0.95;
+  - the closed-book arm is secondary.
+  - **Not run.**
+- **Process note:** the auto-mode classifier blocked a command of mine that would have made a
+  (credential-less) API request through `siliconai ask`. That was correct given "no paid calls";
+  the CLI is tested with an injected stub instead.
+- **Tests:** 347 passed (`-m "not eda"`), including 11 copilot tests. They also pass on Python 3.11 without the Anthropic SDK, as in CI. Ruff clean.
+- **Next:** your review. Then either run E10 (needs a key and a budget), or Phase 10 (unified
+  app: FastAPI + Streamlit pages, uploads, history; E2E test "upload RTL → prediction with
+  interval → report").
+
