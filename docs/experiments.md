@@ -519,6 +519,87 @@ Setup violation is also nearly constant within a design group: 10 of 18 groups a
 - Floorplan STA has no wire delay, and ORFS repairs timing after it, so floorplan slack can be
   pessimistic as well as optimistic.
 
+## 15. E9 — H9: resource requests from calibrated predictions (simulated scheduling, D1 v2)
+
+**Written 2026-11-29, before any request policy was simulated.** The only check on D1 v2 for
+E9 was that the post-synthesis stages' wall time and peak memory are complete (they are, for
+all 354 runs).
+
+PLAN §12 asks the decision engine for "offline regret / simulated scheduling on held-out runs".
+The decision tested here is the one research gap G1 names:
+- **When:** after synthesis.
+- **What:** the memory and the time limit to request for the rest of the flow (floorplan →
+  finish).
+- **Why it matters:** a batch scheduler kills a job that exceeds either request, and the job is
+  re-run. Over-requesting wastes reserved capacity.
+
+All of this is a **simulation** of a scheduler on recorded runs. It claims no production
+savings (`research/07`).
+
+### Simulated scheduler (fixed now)
+
+- **Per run:**
+  - P = max peak memory over floorplan, place, CTS, route and finish (GB);
+  - W = the sum of their wall times (h).
+- **A policy requests (M, L).** Attempt 1 then goes like this:
+  - **Memory kill** if P > M. It happens at the first stage s* whose peak exceeds M, after the
+    earlier stages plus half of s*.
+  - **Time kill** if W > L, at L.
+  - If neither happens, the attempt finishes at W.
+  - The attempt occupies t₁ = its end time.
+- **After a kill:**
+  - The next attempt requests 2 × max(the previous request, the per-platform training maximum),
+    for whichever resource ran out; the other request is kept.
+  - This repeats until the run completes, as a user would.
+- **Outputs per run:**
+  - cost = Σₖ Mₖ · tₖ (GB·h reserved);
+  - turnaround = Σₖ tₖ;
+  - kills = the number of failed attempts.
+- **Oracle:** M = P, L = W, with cost P · W.
+- **Regret:** log-regret = ln(cost / oracle cost).
+
+### Policies (all fitted per LOGO fold on the training groups only)
+
+- **STATIC_Q90 (comparator):** per platform, the 90th percentile of the training runs' P and W.
+  It is design-agnostic and aims at about 90% success.
+- **CONF (primary candidate):** B1, i.e. `ln(y) ~ ln(synth cell count) + platform` (§3), fitted
+  separately for ln P and ln W.
+  - The request is exp(upper bound), where the upper bound is the point prediction plus the
+    one-sided 90% conformal quantile of B1's *group-out-of-fold* residuals (y − ŷ) on the
+    training groups (as in E3 method (ii), one-sided).
+- **Secondary policies:**
+  - STATIC_MAX: the per-platform training maximum;
+  - POINT_1.5: the B1 point prediction × 1.5, a common rule of thumb;
+  - CONF at 80% and 95%;
+  - CONF_PRE: CONF with D3's `g_cells` in place of the synthesis cell count, before any run;
+    only designs with complete D3 v2 rows, riscv32i on asap7 excluded as in E8.
+
+### Evaluation
+
+- **Split:** LOGO over `design_group`, 18 groups. Every run is scored once, when its group is
+  held out.
+- **Primary endpoint:** mean log-regret over runs.
+- **Uncertainty:** paired group bootstrap (2,000 replicates) of ΔMLR = MLR(CONF) − MLR(STATIC_Q90).
+- **H9 is supported** only if the 95% CI of ΔMLR lies entirely below 0.
+- **Secondary (reported, not judged):**
+  1. Per policy: kill rate (runs with ≥ 1 kill), mean turnaround / W, total GB·h, mean
+     log-regret.
+  2. ΔMLR of every policy against STATIC_Q90.
+  3. Results by platform and by origin.
+  4. **Early abort** with the ADR-021 timing rule: if floorplan WNS < 0, recommend stopping after
+     floorplan. Report the hours saved on runs that do end with a violation, and the runs
+     wrongly stopped. This is descriptive only, since whether to stop is a user choice.
+
+### Threats, acknowledged up front
+
+- The kill model (half of the failing stage; doubling on retry) is a simplification.
+- Peak memory here is small, MB to a few GB. Only ratios are meaningful.
+- B1 errs most on unseen platform × size combinations (E1).
+- Runs per group are unequal: generated families have up to 38 runs. The group bootstrap
+  accounts for clustering but not for the weighting.
+- STATIC_Q90 knows nothing about the design. That is the point of the comparison, and also why
+  CONF is expected to do well: a strong result here would be expected, not surprising.
+
 ## Change log
 
 | Date | Change | Reason |
