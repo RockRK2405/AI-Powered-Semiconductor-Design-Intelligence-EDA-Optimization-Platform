@@ -188,3 +188,45 @@ Status values: **Proposed** (awaiting your review) · **Accepted** · **Supersed
 - **Trade-offs:**
   - Injected faults are cleaner than real failures.
   - Some injections do not manifest on every design (25 of 320 on D2). They are reported, not relabelled.
+
+## ADR-018 — RTL features: three tools, one synthesis view, untrusted input handled in two layers
+- **Status:** Accepted (Phase 4, 2026-11-29).
+- **Context:**
+  - RTL features feed the PPA baseline (Phase 5) and, later, the risk models.
+  - Users will upload RTL, so it is untrusted input. Yosys evaluates `$readmem*` while
+    elaborating, so it can be made to read files.
+  - No single tool gives source-level and hardware-level features for every design.
+- **Choice:**
+  - **pyslang for source-level (AST) features**, from the elaborated design.
+    - It runs in a separate `python -I` process through `run_tool`, with a timeout and a
+      memory limit.
+    - Preferred over Pyverilog for full SystemVerilog support (research/06).
+  - **Yosys's own Verilog frontend for hardware-level features:**
+    - coarse cells after `opt -nodffe -nosdff` (as in `synth`), with RAM and ROM counted
+      separately;
+    - FSMs via `fsm_detect -ignore-self-reset`;
+    - generic `synth` cell counts as a technology-independent size measure.
+  - **Verilator `--lint-only` as the gate.** A `fail` stops the pipeline. Unknown Verilator
+    metacomments are downgraded, because they are version-specific directives.
+  - **One synthesis view for all three tools:**
+    - `SYNTHESIS` defined;
+    - delays ignored;
+    - all files form one compilation unit;
+    - a missing `` `timescale `` is a warning.
+  - **Untrusted input:**
+    - staged into a private directory: bare names, size limits, `` `include `` of bare names
+      only;
+    - file-access system tasks refused **twice**: lexically (comments removed), then on the
+      preprocessed token stream in the AST worker, which defeats macro token pasting. Yosys
+      runs only after both checks pass.
+- **Alternatives rejected:**
+  - **Banning token pasting outright.** It was my first version, and it refused aes, jpeg and
+    ibex: licence banners contain ``` `` ```, and ibex's assertion macros paste tokens.
+  - **Running the Yosys stage in the ORFS image** (which has the yosys-slang frontend). It is
+    heavier, needs Docker for every request, and the host Yosys reads 32 of 33 D1 RTL designs.
+    It is kept as P4-09 for ibex.
+- **Trade-offs:**
+  - AST and Yosys features disagree on real designs (results_rtl.md §5). Yosys removes
+    constant flops, infers ROMs and turns arrays into registers. Both families are kept, and
+    the disagreements are documented, not reconciled.
+  - The upload path still lacks an OS-level sandbox (P4-13).

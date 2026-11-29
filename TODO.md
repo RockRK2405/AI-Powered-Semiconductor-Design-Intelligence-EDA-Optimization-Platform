@@ -70,3 +70,20 @@ Each item is specific and independently checkable. IDs are stable.
 - [x] P3-15 Measured post hoc on D2 v1 (`scripts/exploratory_triage.py`, results_d2.md §8): 7/7 rule misses flagged `unfamiliar`; 1/2 natural novel failures; 1/13 clean runs is a false alarm.
 - [ ] P3-16 Read the full texts of the log-diagnosis papers found at search level (EDATracer, LoFI, the GPU log-parsing paper, EDA-Debugger); blocked in this container, as P0-R1.
 - [ ] P3-17 Validate the `unfamiliar` threshold and evidence rule on new data: pre-register the false-alarm rate on clean runs and the flag rate on rules-`unknown` failures, on design groups not in D2 v1 (with P3-14). The current threshold rests on 12–13 reference runs and is set by one of them.
+
+## Phase 4 — RTL intelligence (complete 2026-11-29; P4-09…P4-13 open)
+
+- [x] P4-01 Feature definitions (`docs/rtl_features.md`) and hand-counted answer key for 7 toy designs plus 2 lint cases, committed before the extractor (`7eb4dc3`).
+- [x] P4-02 Untrusted-input staging (`rtl_intelligence/inputs.py`); 36 safety tests.
+- [x] P4-03 pyslang AST features in an isolated worker process; post-preprocessing scan for file-access system tasks.
+- [x] P4-04 Yosys structural features (cells, flops, RAM/ROM, FSMs, hierarchy) and generic-synthesis size features.
+- [x] P4-05 Verilator lint gate with parsed messages, synthesis view, metacomment rule.
+- [x] P4-06 Answer key 245/245; generator families 7/7; tests in `tests/test_rtl_features.py`.
+- [x] P4-07 D1 v2 smoke run (32/34 complete) and AST ↔ Yosys cross-check; `g_cells` vs real synthesis ([`docs/results_rtl.md`](docs/results_rtl.md)).
+- [x] P4-08 CLI `siliconai rtl`; `rtl` extra; CI installs Yosys and Verilator.
+- [ ] P4-09 Yosys features for SystemVerilog-heavy designs (ibex) through the yosys-slang frontend in the pinned ORFS image.
+- [ ] P4-10 AST counts for procedural `for` loops: multiply by the trip count when it is constant (now counted once).
+- [ ] P4-11 Explain the remaining flip-flop and add/sub disagreements (dynamic_node, ethmac, jpeg, riscv32i): verify array-to-register conversion design by design.
+- [ ] P4-12 FSM detection for table-driven FSMs that Yosys turns into ROMs (run `fsm_detect` before `proc_rom`, or count ROM-fed state registers).
+- [ ] P4-13 OS-level sandbox for the upload path (container, no network) before any untrusted user can submit RTL (Phase 10).
+

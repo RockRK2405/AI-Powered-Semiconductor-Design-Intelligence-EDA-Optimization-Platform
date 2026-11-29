@@ -2,7 +2,7 @@
 
 **AI-Powered Semiconductor Design Intelligence & EDA Optimization Platform**
 
-> **Project status: Phase 3 (log intelligence) and a consolidation round complete; awaiting review before Phase 4.**
+> **Project status: Phase 4 (RTL intelligence) complete; awaiting review before Phase 5.**
 > - Phase 1 delivered a hardened EDA runner, a digest-pinned ORFS Docker wrapper, parsers, a SQLite run registry and a measured pilot ([`data/pilot_phase1/`](data/pilot_phase1/)).
 > - Phase 2 collected dataset D1 v1: 175 successful real ORFS runs, 16 design groups, 5 platforms.
 > - Phase 2 then ran the pre-registered experiments E1–E4 ([`docs/experiments.md`](docs/experiments.md)). **Results ([`docs/results_d1_v1.md`](docs/results_d1_v1.md)):**
@@ -26,6 +26,13 @@
 > **Consolidation round:** the prototype dashboard now
 > - predicts runtime with the log-linear baseline as the reference, and shows the hybrid as experimental;
 > - diagnoses failed runs rules first. Runs no rule explains are flagged *unfamiliar* instead of being given a guessed class.
+>
+> **Phase 4: RTL intelligence** ([`docs/results_rtl.md`](docs/results_rtl.md)).
+> - The pipeline is a Verilator lint gate, then source-level features (pyslang), then hardware-level features (Yosys). Uploaded RTL is treated as untrusted.
+> - **On 7 hand-checked designs, all 245 hand-counted values match.** The answer key was committed before the extractor existed.
+> - On D1 v2 the extractor completes on 32 of 34 designs.
+> - The technology-independent cell count tracks real ORFS synthesis results with Spearman 0.965.
+> - On real designs the AST and Yosys counts disagree in documented ways: removed constant flops, inferred ROMs, arrays turned into registers. So both feature families are kept.
 
 ## What this project is
 
@@ -48,6 +55,21 @@ designs*, plus a **fault-injected, labelled corpus of open-EDA failure logs**. S
 [`research/04_novelty_analysis.md`](research/04_novelty_analysis.md) for the hypotheses
 (H1–H5) and for what would falsify them. We do not claim this is "first": a systematic
 literature check is still in progress.
+
+## RTL features (Phase 4)
+
+```bash
+pip install -e ".[rtl]"            # pyslang; Yosys and Verilator from your package manager
+siliconai rtl tests/data/rtl/alu_case.sv --top alu_case
+```
+
+The command prints one JSON report with four parts:
+- the lint verdict and messages;
+- the `ast_*` features (pyslang);
+- the `y_*` features (Yosys coarse cells, flip-flops, RAM/ROM, FSMs, hierarchy);
+- the `g_*` features (generic-synthesis size).
+
+Feature definitions: [`docs/rtl_features.md`](docs/rtl_features.md).
 
 ## Dashboard
 
@@ -88,13 +110,15 @@ Set `SILICONAI_ORFS_IMAGE` to the digest above to reproduce our tool versions ex
 | [`DECISIONS.md`](DECISIONS.md) | Architecture decision records |
 | [`PROGRESS.md`](PROGRESS.md) / [`TODO.md`](TODO.md) | Progress log and backlog |
 | [`research/`](research/) | Literature review, existing solutions, gaps, novelty, datasets, toolchain, feasibility, references |
-| [`src/siliconai/`](src/siliconai/) | Package: `eda/` (runner, ORFS wrapper, parsers), `data/` (registry, JSONL exchange, dataset), `sweep/`, `rtlgen/`, `uncertainty/`, `runtime_intelligence/`, `log_intelligence/` (fault injection, Drain, diagnosis, E5), `cli.py` |
-| [`tests/`](tests/) | Unit tests + EDA integration tests (marker `eda`) |
+| [`src/siliconai/`](src/siliconai/) | Package: `eda/` (runner, ORFS wrapper, parsers), `data/` (registry, JSONL exchange, dataset), `sweep/`, `rtlgen/`, `uncertainty/`, `runtime_intelligence/`, `log_intelligence/` (fault injection, Drain, diagnosis, E5), `rtl_intelligence/` (input staging, lint gate, pyslang and Yosys features), `cli.py` |
+| [`tests/`](tests/) | Unit tests + EDA integration tests (marker `eda`); `tests/data/rtl/` holds the hand-checked RTL designs and their answer key |
 | [`sweeps/`](sweeps/) | Sweep specs for datasets D1 and D2 |
 | [`docs/experiments.md`](docs/experiments.md) | Pre-registered protocols for E1–E5 |
 | [`docs/results_d2.md`](docs/results_d2.md) | E5 (log diagnosis) results on D2 v1 |
+| [`docs/rtl_features.md`](docs/rtl_features.md) / [`docs/results_rtl.md`](docs/results_rtl.md) | RTL feature definitions; Phase 4 validation results |
 | [`docs/results_d1_v1.md`](docs/results_d1_v1.md) / [`experiments/`](experiments/) | E1–E4 results on D1 v1 and the raw experiment records |
 | [`data/d1/`](data/d1/) | D1 run registry (JSONL), per-chunk logs, frozen `d1_v1.parquet` + manifest, `corrections.jsonl` |
+| [`data/d3/`](data/d3/) | RTL feature table for the D1 v2 designs (`rtl_features_d1v2.jsonl`; ORFS RTL itself is not committed) |
 | [`data/d2/`](data/d2/) | D2 fault-injection corpus: run records, per-chunk logs, frozen manifest; dev-design probes; natural D1 failures with labels |
 | [`scripts/`](scripts/) | Pilot, probe, chunk runner, dataset freeze, experiment runner |
 | [`data/pilot_phase1/`](data/pilot_phase1/) | Measured pilot results (CSV + report), regenerable with `scripts/pilot_report.py` |

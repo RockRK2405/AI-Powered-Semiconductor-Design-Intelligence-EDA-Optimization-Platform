@@ -262,3 +262,42 @@ override conflicts with it. In the image, 20 design configs fix the floorplan (`
 - **Screenshots:** `docs/img/dashboard_predict.png`, `docs/img/dashboard_diagnose.png`.
 - **Tests:** 226 passed with Docker running, including new triage, fault and dashboard tests (the AppTest drives the diagnosis tab through a rule hit, an `unfamiliar` run and an artefact run). Ruff check and format clean.
 - **Next:** your review, then Phase 4 (RTL intelligence: pyslang + Yosys feature extractor, Verilator lint gate, validated on ≥ 5 hand-checked designs).
+
+## Phase 4 — RTL intelligence (complete; your decision 2026-11-29: "ok go with Phase 4")
+
+- **Acceptance criterion** (PLAN §12): feature unit tests pass on ≥ 5 hand-checked designs. **Met:** 7 designs, 245/245 hand-counted values (182 AST, 63 Yosys).
+  - The answer key and feature definitions were committed **before** the extractor existed (`7eb4dc3`).
+  - The key's correction log is empty. The tests fail if the key is edited without a log entry.
+  - Full report: [`docs/results_rtl.md`](docs/results_rtl.md).
+- **Built:** `src/siliconai/rtl_intelligence/`:
+  - `inputs.py`: staging of untrusted RTL (names, sizes, encoding, include rules, file-access system tasks; limits as a parameter);
+  - `ast_features.py`: pyslang, elaborated design, 26 features. It runs in a separate `python -I` process under `run_tool` limits and checks the preprocessed token stream for forbidden system tasks;
+  - `yosys_features.py`: 16 structural features and 3 generic-synthesis features;
+  - `lint.py`: Verilator lint gate;
+  - `extract.py`: lint → AST → Yosys pipeline. It stops at the lint gate on `fail`, and before Yosys if a forbidden task survives preprocessing.
+  - CLI `siliconai rtl FILES... [--top T]`; pyproject extra `rtl` (pyslang 12.2); CI installs Yosys and Verilator.
+- **First run on the key designs:** 4 extractor defects, no key errors (results_rtl.md §2).
+  1. A Yosys 0.33 flag that does not exist.
+  2. The unpacked-array width.
+  3. Genvar index arithmetic counted as multipliers.
+  4. FSM detection: `opt -nodffe -nosdff` and `fsm_detect -ignore-self-reset`, mirroring Yosys's own `synth`.
+- **Generator families:** expectations derived from the generator source match for all 7 families.
+- **D1 v2 smoke run** (`scripts/rtl_features_d1.py`, `data/d3/rtl_features_d1v2.jsonl`):
+  - 32/34 designs complete;
+  - ibex has AST features only (Yosys's own SystemVerilog parser fails);
+  - mock-alu is correctly stopped by the lint gate (a netlist of asap7 cells, not RTL).
+  - The first pass failed 7 of 11 ORFS designs, each through my own pipeline: a lexical ban on `` `` `` hit licence banners; files were not one compilation unit; `SYNTHESIS` was not defined; `#1` delays; a Verilator 5.020 metacomment error; slang's timescale error. All are fixed and documented.
+- **AST ↔ Yosys agreement on D1** (descriptive, `scripts/exploratory_rtl_crosscheck.py`):
+  - instances, depth and div/mod 32/32; mul 31/32; RAM bits 30/32; add/sub 27/32; flip-flop bits 22/32.
+  - All 7 memory disagreements in run 1 were Yosys-inferred ROMs, so `y_rom_bits` was split out (post hoc).
+  - Flip-flop gaps: verified as Yosys removing constant or unused flops for addtree, fsm and picorv32. 4 designs are not fully explained.
+  - **Conclusion for Phase 5:** Yosys post-`opt` counts are the primary structural features; AST features complement them and are the fallback.
+- **`g_cells` (generic synthesis) vs real ORFS post-synthesis cell count:** Spearman 0.965 overall (134 points, 32 designs), 0.961–0.987 per platform. Much of this is size spread; Phase 5 tests prediction within a size class.
+- **Known gaps:**
+  - `y_fsm` misses table-driven FSMs that Yosys turns into ROMs;
+  - AST counts procedural loop bodies once;
+  - no OS-level sandbox yet for untrusted uploads (Phase 10);
+  - ibex needs the yosys-slang frontend (P4-09).
+- **Tests:** 302 passed with Docker running (226 before; 76 new: 36 input-safety, 40 feature/lint/CLI). Ruff check and format clean.
+- **Next:** your review, then Phase 5 (PPA baseline: synthesis-level PPA models on the RTL features, leave-design-out vs a linear baseline, SHAP).
+

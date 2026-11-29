@@ -1,6 +1,6 @@
 # Project Explanation (living document; only describes what actually exists)
 
-## 30-second version (as of Phase 3 and its consolidation round)
+## 30-second version (as of Phase 4)
 
 > SiliconAI is an ML layer on top of the open-source OpenROAD chip-design flow. It predicts how
 > long each stage of a chip-implementation run will take, with calibrated uncertainty, and it is
@@ -21,6 +21,10 @@
 > and 0.52 for the classifier on unseen fault variants. A post-hoc look showed the model had learned
 > *which stage a run reached*, not what went wrong. The learned part that does help is anomaly detection
 > (AUROC 0.81), so the product design is rules first, with learned novelty scoring for what the rules can't name.
+>
+> Phase 4 extracts RTL features with pyslang and Yosys behind a Verilator lint gate. I validated it
+> against 245 values I had counted by hand before writing the code: all match. On real designs I
+> documented where the source-level and hardware-level counts disagree, and why.
 
 ## Why the project exists (research-backed)
 
@@ -129,7 +133,37 @@ All from the 16-run pilot on a 4-vCPU cloud VM (`data/pilot_phase1/`). **Quote o
 - Flow failures I kept as data, not bugs: a power-grid strap error on a tiny ihp-sg13g2 core, and ORFS's own
   equivalence check failing on generated SRAMs (ORFS already disables it for cva6 for the same reason).
 
+## Phase 4 — what I built and what I found (RTL intelligence)
+
+- **What:** a pipeline from RTL to features:
+  1. a Verilator lint gate;
+  2. source-level features from pyslang's elaborated design: operators with bit widths, flip-flop bits, memories, hierarchy, `always` blocks;
+  3. hardware-level features from Yosys: coarse cells, flip-flops, RAM vs ROM, FSMs, plus a technology-independent cell count from generic synthesis.
+- **How I validated it:**
+  - I counted 245 feature values by hand on 7 small designs and committed the answer key *before* writing the extractor.
+  - The first run found 4 bugs, all in the extractor and none in the key. One example: Yosys missed the FSM because `opt` had turned its state register into an enable flop, which `fsm_detect` ignores. Yosys's own `synth` script avoids that with `opt -nodffe -nosdff`.
+  - After the fixes all 245 values match. Formulas derived from my 7 RTL generator families also match.
+- **On the 34 real and generated designs in D1:**
+  - 32 complete. ibex needs a SystemVerilog frontend that stock Yosys doesn't have. mock-alu is correctly rejected by the lint gate: it is a gate-level netlist, not RTL.
+  - Source-level and hardware-level counts disagree in explainable ways: Yosys removes constant flops, infers ROMs from `case` tables, and turns small arrays into registers. Flip-flop bits agree on only 22/32 designs.
+  - So I keep both feature families and treat the Yosys numbers as the hardware truth.
+  - The generic cell count tracks real ORFS synthesis results with rank correlation 0.965.
+- **Security:** uploaded RTL is treated as untrusted. The risk is concrete: Yosys reads files named in `$readmemh` while elaborating.
+  - Files are staged into a private directory with name, size and include rules.
+  - File-access system tasks are refused twice, the second time on the *preprocessed* token stream, so a macro that pastes `$read` + `memh` together is still caught. A test proves Yosys never runs on it.
+  - Every tool runs out of process with a timeout and a memory limit.
+  - What's still missing is an OS-level sandbox for the upload path. I list it as a known risk.
+
 ## Likely questions
+
+- *Why both pyslang and Yosys?* They answer different questions. pyslang tells you what the
+  designer wrote, Yosys what hardware will be built. On real designs they disagree (22/32
+  designs on flip-flop bits), and the reasons are specific: constant flops removed, ROMs
+  inferred, arrays turned into registers. I documented which disagreements I verified and which
+  I didn't. Phase 5 will tell me which family predicts PPA better.
+- *How do you know your feature extractor is right?* I committed a hand-counted answer key before
+  writing it. The key has a correction log, and the tests fail if anyone edits the key without
+  logging it. The log is empty: every mismatch was an extractor bug.
 
 - *Your ML model lost to regexes. Why is that a result and not a failure?* The comparison was written
   down before the data existed, and the regexes came from a separate design, so they had no unfair

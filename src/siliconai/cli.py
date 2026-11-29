@@ -20,6 +20,14 @@ from siliconai.logging_utils import setup_logging
 log = logging.getLogger("siliconai")
 
 
+def _pyslang_version() -> str:
+    try:
+        import pyslang
+    except ImportError:
+        return "NOT FOUND (pip install -e '.[rtl]')"
+    return str(getattr(pyslang, "__version__", "unknown"))
+
+
 def _version(cmd: list[str]) -> str:
     if shutil.which(cmd[0]) is None:
         return "NOT FOUND"
@@ -40,6 +48,7 @@ def cmd_doctor(settings: Settings) -> int:
         "yosys (host)": _version(["yosys", "-V"]),
         "iverilog (host)": _version(["iverilog", "-V"]),
         "verilator (host)": _version(["verilator", "--version"]),
+        "pyslang": _pyslang_version(),
         "home": str(settings.home),
     }
     for key, value in checks.items():
@@ -180,6 +189,22 @@ def cmd_reparse(settings: Settings, args: argparse.Namespace) -> int:
     return 1 if missing and args.strict else 0
 
 
+def cmd_rtl(args: argparse.Namespace) -> int:
+    """Lint gate + AST + Yosys features for RTL files (Phase 4). Prints one JSON report."""
+    import json
+
+    from siliconai.rtl_intelligence.extract import analyse_paths
+    from siliconai.rtl_intelligence.inputs import RtlInputError
+
+    try:
+        report = analyse_paths(list(args.files), args.top, generic=not args.no_generic)
+    except RtlInputError as exc:
+        print(json.dumps({"ok": False, "refused": str(exc)}, indent=1))
+        return 2
+    print(json.dumps(report.to_dict(), indent=1))
+    return 0 if report.ok else 1
+
+
 def cmd_runs(settings: Settings) -> int:
     with Registry(settings.db_path) as reg:
         print(f"{'run_id':40s} {'stage':10s} {'wall_s':>9s} {'cpu_s':>9s} {'peak_MB':>8s}")
@@ -230,6 +255,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     rep.add_argument("--strict", action="store_true", help="fail if any run's logs are missing")
     imp = sub.add_parser("import", help="load registry JSONL (e.g. committed data)")
     imp.add_argument("--src", type=Path, required=True)
+    rtl = sub.add_parser("rtl", help="lint gate + RTL features (pyslang, Yosys) as JSON")
+    rtl.add_argument("files", type=Path, nargs="+", help=".v/.sv sources and .vh/.svh headers")
+    rtl.add_argument("--top", default=None, help="top module (inferred when unique)")
+    rtl.add_argument("--no-generic", action="store_true", help="skip generic synthesis")
 
     args = parser.parse_args(argv)
     settings = Settings.from_env()
@@ -250,6 +279,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return cmd_reparse(settings, args)
     if args.command == "import":
         return cmd_import(settings, args)
+    if args.command == "rtl":
+        return cmd_rtl(args)
     parser.error(f"unknown command {args.command}")
     return 2
 

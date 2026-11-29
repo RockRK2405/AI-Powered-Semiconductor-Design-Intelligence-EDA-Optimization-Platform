@@ -1,0 +1,203 @@
+{
+  "exploratory": true,
+  "n_designs": 34,
+  "n_with_ast_and_yosys": 32,
+  "agreement": {
+    "ff_bits": {
+      "agree": 22,
+      "n": 32
+    },
+    "mem_bits": {
+      "agree": 25,
+      "n": 32
+    },
+    "mul": {
+      "agree": 31,
+      "n": 32
+    },
+    "addsub": {
+      "agree": 27,
+      "n": 32
+    },
+    "divmod": {
+      "agree": 32,
+      "n": 32
+    },
+    "instances": {
+      "agree": 32,
+      "n": 32
+    },
+    "hier_depth": {
+      "agree": 32,
+      "n": 32
+    }
+  },
+  "disagreements": [
+    {
+      "design": "dynamic_node",
+      "feature": "ff_bits",
+      "ast": 248,
+      "yosys": 182
+    },
+    {
+      "design": "ethmac",
+      "feature": "ff_bits",
+      "ast": 1333,
+      "yosys": 1324
+    },
+    {
+      "design": "sai_addtree_i16_w16",
+      "feature": "ff_bits",
+      "ast": 620,
+      "yosys": 556
+    },
+    {
+      "design": "sai_addtree_i32_w16",
+      "feature": "ff_bits",
+      "ast": 1323,
+      "yosys": 1163
+    },
+    {
+      "design": "sai_addtree_i64_w16",
+      "feature": "ff_bits",
+      "ast": 2794,
+      "yosys": 2410
+    },
+    {
+      "design": "sai_addtree_i8_w8",
+      "feature": "ff_bits",
+      "ast": 165,
+      "yosys": 141
+    },
+    {
+      "design": "sai_fsm_i3_o8_s3_s128",
+      "feature": "ff_bits",
+      "ast": 18,
+      "yosys": 15
+    },
+    {
+      "design": "jpeg",
+      "feature": "ff_bits",
+      "ast": 5308,
+      "yosys": 6503
+    },
+    {
+      "design": "picorv32",
+      "feature": "ff_bits",
+      "ast": 1788,
+      "yosys": 1090
+    },
+    {
+      "design": "riscv32i",
+      "feature": "ff_bits",
+      "ast": 64,
+      "yosys": 32
+    },
+    {
+      "design": "aes",
+      "feature": "mem_bits",
+      "ast": 128,
+      "yosys": 41088
+    },
+    {
+      "design": "dynamic_node",
+      "feature": "mem_bits",
+      "ast": 2048,
+      "yosys": 2168
+    },
+    {
+      "design": "sai_fsm_i2_o4_s1_s32",
+      "feature": "mem_bits",
+      "ast": 0,
+      "yosys": 128
+    },
+    {
+      "design": "sai_fsm_i2_o4_s2_s16",
+      "feature": "mem_bits",
+      "ast": 0,
+      "yosys": 64
+    },
+    {
+      "design": "sai_fsm_i3_o8_s3_s128",
+      "feature": "mem_bits",
+      "ast": 0,
+      "yosys": 8160
+    },
+    {
+      "design": "jpeg",
+      "feature": "mem_bits",
+      "ast": 1562,
+      "yosys": 125184
+    },
+    {
+      "design": "riscv32i",
+      "feature": "mem_bits",
+      "ast": 1024,
+      "yosys": 1152
+    },
+    {
+      "design": "ethmac",
+      "feature": "mul",
+      "ast": 2,
+      "yosys": 0
+    },
+    {
+      "design": "dynamic_node",
+      "feature": "addsub",
+      "ast": 45,
+      "yosys": 35
+    },
+    {
+      "design": "ethmac",
+      "feature": "addsub",
+      "ast": 49,
+      "yosys": 42
+    },
+    {
+      "design": "jpeg",
+      "feature": "addsub",
+      "ast": 91,
+      "yosys": 97
+    },
+    {
+      "design": "picorv32",
+      "feature": "addsub",
+      "ast": 34,
+      "yosys": 15
+    },
+    {
+      "design": "uart",
+      "feature": "addsub",
+      "ast": 13,
+      "yosys": 6
+    }
+  ],
+  "g_cells_vs_synth_stdcells": {
+    "n_points": 134,
+    "n_designs": 32,
+    "spearman_all": 0.965,
+    "pearson_log10_all": 0.964,
+    "per_platform": {
+      "asap7": {
+        "n_designs": 28,
+        "spearman": 0.961
+      },
+      "gf180": {
+        "n_designs": 26,
+        "spearman": 0.963
+      },
+      "ihp-sg13g2": {
+        "n_designs": 27,
+        "spearman": 0.985
+      },
+      "nangate45": {
+        "n_designs": 28,
+        "spearman": 0.966
+      },
+      "sky130hd": {
+        "n_designs": 25,
+        "spearman": 0.987
+      }
+    }
+  }
+}

@@ -114,8 +114,8 @@ src/siliconai/
   rtlgen/     generators.py, orfs_design.py                            # Phase 2 (built)
   uncertainty/ conformal.py                    # Phase 2 (built); ood.py folded into experiments
   runtime_intelligence/ models.py, evaluate.py, experiments.py         # Phase 2 (built)
-  log_intelligence/                # Phase 3
-  rtl_intelligence/                # Phase 4
+  log_intelligence/ faults.py, corpus.py, logs.py, drain.py, rules.py, diagnose.py, triage.py, e5.py  # Phase 3 (built)
+  rtl_intelligence/ inputs.py, lint.py, ast_features.py, yosys_features.py, extract.py  # Phase 4 (built)
   ppa_prediction/                  # Phase 5
   verification_intelligence/       # Phase 6
   physical_design_risk/            # Phase 7

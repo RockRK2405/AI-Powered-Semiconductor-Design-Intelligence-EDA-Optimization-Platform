@@ -36,23 +36,44 @@ contributes three times.
 | `ast_if` | `if` statements; an `else if` is a second `if`. |
 | `ast_case` | `case`, `casez`, `casex` statements. |
 
-Operators and statements are counted only inside procedural blocks and continuous assignments,
-so parameter and range expressions are not counted. The bodies of functions and tasks are not
+Operators and statements are counted only inside `always`-family blocks and continuous
+assignments (not `initial`/`final`), so parameter and range declarations are not counted.
+Expressions that elaboration folds to a constant (for example the index arithmetic `4*i` on a
+genvar) are not counted either: they make no hardware. *(This sentence was made explicit after
+the first extractor run, which counted `4*i` in `gen_lanes` as multipliers; the answer key
+already assumed it. See docs/results_rtl.md.)* `++`/`--` and compound assignments (`+=`, …)
+count as the corresponding operator.
+
+Procedural `for` loops: the loop control (`n = n + 1`, `n <= W`) is not counted, and the body is
+counted **once**, not once per iteration. Yosys unrolls the loop, so for designs with procedural
+loops the AST operator counts are lower than the hardware. *(Loop control was counted in the
+first D1 run; it was excluded after the cross-check showed it, docs/results_rtl.md §3.)* The bodies of functions and tasks are not
 counted (a known gap; none of the hand-checked designs uses them).
 
 ## 2. Yosys features (prefix `y_`)
 
 The script is `read_verilog -sv`, `hierarchy -check -top <top>`, `proc`. The hierarchy features
-are read from a JSON netlist written at this point. Then `flatten`, `opt`, `memory -nomap` and
-`opt_clean` run, and the cell features are read from a second JSON netlist (coarse-grain
-`$`-cells). Finally `fsm -nomap` runs and the FSM features are read from its `$fsm` cells.
+are read from a JSON netlist written at this point. Then `flatten`, `opt_expr`, `opt_clean`,
+`opt -nodffe -nosdff`, `memory -nomap` and `opt_clean` run, and the cell features are read from
+a second JSON netlist (coarse-grain `$`-cells). Finally `fsm_detect -ignore-self-reset` and
+`fsm -nomap -nodetect` run and the FSM features are read from the `$fsm` cells.
+
+All three tools see the **synthesis view**: `SYNTHESIS` is defined (Yosys does this by default;
+pyslang and Verilator are given `-DSYNTHESIS`), delays such as `#1` are ignored (Verilator
+`--no-timing`), and pyslang parses all files as one compilation unit, as Yosys and Verilator do.
+
+*Changes after the first run on the answer-key designs (docs/results_rtl.md §2):* `opt` became
+`opt -nodffe -nosdff`, as in Yosys's own `synth` script, because `fsm_detect` skips enable and
+sync-reset flops; and `fsm_detect` gets `-ignore-self-reset`, because its default heuristic
+rejected the 1-0-1 detector, whose transitions return to the reset state.
 
 | Feature | Definition |
 |---|---|
 | `y_instances` / `y_hier_depth` | As `ast_instances` / `ast_hier_depth`, from the pre-flatten netlist. |
 | `y_ff_bits` | Sum of `WIDTH` over flip-flop cells (`$dff`, `$dffe`, `$adff`, `$adffe`, `$sdff`, `$sdffe`, `$sdffce`, `$dffsr`, `$dffsre`, `$aldff`, `$aldffe`). |
 | `y_latch_bits` | Sum of `WIDTH` over `$dlatch`, `$adlatch`, `$dlatchsr`. |
-| `y_mem_bits` | Sum of `SIZE × WIDTH` over `$mem` / `$mem_v2` cells. |
+| `y_mem_bits` | Sum of `SIZE × WIDTH` over `$mem` / `$mem_v2` cells with at least one write port (RAM). |
+| `y_rom_bits` | The same over memories with no write port: ROMs that Yosys infers from `case` tables. *(Split from `y_mem_bits` after the first D1 cross-check, where all 7 memory disagreements were inferred ROMs; docs/results_rtl.md §3.)* |
 | `y_addsub` / `y_mul` / `y_divmod` | Counts of `$add`+`$sub`, `$mul`, `$div`+`$mod`+`$divfloor`+`$modfloor`. |
 | `y_compare` | Counts of `$eq`, `$ne`, `$eqx`, `$nex`, `$lt`, `$le`, `$gt`, `$ge`. |
 | `y_mux` / `y_pmux` / `y_shift` | Counts of `$mux`, `$pmux`, and `$shl`+`$shr`+`$sshl`+`$sshr`+`$shift`+`$shiftx`. |
@@ -80,11 +101,43 @@ They are **not** expected to agree on `compare` and `mux`. `proc` turns `case` a
 
 ## 4. Lint gate (Verilator)
 
-`verilator --lint-only -Wall -Wno-fatal --top-module <top>`. The verdict is:
+`verilator --lint-only -Wall -Wno-fatal --no-timing -DSYNTHESIS -I. --top-module <top>`, i.e. the
+synthesis view (`#` delays ignored). The verdict is:
 
-- `fail` if there is any `%Error`;
+- `fail` if there is any `%Error`, or a non-zero exit that no parsed message explains. On `fail`
+  nothing else runs.
 - `warn` if there are only warnings;
 - `pass` otherwise.
 
 Each message is parsed into (severity, code, file, line, message). File paths are reported
 relative to the staged input directory, never as absolute server paths.
+
+One exception was added after the D1 smoke run (docs/results_rtl.md §4). Verilator 5.020
+makes an unknown `/*verilator …*/` metacomment a hard error that cannot be waived; ORFS's `gcd`
+has one. Such comments are directives for other Verilator versions and mean nothing to the
+other tools. So they are reported as warnings with the code `SAI_UNKNOWN_METACOMMENT`, and the
+result records `complete: false`, because Verilator stops after parsing.
+
+## 5. Input safety (summary; details in `rtl_intelligence/inputs.py`)
+
+- **File names:** bare names with `.v`/`.sv`/`.vh`/`.svh` only.
+- **Upload limits:** 64 files, 1 MiB each, 8 MiB in all. Trusted ORFS designs may use larger limits.
+- **Encoding:** UTF-8 text, no NUL bytes.
+- **Includes:** `` `include "<bare name>" `` only.
+- **System tasks:** file-access and process tasks are refused (`$readmem*`, `$fopen`,
+  `$system`, …). They are checked twice:
+  1. lexically, with comments removed, before anything runs;
+  2. on the preprocessed token stream in the AST worker, which also catches names built by
+     macro token pasting. Yosys does not run if this second check fails.
+- **Tool isolation:** every tool runs through `run_tool`:
+  - argument lists, no shell;
+  - allowlisted environment;
+  - timeout that kills the process group;
+  - address-space limit;
+  - the working directory is a fresh 0700 directory holding only the staged files.
+
+  pyslang also runs out of process (`python -I -m …ast_features`) under the same limits.
+- **Known limitations:**
+  - the lexical check may refuse a forbidden name inside a string literal;
+  - the tools are not sandboxed at the OS level (no seccomp or container) when called from
+    the host. The Phase 10 upload service should run them in a container with no network.
