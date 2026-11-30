@@ -34,6 +34,30 @@ ROOT = Path(__file__).resolve().parents[1]
 PACKAGES = ("numpy", "scipy", "scikit-learn", "pandas", "pyarrow", "shap", "pyslang")
 
 
+def cpu_model() -> str | None:
+    """The CPU model: floating-point results can depend on it through the kernels below."""
+    try:
+        for line in Path("/proc/cpuinfo").read_text().splitlines():
+            if line.startswith("model name"):
+                return line.split(":", 1)[1].strip()
+    except OSError:
+        pass
+    return platform.processor() or None
+
+
+def math_kernels() -> list[dict]:
+    """The BLAS and OpenMP libraries loaded by numpy, scipy and scikit-learn, and the CPU kernel
+    each selected (OpenBLAS picks one at load time, for example SkylakeX or Haswell)."""
+    try:
+        import scipy.linalg  # noqa: F401  (loads scipy's BLAS)
+        import sklearn.ensemble  # noqa: F401  (loads the OpenMP runtime)
+        from threadpoolctl import threadpool_info
+    except ImportError:
+        return []
+    keys = ("internal_api", "version", "architecture", "num_threads", "prefix")
+    return [{k: i.get(k) for k in keys if i.get(k) is not None} for i in threadpool_info()]
+
+
 def environment() -> dict:
     def version(p: str) -> str | None:
         try:
@@ -48,6 +72,8 @@ def environment() -> dict:
         "python": sys.version.split()[0],
         "platform": platform.platform(),
         "cpus": os.cpu_count(),
+        "cpu_model": cpu_model(),
+        "math_kernels": math_kernels(),
         "git_head": head or None,
         "siliconai_from": str(Path(siliconai.__file__).resolve().parent),
         "packages": {p: version(p) for p in PACKAGES},
@@ -81,6 +107,10 @@ def main() -> None:
         }
         print(f"{job.name}: exit {res['exit_code']} in {res['wall_s']} s; (status, close, "
               f"different, structural) per record: {summary}", flush=True)  # fmt: skip
+        for record, v in res["records"].items():
+            for kind in ("different", "structural"):
+                for leaf in v.get(kind, [])[:10]:
+                    print(f"  {record}: {kind}: {leaf}", flush=True)
     out = {
         "protocol": "docs/experiments.md §17 (R1)",
         "finished_at": datetime.now(UTC).isoformat(timespec="seconds"),
