@@ -652,6 +652,88 @@ stays fixed until then.*
   - The closed-book comparison is expected to favour the copilot on data questions. Its useful
     signal is how often the closed-book model *invents* numbers instead of abstaining.
 
+## 17. R1 and R2 — fresh-clone reproduction (Phase 11)
+
+Written on 2026-11-30, before any reproduction run. These are checks of the repository, not new
+hypotheses about EDA.
+
+### R1: do the committed experiment records regenerate from a fresh clone?
+
+- **Scope:** every primary record:
+  - E1, E2, E3 and E4 (D1 v1), from one invocation, as originally (E4 reuses E1's out-of-fold
+    predictions);
+  - E1b (D1 v2, with D1 v1 as the seen rows);
+  - E5 (D2 v1), E6 (D1 v2 × D3 v1), E7 (D4 v1), E8 and E9 (D1 v2 × D3 v2).
+
+  Exploratory records are out of scope. E10 has no record.
+- **Environment:**
+  - a `git clone` of the pushed branch, at the commit that adds this section and the tooling, into
+    an empty directory;
+  - a container image built from that clone's `Dockerfile`:
+    - Ubuntu 24.04, pinned by digest, with its Python 3.12;
+    - Python packages from `requirements.lock`, pinned to the development environment's
+      versions (the experiments ran on Python 3.13 with the same versions; only `pillow`
+      differs);
+  - no access to the development workspace, caches or uncommitted files.
+  - Same VM type (4 vCPU) as the original runs. A different machine would be a stronger test; none
+    is available.
+- **Code:** the clone's HEAD, not each record's original commit. The claim being tested is "the
+  repository as it stands reproduces the numbers it reports".
+- **Procedure:** `scripts/reproduce.py` runs each experiment's original command, then compares
+  the new record with the committed one, leaf by leaf.
+- **Comparison rules:**
+  - `git_sha`, `finished_at`, `runtime_s` and `elapsed_s` are ignored;
+  - strings, booleans, integers and nulls must be equal;
+  - lists must have equal length; dictionaries must have the same keys;
+  - two NaNs are equal;
+  - floats are **identical** if they agree to a relative 1e-9 (absolute 1e-12 near zero), and
+    **close** if they agree to a relative 1e-6 (absolute 1e-9). Otherwise they are **different**.
+- **Pass criterion (per record):** no *different* leaf and no structural difference (keys, lengths,
+  types). *Close* leaves are allowed, but are counted and reported. **R1 passes if all 10 records
+  pass.** Every hypothesis verdict is a leaf, so a pass implies all verdicts are unchanged.
+- **If a record fails:** report it, and do not edit the committed record. Diagnose the cause:
+  - re-run it in the development environment (Python 3.13) to separate the environment from the
+    code;
+  - if it still fails, re-run it at the record's own commit to separate code drift from
+    non-determinism.
+- **Secondary (descriptive):** wall time per experiment.
+
+### R2: does a fresh clone regenerate D1 runs, and how far do labels move across days?
+
+- **Runs:** the default configuration of six D1 v1 design configurations, each run once,
+  sequentially, with nothing else running on the machine:
+  - `gcd` on nangate45 and on sky130hd;
+  - `spi` on ihp-sg13g2;
+  - `uart` on asap7;
+  - generated `mult` (width 8) and `addtree` (8 inputs × 8 bits), both on nangate45.
+
+  That is 5 design groups. Spec: `sweeps/d1_mini.yaml`; ORFS image pinned by digest
+  (`620c13d9…`, as D1).
+- **Reference:** the D1 v1 runs with the same configuration hash (`44136fa3`). gcd and the other
+  ORFS designs have 2–3 repeats from 2026-11-24; the generated designs have 1.
+- **One command:** `scripts/reproduce_mini_d1.sh` runs the sweep, exports the registry, freezes a
+  mini dataset, compares the runs with D1, and runs E1 on the mini dataset.
+- **Criteria (pre-registered):**
+  1. **Results identical:** every ORFS metric that is not a time or memory measurement (names
+     matching `runtime`, `_s` at the end, `elapsed`, `cpu` or `memory` are excluded) equals the D1
+     value exactly, in every step of every run.
+     - Basis: across D1's existing repeats of these configurations, all such metrics were
+       identical, including the one pair recorded on different days (`gcd` on asap7).
+  2. **Runtime labels:** per ORFS step lasting ≥ 0.5 s, the median over all steps of
+     |ln(new wall time / geometric mean of the D1 repeats)| is ≤ 0.10.
+     - Basis: about 3× the within-day median of 0.026–0.034 seen in D1's repeats.
+     - The only cross-day pair in D1 (`gcd` on asap7, 2026-11-24 vs 25) had a median of 0.105,
+       so this criterion may fail. If it does, that is a finding about cross-day label noise.
+  3. **Memory labels:** the same statistic for per-step peak memory is ≤ 0.05. Within-day medians
+     in D1 are 0.002–0.012.
+  4. **Pipeline:** the command freezes the mini dataset and E1 completes on it.
+     - No claim is made from E1's numbers: 6 runs, 5 groups.
+     - A dry run on these 6 runs' existing D1 v1 rows completed in 225 s.
+- **Reported, not judged:**
+  - the per-step ratio distribution;
+  - the whole-flow wall-time ratio per run;
+  - the largest step-level deviation.
+
 ## Change log
 
 | Date | Change | Reason |
@@ -665,4 +747,4 @@ stays fixed until then.*
 | 2026-11-29 (E7, before D4 collection) | Mutation sites are restricted to modules instantiated under the top | Sites in unused modules (e.g. aes's inverse cipher) give mutants that no test can detect. No D4 data existed yet |
 | 2026-11-29 (E8, before any risk model was fitted) | The period check 1/fmax + WNS = T (±1%) is replaced by 1/fmax + WNS ≤ T(1 + 1%) | The equality failed on 137 of 354 runs, always with 1/fmax + WNS *below* T (ratio 0.15–0.99). ORFS's fmax comes from register-to-register paths, while WNS includes I/O paths constrained by input/output delays (dynamic_node sets input delays of up to 2.1 ns against a 2.0 ns clock). Applied literally, the rule would have dropped 39% of runs for a reason unrelated to the period. Every run passes the inequality, so no run is excluded. The periods come from the SDC files, or from the generator code that wrote the SDCs |
 | 2026-11-29 (first E8 attempt crashed before producing any number) | E8's HGB classifiers drop feature columns that are entirely missing in the training rows (`DropAllMissing`, as in E1) | scikit-learn 1.9.1's HGB crashes while binning an all-NaN column (here a `cfg__*` knob that no run in some training folds sets). The column carries no information; the secondary HGB models are unchanged in substance, and the primary logistic models are not affected |
-
+| 2026-11-30 (before any reproduction run) | Added §17: R1 (fresh-clone re-run of every primary record) and R2 (mini-D1 regeneration and cross-day label drift) | Phase 11 acceptance: fresh-clone reproduction of a headline experiment |
