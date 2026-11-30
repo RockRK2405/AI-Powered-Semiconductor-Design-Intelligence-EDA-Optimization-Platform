@@ -12,9 +12,11 @@ under a protocol written before the data existed.
 
 > **Status: complete through Phase 11 (deployment and validation).**
 > - The app runs locally in a hardened container.
-> - Reproduction from a fresh clone: R2 (regenerating D1 runs) passed. R1 (re-running the
->   records) passed for 9 of 10 records, with every value identical; E6 is running. See
->   [`docs/results_reproduction.md`](docs/results_reproduction.md).
+> - Reproduction from a fresh clone passed:
+>   - R1: all 10 experiment records regenerated with every value identical.
+>   - R2: six real flow runs regenerated with identical results.
+>
+>   See [`docs/results_reproduction.md`](docs/results_reproduction.md).
 > - The copilot's evaluation (E10) is pre-registered but not run, because no API budget has been
 >   approved.
 
@@ -40,7 +42,7 @@ training. Negative results are reported as such.
 | **E8** / H8 ([results](docs/results_timing_risk.md)) | Can signoff timing failure be predicted before the run, or after floorplan? | **Before the run:** passes, but the label follows design origin, so it is not evidence. **After floorplan:** the slack sign alone is right 98% of the time; models don't beat it |
 | **E9** / H9 ([results](docs/results_decision.md)) | Do calibrated resource requests beat a static policy in a simulated scheduler? | **Yes:** 1.74× the oracle's cost vs 2.15×, on 18 held-out groups |
 | **E10** / H10 ([protocol](docs/copilot.md)) | Does the evidence-tagged copilot answer a 44-question gold set accurately and with grounding? | **Not run** (needs an approved API budget) |
-| **R1, R2** ([results](docs/results_reproduction.md)) | Do the records regenerate from a fresh clone? Do D1 runs regenerate? | **R2 passes:** 6 regenerated flow runs have identical results (0 differences in 5,302 values), with runtime labels 6% off (median). **R1:** 9 of 10 records identical, E6 *running* |
+| **R1, R2** ([results](docs/results_reproduction.md)) | Do the records regenerate from a fresh clone? Do D1 runs regenerate? | **R2 passes:** 6 regenerated flow runs have identical results (0 differences in 5,302 values), with runtime labels 6% off (median). **R1 passes:** all 10 records regenerate with every value identical (19,057 values). On CPUs without AVX-512, one secondary E8 value differs in the 5th decimal |
 
 Protocols for all of these: [`docs/experiments.md`](docs/experiments.md).
 
@@ -101,7 +103,7 @@ E7, E8 and E9 take under a minute, and CI runs them on every push:
 docker run --rm -v "$PWD:/work" -w /work -e PYTHONPATH=/work/src -e HOME=/tmp --user "$(id -u):$(id -g)" siliconai:local python scripts/reproduce.py --only e7,e8,e9
 ```
 
-The full set takes about 3 hours: leave out `--only`. On a CPU without AVX-512, one E8 value
+The full set takes 3–4 hours on 4 vCPUs (3.7 h in R1): leave out `--only`. On a CPU without AVX-512, one E8 value
 differs in the 5th decimal because of the math library's kernel. To accept exactly that documented
 difference, add `--known-differences experiments/reproduction/known_differences.json`.
 

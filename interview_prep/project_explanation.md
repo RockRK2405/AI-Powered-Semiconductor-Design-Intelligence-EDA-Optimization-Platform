@@ -58,7 +58,7 @@
 > explicitly local-only, and the docs list what it would need before anyone else could use it.
 >
 > Phase 11 packaged it in one pinned, hardened container and checked reproducibility under a
-> protocol written first. From a fresh clone, 9 of the 10 experiment records have regenerated with every value identical so far; E6 is still running. Six real flow runs, regenerated six days later, gave identical
+> protocol written first. From a fresh clone, all 10 experiment records regenerated with every value identical: 19,057 numbers. Six real flow runs, regenerated six days later, gave identical
 > results, with runtime labels about 6% off. Checking found two things worth knowing: a one-time
 > overhead that can double a small design's runtime label, and one E8 value that depends on
 > whether the CPU has AVX-512.
@@ -321,7 +321,7 @@ All from the 16-run pilot on a 4-vCPU cloud VM (`data/pilot_phase1/`). **Quote o
     compare them leaf by leaf. Floats count as identical at a relative 1e-9 and close at 1e-6.
   - **R2:** regenerate six real D1 flow runs with the pinned ORFS image six days later. Results
     must be identical; runtime labels may drift by at most a median 10%.
-- **Results:** R1 regenerated 9 of 10 records with every value identical (E6 still running). R2 passed all four criteria: 0 differences in 5,302 metric
+- **Results:** R1 regenerated all 10 records with every value identical, 19,057 values. R2 passed all four criteria: 0 differences in 5,302 metric
   values, and runtime drift of 6% (median) against about 3% within a day.
 - **What reproduction found:** one regenerated run took twice as long as in D1. The extra time
   was a few seconds of one-time overhead (library caching) in the first run after Docker

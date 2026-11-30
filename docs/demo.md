@@ -105,8 +105,12 @@ See `docs/app.md`.
 `http://127.0.0.1:8501` serves the same service. The **History** tab lists both analyses from
 the API, because the two containers share the history volume.
 
-The dashboard's first page load fits the Predict tab's models. While the 4-vCPU machine was
-busy with another experiment, this took several minutes.
+![The dashboard's History tab: both demo analyses listed, the counter's abstentions open](img/dashboard_history.png)
+
+The dashboard's first page load fits the Predict tab's models.
+
+- On the idle 4-vCPU machine, the History tab was ready after 22 s.
+- While the machine was busy with another experiment, it took several minutes.
 
 ## Stopping
 

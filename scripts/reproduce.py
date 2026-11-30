@@ -1,10 +1,10 @@
 """R1: re-run the primary experiments and compare with the committed records (§17).
 
 Usage:
-  python scripts/reproduce.py [--only e7,e8,e9] [--out-dir reproduction] [--timeout-min 120]
+  python scripts/reproduce.py [--only e7,e8,e9] [--out-dir reproduction] [--timeout-min 240]
 
 Jobs: e1-e4, e1b, e5, e6, e7, e8, e9 (see ``siliconai.reproduce.JOBS``). The full set takes
-about 3 hours on 4 vCPUs; e7, e8 and e9 take under a minute together.
+3–4 hours on 4 vCPUs; e7, e8 and e9 take under a minute together.
 
 For each job:
 - the committed records are set aside;
@@ -87,7 +87,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", default=",".join(j.name for j in JOBS))
     ap.add_argument("--out-dir", type=Path, default=ROOT / "reproduction")
-    ap.add_argument("--timeout-min", type=float, default=120)
+    ap.add_argument("--timeout-min", type=float, default=240)  # per job; E1–E4 took 110 min
     ap.add_argument(
         "--known-differences",
         type=Path,

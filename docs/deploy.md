@@ -102,7 +102,7 @@ These steps are the procedure of `docs/experiments.md` §17. The results are in
 `docs/results_reproduction.md`.
 
 **R1** re-runs every primary experiment record in the image and compares it leaf by leaf. The
-full set takes about 3 hours on 4 vCPUs. E7, E8 and E9 take under a minute, and CI runs them on
+full set takes 3–4 hours on 4 vCPUs (3.7 h in R1). E7, E8 and E9 take under a minute, and CI runs them on
 every push. First clone the repository:
 
 ```bash

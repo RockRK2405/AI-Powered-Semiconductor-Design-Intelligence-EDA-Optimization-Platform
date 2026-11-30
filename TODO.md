@@ -159,9 +159,9 @@ Each item is specific and independently checkable. IDs are stable.
 
 - [x] P11-01 Pre-register R1 (fresh-clone re-run of every primary record) and R2 (mini-D1 regeneration and cross-day label drift): `docs/experiments.md` §17.
 - [x] P11-02 Reproduction tooling (`siliconai/reproduce.py`, `scripts/reproduce.py`, `scripts/reproduce_mini_d1.sh`), `requirements.lock`, `Dockerfile`, `compose.yaml` (hardened), ADR-025.
-- [ ] P11-03 Run R1 and R2; report in `docs/results_reproduction.md`.
+- [x] P11-03 Run R1 and R2; report in `docs/results_reproduction.md`. Both passed.
 - [x] P11-04 CI: image build, tests in the image, hardened-stack smoke test, E7–E9 reproduction on GitHub's machines; actions pinned to SHAs.
-- [ ] P11-05 Demo (`scripts/demo.sh`, `docs/demo.md`) and final README, interview prep and progress log.
+- [x] P11-05 Demo (`scripts/demo.sh`, `docs/demo.md`) and final README, interview prep and progress log.
 - [ ] P11-06 Image signing and a vulnerability scan (for example Trivy) of the base image and the locked packages, in CI.
 - [ ] P11-07 Cross-machine R1: the full set on a different CPU and host (CI covers E7–E9 only).
 - [ ] P11-08 Egress control for the tools inside the container (a separate network-less tool runner; see P10-09).

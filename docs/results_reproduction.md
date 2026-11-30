@@ -6,22 +6,29 @@
 and `requirements.lock`) was committed as `4fa4c4e` before any run. Both checks ran on a fresh
 `git clone` at that commit.
 
-**Records:** `experiments/reproduction/`.
+**Records** (`experiments/reproduction/`):
 
-**Status:** R2 is complete. R1 is complete for 9 of 10 records; E6 is running.
+- R1 summaries, one per container invocation: `r1_a_e1-e4.json`, `r1_b_e1b-e5-e7-e9.json` and
+  `r1_c_e6.json`. Each contains the environment and every close, different or structural leaf
+  (none).
+- R2: `r2_comparison.json` (criteria 1–3, per run and per step), `r2_mini_d1.manifest.json`, and
+  `r2_e1_76b384795844e1c2.json` (the E1 record on the mini dataset, criterion 4).
+- `known_differences.json`, used by CI only (below).
+
+**Status:** complete. Both checks passed.
 
 ## Summary
 
 | Check | Result |
 |---|---|
-| **R1**: do the 10 primary records regenerate from a fresh clone, in the image? | *Running.* 9 of 10 records pass with every value identical (E1–E5, E1b, E7–E9; 17,048 values). E6 is running |
+| **R1**: do the 10 primary records regenerate from a fresh clone, in the image? | **Pass:** all 10 records regenerated with every value identical: 19,057 values, none close, none different |
 | **R2.1**: are the non-timing ORFS metrics of 6 regenerated D1 runs identical? | **Pass:** 0 differences in 5,302 metric values compared, across 6 runs and their 11 D1 reference runs |
 | **R2.2**: runtime labels, median \|ln(new / D1)\| over steps ≥ 0.5 s, ≤ 0.10 | **Pass:** 0.060 (49 steps) |
 | **R2.3**: memory labels, the same statistic, ≤ 0.05 | **Pass:** 0.0047 |
 | **R2.4**: does the pipeline freeze the dataset and run E1? | **Pass:** 6 rows, 658 columns, hash `76b384795844e1c2`; E1 completed in 231 s |
 | Additional, not pre-registered: E7, E8 and E9 on GitHub's machines (CI) | Identical on runners with AVX-512. On CPUs without it, one E8 value (a secondary PR-AUC) differs by a relative 1.3e-5; no verdict changes |
 
-**What this establishes** (to be confirmed when R1 finishes):
+**What this establishes:**
 
 - Every number the repository reports is a deterministic function of the committed code, the
   frozen data and the locked packages on this VM type.
@@ -58,7 +65,7 @@ ignored).
 | E4 (`e4_ee0aebdd56278380`) | 32 | 32 | 0 | 0 | 0 | pass |
 | E1b (`e1b_3f601a94fdbaf60d`) | 241 | 241 | 0 | 0 | 0 | pass |
 | E5 (`e5_3d6cb327b1ed3b5d`) | 303 | 303 | 0 | 0 | 0 | pass |
-| E6 (`e6_3f601a94fdbaf60d_d3dae5ee31e05ced`) | *running* | | | | | |
+| E6 (`e6_3f601a94fdbaf60d_d3dae5ee31e05ced`) | 2,009 | 2,009 | 0 | 0 | 0 | pass |
 | E7 (`e7_5ea1a470fdf65ac2`) | 6,485 | 6,485 | 0 | 0 | 0 | pass |
 | E8 (`e8_3f601a94fdbaf60d_4f335cdcc476bb58`) | 4,731 | 4,731 | 0 | 0 | 0 | pass |
 | E9 (`e9_3f601a94fdbaf60d_4f335cdcc476bb58`) | 4,754 | 4,754 | 0 | 0 | 0 | pass |
@@ -76,12 +83,18 @@ hypothesis verdict is one of the values compared, so no verdict changed.
 | E4 | 0.3 s | 0.3 s | — |
 | E1b | 1,699 s | 2,095 s | 1.23 |
 | E5 | 991 s | 1,125 s | 1.13 |
-| E6 | 2,713 s | *running* | |
+| E6 | 2,713 s | 3,603 s | 1.33 |
 | E7 | 29.3 s | 25.9 s | 0.88 |
 | E8 | 3.6 s | 4.7 s | 1.31 |
 | E9 | 5.0 s | 6.9 s | 1.38 |
 
-The long experiments took 13–23% longer than originally. The cause was not isolated: it could be the container, Python 3.12 instead of 3.13, other work on the machine during the run, or the VM instance. The machine was not kept idle during R1. In particular, during E1b and E6 a diagnostic E8 run (below) shared it for about four minutes each.
+The long experiments took 13–33% longer than originally. The cause was not isolated: it could
+be the container, Python 3.12 instead of 3.13, other work on the machine during the run, or the
+VM instance. The machine was not kept idle during R1. In particular:
+
+- during E1b and E6, a diagnostic E8 run (below) shared it for about four minutes each;
+- during E6, the demo's dashboard used two cores for several minutes, and the unit tests ran
+  once (102 s).
 
 ### How the runs were grouped
 
@@ -196,7 +209,7 @@ CI rebuilds the image on GitHub's runners and re-runs E7, E8 and E9 inside it on
 - **What differs:** one number, stored twice in the record (`H8b.metrics.LRb.pr_auc` and
   `progressive.floorplan.LR.pr_auc`). It is the PR-AUC of the after-floorplan logistic model:
   0.9571664 with the AVX-512 kernel, 0.9571792 without (relative 1.3e-5).
-  - The results doc reports it as 0.96 either way.
+  - `docs/results_timing_risk.md` reports it as 0.96 either way.
   - No verdict changes.
   - PR-AUC depends only on the order of the scores, so this fits two near-tied scores swapping
     order under a last-bit difference. Not verified.

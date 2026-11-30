@@ -540,7 +540,12 @@ override conflicts with it. In the image, 20 design configs fix the floorplan (`
 - **Pre-registered** before any run (`docs/experiments.md` §17, commit `ee101fd`): R1 re-runs
   all 10 primary records from a fresh clone in the image, leaf by leaf; R2 regenerates six D1
   runs and checks results and label drift.
-- **R1:** 9 of 10 records identical so far (E1–E5, E1b, E7–E9); E6 is running.
+- **R1: passed.**
+  - All 10 records regenerated in the image, from a fresh clone, with every value identical:
+    19,057 values, none close.
+  - Python 3.12 in the image instead of 3.13 changed nothing.
+  - It ran as three container invocations because of the Docker daemon's 2-hour limit here. In
+    total 3.7 hours.
 - **R2: passed all four criteria.**
   - 0 differences in 5,302 non-timing metric values against D1 runs from six days earlier.
   - Median |ln wall ratio| 0.060 (limit 0.10); memory 0.0047 (limit 0.05).
