@@ -147,3 +147,12 @@ produced by a script in the repo.**
 - H1–H5 each have a protocol, a result (positive or negative) and a limitations paragraph.
 - A fresh clone can regenerate a small version of D1 and rerun E1 via one command.
 - You can explain every module, decision and limitation without notes (`interview_prep/`).
+
+**Status (2026-11-30, end of Phase 11):**
+
+- **Reproducible numbers:** met. R1 regenerated all 10 primary experiment records from a fresh
+  clone, with every value identical (`docs/results_reproduction.md`).
+- **H1–H5:** met. Each has a protocol, a result and a limitations section (the `docs/results_*.md`
+  files). H6–H9 were added later and have the same.
+- **Mini D1 and E1 in one command:** met. R2 ran `scripts/reproduce_mini_d1.sh` from a fresh clone.
+- **Explaining everything:** `interview_prep/project_explanation.md` covers every phase.
