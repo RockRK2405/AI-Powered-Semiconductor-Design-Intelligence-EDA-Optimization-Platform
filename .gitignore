@@ -20,5 +20,5 @@ data/processed/
 *.sqlite3
 
 # Reproduction outputs (summaries are copied to experiments/reproduction/)
-reproduction/
+/reproduction/
 demo_out/

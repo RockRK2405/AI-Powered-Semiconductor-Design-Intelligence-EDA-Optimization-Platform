@@ -301,7 +301,42 @@ All from the 16-run pilot on a 4-vCPU cloud VM (`data/pilot_phase1/`). **Quote o
   hostile domain look same-origin (blocked by the Host allowlist), and a chunked upload skips a
   Content-Length cap (Content-Length is now required).
 
+## Phase 11 — what I built and what I found (deployment and reproduction)
+
+- **One image, two jobs.** It is Ubuntu 24.04 pinned by digest, which gives exactly the Yosys and
+  Verilator versions the training features came from (the build fails if they change), with
+  Python packages from a lock file. It runs the app, and it is the environment in which every
+  experiment is re-run.
+- **Hardened compose deployment:** read-only root filesystem, no Linux capabilities, a non-root
+  user, a process limit, and ports on 127.0.0.1 only. I checked `CapEff` = 0 and the uid inside
+  the running container, not just the YAML.
+- **Reproduction, pre-registered before any run:**
+  - **R1:** re-run all 10 primary experiment records from a fresh clone, inside the image, and
+    compare them leaf by leaf. Floats count as identical at a relative 1e-9 and close at 1e-6.
+  - **R2:** regenerate six real D1 flow runs with the pinned ORFS image six days later. Results
+    must be identical; runtime labels may drift by at most a median 10%.
+- **Results:** R1 regenerated E1–E4 with every value identical; the other six records are still running. R2 passed all four criteria: 0 differences in 5,302 metric
+  values, and runtime drift of 6% (median) against about 3% within a day.
+- **What reproduction found:** one regenerated run took twice as long as in D1. The extra time
+  was a few seconds of one-time overhead (library caching) in the first run after Docker
+  started. The same overhead shows up in three D1 runs. For a 16-second flow that doubles the
+  label, so it is now a backlog item about label quality.
+- **CI** rebuilds the image on every push, runs tests inside it, smoke-tests the hardened stack
+  with a real upload, and re-runs E7–E9 on GitHub's machines. They come back identical there
+  too, which is my only cross-machine evidence so far.
+
 ## Likely questions
+
+- *How do you know your results are reproducible?* I wrote down what "reproduced" means before
+  re-running anything: which records, which fields are ignored, float tolerances, and what I would
+  do on a failure. Then a script re-ran every experiment from a fresh clone in the pinned image
+  and compared every value. The honest limit is that E1–E6 were only re-run on the same VM type;
+  E7–E9 also ran on GitHub's machines.
+
+- *Why does the same flow take a different time on a different day?* Wall time depends on the
+  machine's state, not only on the design. Results were bit-identical across days, but runtime
+  labels drifted by about 6% (median), and one first-run case by 2×. That is why I measured the
+  noise floor and never claim an error smaller than it.
 
 - *Is your app secure?* For one user on their own machine, I think it is reasonable, and I can
   name each measure and its test. For anything shared, no: there is no authentication, TLS, rate

@@ -12,8 +12,9 @@ under a protocol written before the data existed.
 
 > **Status: complete through Phase 11 (deployment and validation).**
 > - The app runs locally in a hardened container.
-> - Reproduction from a fresh clone (R1, R2): *running; see
->   [`docs/results_reproduction.md`](docs/results_reproduction.md).*
+> - Reproduction from a fresh clone: R2 (regenerating D1 runs) passed. R1 (re-running the
+>   records) passed for E1–E4; the other six records are running. See
+>   [`docs/results_reproduction.md`](docs/results_reproduction.md).
 > - The copilot's evaluation (E10) is pre-registered but not run, because no API budget has been
 >   approved.
 
@@ -39,7 +40,7 @@ training. Negative results are reported as such.
 | **E8** / H8 ([results](docs/results_timing_risk.md)) | Can signoff timing failure be predicted before the run, or after floorplan? | **Before the run:** passes, but the label follows design origin, so it is not evidence. **After floorplan:** the slack sign alone is right 98% of the time; models don't beat it |
 | **E9** / H9 ([results](docs/results_decision.md)) | Do calibrated resource requests beat a static policy in a simulated scheduler? | **Yes:** 1.74× the oracle's cost vs 2.15×, on 18 held-out groups |
 | **E10** / H10 ([protocol](docs/copilot.md)) | Does the evidence-tagged copilot answer a 44-question gold set accurately and with grounding? | **Not run** (needs an approved API budget) |
-| **R1, R2** ([results](docs/results_reproduction.md)) | Do the records regenerate from a fresh clone? Do D1 runs regenerate? | *running* |
+| **R1, R2** ([results](docs/results_reproduction.md)) | Do the records regenerate from a fresh clone? Do D1 runs regenerate? | **R2 passes:** 6 regenerated flow runs have identical results (0 differences in 5,302 values), with runtime labels 6% off (median). **R1:** E1–E4 identical; the rest *running* |
 
 Protocols for all of these: [`docs/experiments.md`](docs/experiments.md).
 

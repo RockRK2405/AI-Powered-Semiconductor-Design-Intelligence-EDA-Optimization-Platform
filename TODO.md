@@ -165,3 +165,4 @@ Each item is specific and independently checkable. IDs are stable.
 - [ ] P11-06 Image signing and a vulnerability scan (for example Trivy) of the base image and the locked packages, in CI.
 - [ ] P11-07 Cross-machine R1: the full set on a different CPU and host (CI covers E7–E9 only).
 - [ ] P11-08 Egress control for the tools inside the container (a separate network-less tool runner; see P10-09).
+- [ ] P11-09 First-run overhead in runtime labels: an ORFS run can spend several extra seconds in `write_binary_libs`, `6_1_merge` and Yosys (R2's `addtree`: 16 s → 33 s; three D1 runs at 6.8–10 s for `write_binary_libs`, against a median of 0.08 s), apparently a cold-cache effect (untested). Warm up once per platform before a sweep, or flag such runs; then measure how much it changes E1/E1b.

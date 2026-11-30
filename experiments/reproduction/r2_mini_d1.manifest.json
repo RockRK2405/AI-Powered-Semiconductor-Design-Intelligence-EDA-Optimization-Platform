@@ -1,0 +1,23 @@
+{
+  "columns": 658,
+  "content_hash": "76b384795844e1c2",
+  "design_groups": [
+    "gcd",
+    "gen_addtree",
+    "gen_mult",
+    "spi",
+    "uart"
+  ],
+  "designs": 6,
+  "file": "mini_d1.parquet",
+  "platforms": [
+    "asap7",
+    "ihp-sg13g2",
+    "nangate45",
+    "sky130hd"
+  ],
+  "registry_status_counts": {
+    "success": 6
+  },
+  "rows": 6
+}
