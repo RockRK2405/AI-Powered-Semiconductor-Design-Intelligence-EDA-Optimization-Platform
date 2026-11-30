@@ -1,0 +1,15 @@
+# R2 (docs/experiments.md §17): the default configuration of six D1 v1 design configurations,
+# run once each, to check that a fresh clone regenerates D1 runs. 5 design groups, about 6 min.
+# Each run has D1 v1 counterparts with the same configuration hash (44136fa3).
+name: d1_mini
+target: finish
+timeout_s: 1800
+seed: 20261124
+default_repeats: 1
+designs:
+  - {config: ./designs/nangate45/gcd/config.mk, group: gcd, n_configs: 1, expected_s: 45}
+  - {config: ./designs/sky130hd/gcd/config.mk, group: gcd, n_configs: 1, expected_s: 45}
+  - {config: ./designs/ihp-sg13g2/spi/config.mk, group: spi, n_configs: 1, expected_s: 75}
+  - {config: ./designs/asap7/uart/config.mk, group: uart, n_configs: 1, expected_s: 65}
+  - {generate: {family: mult, params: {width: 8}}, n_configs: 1, expected_s: 30}
+  - {generate: {family: addtree, params: {inputs: 8, width: 8}}, n_configs: 1, expected_s: 30}

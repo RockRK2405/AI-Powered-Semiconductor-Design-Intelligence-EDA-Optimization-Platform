@@ -1,0 +1,16 @@
+# Build context for the app/reproduction image (Dockerfile). Keep it small and secret-free.
+.git
+.github
+.env
+.venv
+workspace
+reproduction
+research
+interview_prep
+docs/img
+**/__pycache__
+**/*.py[cod]
+.pytest_cache
+.ruff_cache
+*.sqlite
+*.sqlite3

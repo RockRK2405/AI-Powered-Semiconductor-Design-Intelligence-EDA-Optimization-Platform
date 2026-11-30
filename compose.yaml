@@ -1,0 +1,34 @@
+# Local deployment of the API and the dashboard (docs/deploy.md).
+# Both publish on this machine's 127.0.0.1 only: neither has authentication.
+#   docker compose up --build    then open http://127.0.0.1:8501 (dashboard) or :8000/docs (API)
+name: siliconai
+
+x-hardened: &hardened
+  build: .
+  image: siliconai:local
+  init: true
+  read_only: true
+  tmpfs:
+    - /tmp:size=1g
+    - /home/siliconai:size=64m,uid=10001,mode=0700
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 512
+  volumes:
+    - siliconai-data:/data
+  restart: unless-stopped
+
+services:
+  api:
+    <<: *hardened
+    ports: ["127.0.0.1:8000:8000"]
+  dashboard:
+    <<: *hardened
+    command: ["streamlit", "run", "dashboard/app.py", "--server.address", "0.0.0.0",
+              "--server.port", "8501", "--server.headless", "true"]
+    ports: ["127.0.0.1:8501:8501"]
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health', timeout=4)"]
+
+volumes:
+  siliconai-data:
