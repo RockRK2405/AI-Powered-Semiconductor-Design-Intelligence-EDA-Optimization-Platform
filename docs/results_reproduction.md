@@ -176,6 +176,8 @@ CI rebuilds the image on GitHub's runners and re-runs E7, E8 and E9 inside it on
 | 59 | `2de6036` | not recorded | identical | identical | identical |
 | 60 | `8ed99c9` | not recorded | identical | **2 values different** | identical |
 | 61 | `640cc4c` | AMD EPYC 9V74 (OpenBLAS kernel SkylakeX) | identical | identical | identical |
+| 62 | `8c386fe` | Intel Xeon 6973P-C (SkylakeX) | identical | identical | identical |
+| 63 | `c2a9553` | AMD EPYC 9V74 (SkylakeX) | identical | identical | identical |
 
 ### Diagnosis of run 60
 
