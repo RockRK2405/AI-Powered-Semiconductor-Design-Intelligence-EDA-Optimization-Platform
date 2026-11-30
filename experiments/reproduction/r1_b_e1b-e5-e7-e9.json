@@ -1,0 +1,148 @@
+{
+ "protocol": "docs/experiments.md \u00a717 (R1)",
+ "finished_at": "2026-11-30T22:19:02+00:00",
+ "environment": {
+  "python": "3.12.3",
+  "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39",
+  "cpus": 4,
+  "git_head": "4fa4c4e1f22b7e5c93510ed4694ddcd881460250",
+  "siliconai_from": "/work/src/siliconai",
+  "packages": {
+   "numpy": "2.5.3",
+   "scipy": "1.18.1",
+   "scikit-learn": "1.9.1",
+   "pandas": "3.0.5",
+   "pyarrow": "26.0.1",
+   "shap": "0.54.1",
+   "pyslang": "12.2.0"
+  }
+ },
+ "jobs": [
+  {
+   "job": "e1b",
+   "argv": [
+    "scripts/run_experiments.py",
+    "--data",
+    "data/d1/d1_v2.parquet",
+    "--only",
+    "e1b",
+    "--seen",
+    "data/d1/d1_v1.parquet"
+   ],
+   "exit_code": 0,
+   "timed_out": false,
+   "wall_s": 2094.6,
+   "records": {
+    "experiments/e1b_3f601a94fdbaf60d.json": {
+     "passed": true,
+     "leaves": 241,
+     "identical": 241,
+     "n_close": 0,
+     "n_different": 0,
+     "n_structural": 0,
+     "close": [],
+     "different": [],
+     "structural": []
+    }
+   },
+   "passed": true
+  },
+  {
+   "job": "e5",
+   "argv": [
+    "scripts/run_e5.py",
+    "--manifest",
+    "data/d2/d2_v1.manifest.json",
+    "--scratch",
+    "{scratch}"
+   ],
+   "exit_code": 0,
+   "timed_out": false,
+   "wall_s": 1124.6,
+   "records": {
+    "experiments/e5_3d6cb327b1ed3b5d.json": {
+     "passed": true,
+     "leaves": 303,
+     "identical": 303,
+     "n_close": 0,
+     "n_different": 0,
+     "n_structural": 0,
+     "close": [],
+     "different": [],
+     "structural": []
+    }
+   },
+   "passed": true
+  },
+  {
+   "job": "e7",
+   "argv": [
+    "scripts/run_e7.py"
+   ],
+   "exit_code": 0,
+   "timed_out": false,
+   "wall_s": 25.9,
+   "records": {
+    "experiments/e7_5ea1a470fdf65ac2.json": {
+     "passed": true,
+     "leaves": 6485,
+     "identical": 6485,
+     "n_close": 0,
+     "n_different": 0,
+     "n_structural": 0,
+     "close": [],
+     "different": [],
+     "structural": []
+    }
+   },
+   "passed": true
+  },
+  {
+   "job": "e8",
+   "argv": [
+    "scripts/run_e8.py"
+   ],
+   "exit_code": 0,
+   "timed_out": false,
+   "wall_s": 4.7,
+   "records": {
+    "experiments/e8_3f601a94fdbaf60d_4f335cdcc476bb58.json": {
+     "passed": true,
+     "leaves": 4731,
+     "identical": 4731,
+     "n_close": 0,
+     "n_different": 0,
+     "n_structural": 0,
+     "close": [],
+     "different": [],
+     "structural": []
+    }
+   },
+   "passed": true
+  },
+  {
+   "job": "e9",
+   "argv": [
+    "scripts/run_e9.py"
+   ],
+   "exit_code": 0,
+   "timed_out": false,
+   "wall_s": 6.9,
+   "records": {
+    "experiments/e9_3f601a94fdbaf60d_4f335cdcc476bb58.json": {
+     "passed": true,
+     "leaves": 4754,
+     "identical": 4754,
+     "n_close": 0,
+     "n_different": 0,
+     "n_structural": 0,
+     "close": [],
+     "different": [],
+     "structural": []
+    }
+   },
+   "passed": true
+  }
+ ],
+ "passed": true
+}

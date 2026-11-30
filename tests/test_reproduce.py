@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from siliconai.reproduce import Job, compare, compare_runs, run_job
+from siliconai.reproduce import Job, _is_number, accept_known, compare, compare_runs, run_job
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -98,6 +98,37 @@ def test_run_job_fails_on_a_changed_value_or_a_missing_record(tmp_path):
     assert not res["passed"] and res["exit_code"] == 3
     assert res["records"]["experiments/r.json"]["error"] == "record not written"
     assert json.loads((repo / "experiments/r.json").read_text()) == {"x": 0.5}
+
+
+def test_known_alternatives_accept_only_the_documented_value():
+    alt = {"m.auc": {"values": [0.95718], "cause": "BLAS kernel"}}
+    c = accept_known(compare({"m": {"auc": 0.95717}}, {"m": {"auc": 0.95718}}), alt)
+    assert c.passed and c.known == [("m.auc", 0.95717, 0.95718, "BLAS kernel")]
+    c = accept_known(compare({"m": {"auc": 0.95717}}, {"m": {"auc": 0.95719}}), alt)
+    assert not c.passed and not c.known  # any other value is still different
+    c = accept_known(compare({"x": 0.95717}, {"x": 0.95718}), alt)
+    assert not c.passed  # the alternative is tied to its leaf
+
+
+def test_run_job_applies_known_alternatives_per_record(tmp_path):
+    repo = _repo(tmp_path, {"x": 0.5})
+    s = _script(repo, "import json; json.dump({'x': 0.6}, open('experiments/r.json', 'w'))")
+    known = {"experiments/r.json": {"x": {"values": [0.6], "cause": "test"}}}
+    res = run_job(Job("t", (s,), ("experiments/r.json",)), repo, tmp_path / "out", 60, known)
+    rec = res["records"]["experiments/r.json"]
+    assert res["passed"] and rec["n_known"] == 1 and rec["n_different"] == 0
+
+
+def test_the_committed_known_differences_name_existing_leaves():
+    known = json.loads((ROOT / "experiments/reproduction/known_differences.json").read_text())
+    for rec, leaves in ((k, v) for k, v in known.items() if not k.startswith("_")):
+        data = json.loads((ROOT / rec).read_text())
+        for path, alt in leaves.items():
+            node = data
+            for part in path.split("."):
+                node = node[part]
+            assert _is_number(node) and alt["cause"]
+            assert all(not math.isclose(node, v, rel_tol=1e-9) for v in alt["values"])
 
 
 def _registry(path: Path, runs: list[dict], steps: list[dict]) -> Path:

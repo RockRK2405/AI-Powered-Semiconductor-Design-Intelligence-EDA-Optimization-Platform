@@ -315,7 +315,7 @@ All from the 16-run pilot on a 4-vCPU cloud VM (`data/pilot_phase1/`). **Quote o
     compare them leaf by leaf. Floats count as identical at a relative 1e-9 and close at 1e-6.
   - **R2:** regenerate six real D1 flow runs with the pinned ORFS image six days later. Results
     must be identical; runtime labels may drift by at most a median 10%.
-- **Results:** R1 regenerated E1–E4 with every value identical; the other six records are still running. R2 passed all four criteria: 0 differences in 5,302 metric
+- **Results:** R1 regenerated 9 of 10 records with every value identical (E6 still running). R2 passed all four criteria: 0 differences in 5,302 metric
   values, and runtime drift of 6% (median) against about 3% within a day.
 - **What reproduction found:** one regenerated run took twice as long as in D1. The extra time
   was a few seconds of one-time overhead (library caching) in the first run after Docker

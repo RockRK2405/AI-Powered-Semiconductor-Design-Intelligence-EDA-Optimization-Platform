@@ -8,18 +8,18 @@ and `requirements.lock`) was committed as `4fa4c4e` before any run. Both checks 
 
 **Records:** `experiments/reproduction/`.
 
-**Status:** R2 is complete. R1 is complete for E1–E4; the other six records are running.
+**Status:** R2 is complete. R1 is complete for 9 of 10 records; E6 is running.
 
 ## Summary
 
 | Check | Result |
 |---|---|
-| **R1**: do the 10 primary records regenerate from a fresh clone, in the image? | *Running.* E1–E4: pass, all 534 values identical. E1b and E5–E9 are still running |
+| **R1**: do the 10 primary records regenerate from a fresh clone, in the image? | *Running.* 9 of 10 records pass with every value identical (E1–E5, E1b, E7–E9; 17,048 values). E6 is running |
 | **R2.1**: are the non-timing ORFS metrics of 6 regenerated D1 runs identical? | **Pass:** 0 differences in 5,302 metric values compared, across 6 runs and their 11 D1 reference runs |
 | **R2.2**: runtime labels, median \|ln(new / D1)\| over steps ≥ 0.5 s, ≤ 0.10 | **Pass:** 0.060 (49 steps) |
 | **R2.3**: memory labels, the same statistic, ≤ 0.05 | **Pass:** 0.0047 |
 | **R2.4**: does the pipeline freeze the dataset and run E1? | **Pass:** 6 rows, 658 columns, hash `76b384795844e1c2`; E1 completed in 231 s |
-| Additional, not pre-registered: E7, E8 and E9 on GitHub's machines (CI) | Identical (CI run 58, and every later push) |
+| Additional, not pre-registered: E7, E8 and E9 on GitHub's machines (CI) | Identical on runners with AVX-512. On CPUs without it, one E8 value (a secondary PR-AUC) differs by a relative 1.3e-5; no verdict changes |
 
 **What this establishes** (to be confirmed when R1 finishes):
 
@@ -56,7 +56,12 @@ ignored).
 | E2 (`e2_ee0aebdd56278380`) | 61 | 61 | 0 | 0 | 0 | pass |
 | E3 (`e3_ee0aebdd56278380`) | 80 | 80 | 0 | 0 | 0 | pass |
 | E4 (`e4_ee0aebdd56278380`) | 32 | 32 | 0 | 0 | 0 | pass |
-| E1b, E5, E6, E7, E8, E9 | *running* | | | | | |
+| E1b (`e1b_3f601a94fdbaf60d`) | 241 | 241 | 0 | 0 | 0 | pass |
+| E5 (`e5_3d6cb327b1ed3b5d`) | 303 | 303 | 0 | 0 | 0 | pass |
+| E6 (`e6_3f601a94fdbaf60d_d3dae5ee31e05ced`) | *running* | | | | | |
+| E7 (`e7_5ea1a470fdf65ac2`) | 6,485 | 6,485 | 0 | 0 | 0 | pass |
+| E8 (`e8_3f601a94fdbaf60d_4f335cdcc476bb58`) | 4,731 | 4,731 | 0 | 0 | 0 | pass |
+| E9 (`e9_3f601a94fdbaf60d_4f335cdcc476bb58`) | 4,754 | 4,754 | 0 | 0 | 0 | pass |
 
 "Identical" means within a relative 1e-9 (absolute 1e-12); "close" means within 1e-6. Every
 hypothesis verdict is one of the values compared, so no verdict changed.
@@ -69,9 +74,14 @@ hypothesis verdict is one of the values compared, so no verdict changed.
 | E2 | 2,932 s | 3,397 s | 1.16 |
 | E3 | 587 s | 701 s | 1.19 |
 | E4 | 0.3 s | 0.3 s | — |
-| E1b, E5–E9 | | *running* | |
+| E1b | 1,699 s | 2,095 s | 1.23 |
+| E5 | 991 s | 1,125 s | 1.13 |
+| E6 | 2,713 s | *running* | |
+| E7 | 29.3 s | 25.9 s | 0.88 |
+| E8 | 3.6 s | 4.7 s | 1.31 |
+| E9 | 5.0 s | 6.9 s | 1.38 |
 
-E1–E3 took 16–19% longer than originally. The cause was not isolated: it could be the container, Python 3.12 instead of 3.13, other work on the machine during the run, or the VM instance.
+The long experiments took 13–23% longer than originally. The cause was not isolated: it could be the container, Python 3.12 instead of 3.13, other work on the machine during the run, or the VM instance. The machine was not kept idle during R1. In particular, during E1b and E6 a diagnostic E8 run (below) shared it for about four minutes each.
 
 ### How the runs were grouped
 
@@ -155,22 +165,53 @@ The frozen mini dataset was compared, column by column, with the D1 v1 rows of t
 - D1 v1 has one more column, `plat__gf180`: a platform indicator that is 0 for these rows, and
   absent because the mini dataset has no gf180 run.
 
-## Additional evidence: E7, E8 and E9 on a different machine (not pre-registered)
+## Additional evidence: E7, E8 and E9 on other machines (not pre-registered)
 
 CI rebuilds the image on GitHub's runners and re-runs E7, E8 and E9 inside it on every push
-(`.github/workflows/ci.yml`, job `image`).
+(`.github/workflows/ci.yml`, job `image`). Runners vary in CPU.
 
-The first such run was run 58 (commit `25ca395`), on `Linux-7.0.0-1020-azure` with Python 3.12.3.
-All three records were identical, with no close values: E7 in 25.9 s, E8 in 4.3 s and E9 in
-5.2 s.
+| CI run | Commit | Runner CPU | E7 | E8 | E9 |
+|---|---|---|---|---|---|
+| 58 | `25ca395` | not recorded | identical | identical | identical |
+| 59 | `2de6036` | not recorded | identical | identical | identical |
+| 60 | `8ed99c9` | not recorded | identical | **2 values different** | identical |
+| 61 | `640cc4c` | AMD EPYC 9V74 (OpenBLAS kernel SkylakeX) | identical | identical | identical |
 
-That was a different machine, kernel and CPU from the development VM. It was not part of the
-protocol, so it is reported separately.
+### Diagnosis of run 60
+
+- **The code and data had not changed** since runs 58 and 59. Run 60 only reported counts, so
+  from run 61 on, the script prints each differing value and records the CPU model and the
+  kernel OpenBLAS selected.
+- **Reproduced locally** by forcing OpenBLAS's kernel (`OPENBLAS_CORETYPE`) in the same image:
+
+  | Kernel forced | E8 |
+  |---|---|
+  | none (this VM: SkylakeX, AVX-512) | identical |
+  | Haswell, Zen or Sandybridge (CPUs without AVX-512) | 2 values different |
+  | numpy's AVX-512 code paths disabled, OpenBLAS unchanged | identical |
+
+  Under all three non-AVX-512 kernels, E7 and E9 stay identical.
+- **What differs:** one number, stored twice in the record (`H8b.metrics.LRb.pr_auc` and
+  `progressive.floorplan.LR.pr_auc`). It is the PR-AUC of the after-floorplan logistic model:
+  0.9571664 with the AVX-512 kernel, 0.9571792 without (relative 1.3e-5).
+  - The results doc reports it as 0.96 either way.
+  - No verdict changes.
+  - PR-AUC depends only on the order of the scores, so this fits two near-tied scores swapping
+    order under a last-bit difference. Not verified.
+- **What CI does now:** it accepts exactly this alternative value for these two leaves, listed
+  with its cause in `experiments/reproduction/known_differences.json`. Any other difference still
+  fails. R1 is not affected: it is pre-registered for the same VM type and uses no alternatives
+  (change log in `docs/experiments.md`).
+
+**The lesson:** "bit-identical" holds for a given CPU kernel family, not across machines. A
+record should carry the kernel it was produced with, and from now on the reproduction summaries
+do.
 
 ## Limits
 
-- **E1–E6 were reproduced on the same VM type only.** A different CPU or BLAS can change
-  floating-point results. Only E7–E9 have run elsewhere (TODO P11-07).
+- **E1–E6 were reproduced on the same VM type only.** A different CPU kernel can change
+  floating-point results, as it does for one E8 value. Only E7–E9 have run elsewhere (TODO
+  P11-07).
 - **R2 regenerated 6 of D1's 354 runs**, all with the default configuration. Configuration sweeps
   and the larger designs (`aes`, `ibex`, `jpeg`) were not re-run.
 - **Wall-time labels depend on the machine and its state.** R2 was measured on the same VM type;

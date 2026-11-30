@@ -41,6 +41,8 @@ class Comparison:
     close: list[tuple[str, Any, Any]] = field(default_factory=list)
     different: list[tuple[str, Any, Any]] = field(default_factory=list)
     structural: list[tuple[str, str]] = field(default_factory=list)
+    # Different values that equal a documented alternative (CI's cross-machine check only).
+    known: list[tuple[str, Any, Any, str]] = field(default_factory=list)
 
     @property
     def passed(self) -> bool:
@@ -57,6 +59,8 @@ class Comparison:
             "close": [list(x) for x in self.close[:limit]],
             "different": [list(x) for x in self.different[:limit]],
             "structural": [list(x) for x in self.structural[:limit]],
+            "n_known": len(self.known),
+            "known": [list(x) for x in self.known[:limit]],
         }
 
 
@@ -112,6 +116,31 @@ def compare(old: dict, new: dict) -> Comparison:
     return out
 
 
+def _same(a: Any, b: Any) -> bool:
+    if _is_number(a) and _is_number(b):
+        return math.isclose(a, b, rel_tol=REL_IDENTICAL, abs_tol=ABS_IDENTICAL)
+    return type(a) is type(b) and a == b
+
+
+def accept_known(c: Comparison, alternatives: dict[str, dict]) -> Comparison:
+    """Move each *different* leaf whose new value is a documented alternative to ``known``.
+
+    ``alternatives`` maps a leaf path to ``{"values": [...], "cause": "..."}``. The new value
+    must equal one of the values under the "identical" rule; any other value stays different.
+    This is for CI's cross-machine check (``experiments/reproduction/known_differences.json``);
+    the pre-registered R1 comparison uses no alternatives.
+    """
+    keep = []
+    for path, a, b in c.different:
+        alt = alternatives.get(path)
+        if alt and any(_same(b, v) for v in alt["values"]):
+            c.known.append((path, a, b, alt.get("cause", "")))
+        else:
+            keep.append((path, a, b))
+    c.different = keep
+    return c
+
+
 @dataclass(frozen=True)
 class Job:
     """One original experiment command and the committed records it writes."""
@@ -159,8 +188,12 @@ JOBS: tuple[Job, ...] = (
 )
 
 
-def run_job(job: Job, root: Path, out_dir: Path, timeout_s: float) -> dict:
+def run_job(
+    job: Job, root: Path, out_dir: Path, timeout_s: float, known: dict | None = None
+) -> dict:
     """Run one job in ``root`` and compare its records with the committed ones.
+
+    ``known`` (record path → leaf path → alternatives) is passed to :func:`accept_known`.
 
     The committed records are held in memory and removed before the run, so a record that the
     run does not write is reported as missing. They are written back afterwards, whatever
@@ -200,7 +233,8 @@ def run_job(job: Job, root: Path, out_dir: Path, timeout_s: float) -> dict:
         if rec not in produced:
             records[rec] = {"passed": False, "error": "record not written"}
         else:
-            records[rec] = compare(json.loads(committed[rec]), produced[rec]).to_dict()
+            c = compare(json.loads(committed[rec]), produced[rec])
+            records[rec] = accept_known(c, (known or {}).get(rec, {})).to_dict()
     return {
         "job": job.name,
         "argv": list(job.argv),

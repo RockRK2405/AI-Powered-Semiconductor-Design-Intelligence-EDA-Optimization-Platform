@@ -13,6 +13,9 @@ For each job:
 
 Results go to ``<out-dir>/summary.json``, together with the environment and the new records. The
 exit code is 0 only if every requested job passes.
+
+``--known-differences FILE`` accepts documented alternative values (for example, results that
+depend on the CPU's math kernels). CI's cross-machine check uses it; R1 does not.
 """
 
 from __future__ import annotations
@@ -85,7 +88,16 @@ def main() -> None:
     ap.add_argument("--only", default=",".join(j.name for j in JOBS))
     ap.add_argument("--out-dir", type=Path, default=ROOT / "reproduction")
     ap.add_argument("--timeout-min", type=float, default=120)
+    ap.add_argument(
+        "--known-differences",
+        type=Path,
+        help="JSON of documented alternative values (CI's cross-machine check only; not R1)",
+    )
     args = ap.parse_args()
+    known = {}
+    if args.known_differences:
+        known = json.loads(args.known_differences.read_text())
+        known = {k: v for k, v in known.items() if not k.startswith("_")}
     wanted = args.only.split(",")
     unknown = set(wanted) - {j.name for j in JOBS}
     if unknown:
@@ -94,7 +106,7 @@ def main() -> None:
     print(json.dumps(env, indent=1))
     results = []
     for job in (j for j in JOBS if j.name in wanted):
-        res = run_job(job, ROOT, args.out_dir, args.timeout_min * 60)
+        res = run_job(job, ROOT, args.out_dir, args.timeout_min * 60, known)
         results.append(res)
         summary = {
             r: (
@@ -108,13 +120,14 @@ def main() -> None:
         print(f"{job.name}: exit {res['exit_code']} in {res['wall_s']} s; (status, close, "
               f"different, structural) per record: {summary}", flush=True)  # fmt: skip
         for record, v in res["records"].items():
-            for kind in ("different", "structural"):
+            for kind in ("different", "structural", "known"):
                 for leaf in v.get(kind, [])[:10]:
                     print(f"  {record}: {kind}: {leaf}", flush=True)
     out = {
         "protocol": "docs/experiments.md §17 (R1)",
         "finished_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "environment": env,
+        "known_differences": str(args.known_differences) if args.known_differences else None,
         "jobs": results,
         "passed": all(r["passed"] for r in results),
     }

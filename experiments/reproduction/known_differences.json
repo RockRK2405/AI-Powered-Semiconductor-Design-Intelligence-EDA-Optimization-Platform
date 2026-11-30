@@ -1,0 +1,17 @@
+{
+ "_about": "Documented alternative values for CI's cross-machine reproduction check (scripts/reproduce.py --known-differences). A new value is accepted only if it is identical to one listed here. The pre-registered R1 comparison uses none of this.",
+ "experiments/e8_3f601a94fdbaf60d_4f335cdcc476bb58.json": {
+  "H8b.metrics.LRb.pr_auc": {
+   "values": [
+    0.9571791682750488
+   ],
+   "cause": "OpenBLAS selects a different kernel on CPUs without AVX-512 (Haswell, Zen and Sandybridge kernels all give this value; the committed value is from SkylakeX). Reproduced locally with OPENBLAS_CORETYPE; see docs/results_reproduction.md"
+  },
+  "progressive.floorplan.LR.pr_auc": {
+   "values": [
+    0.9571791682750488
+   ],
+   "cause": "OpenBLAS selects a different kernel on CPUs without AVX-512 (Haswell, Zen and Sandybridge kernels all give this value; the committed value is from SkylakeX). Reproduced locally with OPENBLAS_CORETYPE; see docs/results_reproduction.md"
+  }
+ }
+}
