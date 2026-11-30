@@ -1,6 +1,6 @@
 # SiliconAI — Architecture (proposed)
 
-**Status:** implemented through Phase 10; §6 lists the packages and the phase that built each.
+**Status:** implemented through Phase 11; §6 lists the packages and the phase that built each, and §7 the deployment.
 Components are created in the phase that needs them (no empty placeholder folders). Where the
 built system differs from this design, the ADRs record why. In particular, the app (ADR-024) is a
 single service behind FastAPI and the dashboard, built for local use only.
@@ -123,6 +123,7 @@ src/siliconai/
   decision/ simulate.py, policies.py, experiment.py, engine.py   # Phase 8 (built)
   copilot/ tools.py, agent.py, verify.py, evaluate.py   # Phase 9 (built; E10 not run)
   app/ service.py (validation, analysis, predictions, history), api.py (FastAPI)  # Phase 10 (built)
+  reproduce.py (R1 record comparison, R2 run comparison)                         # Phase 11 (built)
 dashboard/app.py (Streamlit; Analyse RTL and History tabs use app/service.py)    # Phases 2–10
 sweeps/ (YAML specs)  data/ (committed results)  experiments/ (JSON records)
 scripts/  tests/  docs/  research/  interview_prep/
@@ -157,6 +158,13 @@ As built (details, tests and limitations: [`docs/app.md`](docs/app.md)):
   - no CORS; cross-site POSTs refused; Host allowlist; Content-Length required;
   - a concurrency cap.
   - **No authentication: both servers bind to localhost.**
+- **Deployment (Phase 11, ADR-025; `docs/deploy.md`):**
+  - one image, Ubuntu 24.04 pinned by digest (Yosys 0.33 and Verilator 5.020 asserted at build),
+    with packages from `requirements.lock`;
+  - a non-root user; under compose, a read-only root, tmpfs scratch, no capabilities,
+    no-new-privileges, a PID limit, and ports published on 127.0.0.1 only;
+  - build-time CA only as a BuildKit secret, so no secret is stored in a layer.
+  - Not yet: egress control for the tools (P10-09, P11-08).
 
 ## 8. Risk register
 
