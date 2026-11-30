@@ -1,6 +1,6 @@
 # Project Explanation (living document; only describes what actually exists)
 
-## 30-second version (as of Phase 10)
+## 30-second version (as of Phase 11)
 
 > SiliconAI is an ML layer on top of the open-source OpenROAD chip-design flow. It predicts how
 > long each stage of a chip-implementation run will take, with calibrated uncertainty, and it is
@@ -56,6 +56,12 @@
 > type, size and include checks, refused file-access system tasks, tools with timeouts and memory
 > caps, and defences against the browser attacks that hit unauthenticated local servers. It is
 > explicitly local-only, and the docs list what it would need before anyone else could use it.
+>
+> Phase 11 packaged it in one pinned, hardened container and checked reproducibility under a
+> protocol written first. From a fresh clone, 9 of the 10 experiment records have regenerated with every value identical so far; E6 is still running. Six real flow runs, regenerated six days later, gave identical
+> results, with runtime labels about 6% off. Checking found two things worth knowing: a one-time
+> overhead that can double a small design's runtime label, and one E8 value that depends on
+> whether the CPU has AVX-512.
 
 ## Why the project exists (research-backed)
 

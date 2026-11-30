@@ -80,11 +80,14 @@ class ResourceAdvisor:
         dataset_hash: str,
         alpha: float = 0.05,
         size_label: str = "synthesis cells",
+        dataset_label: str | None = None,
     ) -> None:
         """``size_label`` names the size input in texts: "synthesis cells" after synthesis, or
         "generic cells" before any run, when the table's size column holds D3's ``g_cells``
-        (the inputs of E9's CONF_PRE)."""
+        (the inputs of E9's CONF_PRE). ``dataset_label`` names the training data in the
+        evidence; by default it is "D1 v2 <dataset_hash>"."""
         self.size_label = size_label
+        self.dataset_label = dataset_label or f"D1 v2 {dataset_hash}"
         self.table = table.reset_index(drop=True)
         self.dataset_hash = dataset_hash
         self.alpha = alpha
@@ -111,7 +114,7 @@ class ResourceAdvisor:
     def recommend(self, platform: str, synth_cells: float) -> list[Recommendation]:
         test = self._row(platform, synth_cells)
         common = (
-            Evidence("dataset", f"D1 v2 {self.dataset_hash}", f"{len(self.table)} runs"),
+            Evidence("dataset", self.dataset_label, f"{len(self.table)} runs"),
             Evidence("experiment", "E9", "docs/results_decision.md"),
         )
         reason = self.support_reason(platform, synth_cells)
@@ -192,7 +195,12 @@ def timing_after_floorplan(floorplan_wns: float, period: float) -> Recommendatio
 
 
 def area_estimate(
-    bl_model, platform: str, g_cells: float, dataset_hash: str, outside: str | None = None
+    bl_model,
+    platform: str,
+    g_cells: float,
+    dataset_hash: str,
+    outside: str | None = None,
+    dataset_label: str | None = None,
 ) -> Recommendation:
     """ADR-019: BL on the generic cell count, reported with its measured error.
 
@@ -202,7 +210,7 @@ def area_estimate(
     """
     common = (
         Evidence("model", "BL: ln area ~ ln g_cells + platform"),
-        Evidence("dataset", f"D1 v2 x D3 {dataset_hash}"),
+        Evidence("dataset", dataset_label or f"D1 v2 x D3 {dataset_hash}"),
         Evidence("experiment", "E6", "docs/results_ppa.md"),
         Evidence("decision", "ADR-019"),
     )

@@ -166,7 +166,13 @@ class Models:
         table = build_table(d1, d3)
         pre = table[table["g_cells"].notna()].assign(**{SYNTH_CELLS: lambda d: d["g_cells"]})
         self.dataset = f"D1 v2 {m1['content_hash']} x D3 v2 {m3['content_hash']}"
-        self.advisor = ResourceAdvisor(pre, self.dataset, alpha=0.05, size_label="generic cells")
+        self.advisor = ResourceAdvisor(
+            pre,
+            m1["content_hash"],
+            alpha=0.05,
+            size_label="generic cells",
+            dataset_label=self.dataset,
+        )
         units, _ = build_units(d1, d3)
         self.area = LogLinearSize().fit(units[feature_columns(units)], units["t_area"])
 
@@ -230,7 +236,14 @@ class Service:
             # one support check for all three: an unseen platform or size abstains everywhere
             outside = advisor.support_reason(platform, g_cells)
             recs.append(
-                area_estimate(self.models.area, platform, g_cells, self.models.dataset, outside)
+                area_estimate(
+                    self.models.area,
+                    platform,
+                    g_cells,
+                    self.models.dataset,
+                    outside,
+                    dataset_label=self.models.dataset,
+                )
             )
             report["recommendations"] = [r.to_dict() for r in recs]
         self.history.add(report)

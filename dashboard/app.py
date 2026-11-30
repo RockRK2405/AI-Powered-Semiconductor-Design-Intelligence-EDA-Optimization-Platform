@@ -102,8 +102,8 @@ def fmt_seconds(s: float) -> str:
 
 st.title("SiliconAI · open-flow run intelligence")
 st.caption(
-    "Real OpenROAD-flow-scripts runs on one 4-vCPU VM, pinned ORFS image. "
-    "Prototype (Phases 2–3): every number comes from committed runs; no claims beyond them."
+    "Real OpenROAD-flow-scripts runs on one 4-vCPU VM, pinned ORFS image. Every number comes "
+    "from committed runs and pre-registered experiments; no claims beyond them. Local use only."
 )
 if not (DATA_DIR / "runs.jsonl").exists():
     st.error(f"No registry snapshot at {DATA_DIR}. Run `siliconai export --out {DATA_DIR}`.")

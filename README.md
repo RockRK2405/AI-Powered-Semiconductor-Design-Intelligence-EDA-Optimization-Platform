@@ -101,7 +101,9 @@ E7, E8 and E9 take under a minute, and CI runs them on every push:
 docker run --rm -v "$PWD:/work" -w /work -e PYTHONPATH=/work/src -e HOME=/tmp --user "$(id -u):$(id -g)" siliconai:local python scripts/reproduce.py --only e7,e8,e9
 ```
 
-The full set takes about 3 hours: leave out `--only`.
+The full set takes about 3 hours: leave out `--only`. On a CPU without AVX-512, one E8 value
+differs in the 5th decimal because of the math library's kernel. To accept exactly that documented
+difference, add `--known-differences experiments/reproduction/known_differences.json`.
 
 Regenerating six real D1 runs with the pinned ORFS image and re-running E1 on them takes one
 command:

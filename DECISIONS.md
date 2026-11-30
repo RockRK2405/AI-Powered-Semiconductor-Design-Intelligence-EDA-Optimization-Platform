@@ -423,3 +423,15 @@ Status values: **Proposed** (awaiting your review) · **Accepted** · **Supersed
   - The full R1 takes about 3 hours, so CI runs only the fast subset.
   - Same VM type as the original runs, so the main R1 is not a cross-machine test. The CI subset
     is.
+- **Amendment (2026-11-30, after CI run 60):**
+  - "Identical" holds per CPU kernel family, not across machines. On runners without AVX-512,
+    OpenBLAS selects other kernels, and one E8 value (a secondary PR-AUC) changes by a relative
+    1.3e-5. This was reproduced locally by forcing the kernel.
+  - **Choice:** CI accepts exactly that documented alternative, listed with its cause in
+    `experiments/reproduction/known_differences.json`. Any other difference still fails.
+  - **Rejected alternatives:**
+    - a general tolerance, which would also hide real drift;
+    - pinning one kernel in CI, which would not match the records' kernel;
+    - skipping E8 in CI.
+  - R1 is unchanged. Reproduction summaries now record the CPU model and the kernel each BLAS
+    library selected.

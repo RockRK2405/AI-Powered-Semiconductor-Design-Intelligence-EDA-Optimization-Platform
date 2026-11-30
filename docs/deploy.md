@@ -69,6 +69,7 @@ docker compose down -v
 | `pids_limit: 512` | bounds process creation, for example a fork bomb triggered through a tool |
 | `init: true` | a minimal init process reaps tool subprocesses |
 | healthchecks | `/health` for the API and `/_stcore/health` for the dashboard |
+| `--browser.serverAddress 127.0.0.1` (dashboard) | no outbound request at startup. Listening on 0.0.0.0, Streamlit would otherwise ask `checkip.amazonaws.com` for the machine's external IP |
 
 Inside the container, the API listens on all interfaces, which it must for port publishing; the
 port is published on 127.0.0.1 only. The Host allowlist (`SILICONAI_APP_ALLOWED_HOSTS`) still
@@ -122,6 +123,12 @@ docker run --rm -v "$PWD:/work" -w /work -e PYTHONPATH=/work/src -e HOME=/tmp --
 
 For all seven jobs, leave out `--only` (or list `e1-e4,e1b,e5,e6,e7,e8,e9`). The summary is
 written to `reproduction/summary.json`, and the exit code is 0 only if every record matches.
+
+**On another machine:** results are identical within a CPU kernel family. On a CPU without
+AVX-512, OpenBLAS selects other kernels, and one E8 value (a secondary PR-AUC) changes in the 5th
+decimal. Add `--known-differences experiments/reproduction/known_differences.json` to accept
+exactly that documented value. CI does this; R1 did not need it. Details are in
+`docs/results_reproduction.md`.
 
 **R2** regenerates six D1 runs with the pinned ORFS image, then compares them with D1, freezes
 them as a dataset and runs E1 on it. It runs on the host, which needs Docker and the ORFS image,

@@ -95,6 +95,8 @@ def test_outside_the_training_support_everything_abstains(client, platform, why)
     assert all(why in x["text"] for x in recs.values())
     assert recs["area_estimate"]["value"] is None  # no safe fallback for area
     assert recs["memory_request"]["value"] > 0  # the training maximum
+    datasets = {e["ref"] for x in recs.values() for e in x["evidence"] if e["kind"] == "dataset"}
+    assert len(datasets) == 1 and next(iter(datasets)).count("D1 v2") == 1  # one plain label
 
 
 @pytest.mark.parametrize(

@@ -521,3 +521,50 @@ override conflicts with it. In the image, 20 design configs fix the floorplan (`
   clean.
 - **Next:** your review. Then Phase 11 (deployment and validation: Docker, CI, a demo, a
   fresh-clone reproduction of a headline experiment), or E10 if you approve a budget.
+
+
+## Phase 11 — Deployment and validation (your decision 2026-11-30: "ok go with Phase 11")
+
+- **Built:**
+  - `Dockerfile`: Ubuntu 24.04 pinned by digest (Yosys 0.33 and Verilator 5.020 asserted at
+    build), packages from `requirements.lock`, a non-root user, and an optional BuildKit CA secret
+    for TLS-intercepting proxies;
+  - `compose.yaml`: API and dashboard, with a read-only root, no capabilities,
+    no-new-privileges, a PID limit, init, healthchecks, and ports on 127.0.0.1 only;
+  - `siliconai/reproduce.py` and `scripts/reproduce.py` (R1), and
+    `scripts/reproduce_mini_d1.sh` with `scripts/compare_mini_d1.py` (R2);
+  - CI job `image`: build, tests inside the image, a hardened-stack smoke test with a real
+    upload, and E7–E9 re-run on GitHub's machines. Actions are pinned to SHAs;
+  - `scripts/demo.sh` and `docs/demo.md`; `docs/deploy.md`; `docs/results_reproduction.md`;
+    ADR-025.
+- **Pre-registered** before any run (`docs/experiments.md` §17, commit `ee101fd`): R1 re-runs
+  all 10 primary records from a fresh clone in the image, leaf by leaf; R2 regenerates six D1
+  runs and checks results and label drift.
+- **R1:** 9 of 10 records identical so far (E1–E5, E1b, E7–E9); E6 is running.
+- **R2: passed all four criteria.**
+  - 0 differences in 5,302 non-timing metric values against D1 runs from six days earlier.
+  - Median |ln wall ratio| 0.060 (limit 0.10); memory 0.0047 (limit 0.05).
+  - The mini dataset froze, and E1 ran on it.
+- **Found along the way:**
+  - **First-run overhead in runtime labels.** One regenerated run took 2.03× its D1 time: several
+    seconds of one-time library caching in its first steps. Three D1 runs show the same overhead.
+    TODO P11-09.
+  - **CPU-kernel dependence.** CI run 60 failed E8 on a runner without AVX-512. I reproduced it
+    locally by forcing OpenBLAS's kernel: one secondary PR-AUC changes by a relative 1.3e-5, and no
+    verdict changes. CI now accepts exactly that documented value, and nothing else. The script
+    now records the CPU and kernel. ADR-025 is amended.
+  - **The mini dataset matches D1 v1** in all 3,660 non-timing values (exploratory).
+  - **Fixed:**
+    - the app's evidence label repeated "D1 v2" (now tested);
+    - the dashboard subtitle still said "Phases 2–3";
+    - in the container, Streamlit contacted `checkip.amazonaws.com` at startup (now
+      `browser.serverAddress` is set);
+    - `.gitignore` ignored `experiments/reproduction/`.
+- **Demo:** an analysis, an abstention and two refused attacks in about 8 seconds on the hardened
+  stack.
+- **Tests:** 392 passed (`-m "not eda"`); ruff clean; CI green on GitHub (3.11, 3.13, image).
+- **Not done:**
+  - image signing and a vulnerability scan (P11-06);
+  - E1–E6 on a different machine (P11-07);
+  - egress control for the tools (P11-08);
+  - E10, which needs an approved API budget.
