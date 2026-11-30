@@ -7,6 +7,7 @@ on:
 permissions:
   contents: read
 
+# Actions are pinned to commit SHAs (the commits their v4/v5 tags pointed to on 2026-11-30).
 jobs:
   test:
     runs-on: ubuntu-24.04
@@ -15,8 +16,8 @@ jobs:
       matrix:
         python-version: ["3.11", "3.13"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: ${{ matrix.python-version }}
       - name: "Install GNU time, Yosys, Verilator and Icarus (Ubuntu 24.04: Yosys 0.33, Verilator 5.020)"
@@ -29,3 +30,37 @@ jobs:
           ruff format --check src tests scripts dashboard
       - name: Unit tests (EDA integration tests skip without the ORFS image)
         run: pytest -q -m "not eda"
+
+  # The container image with the locked environment: tests inside it, the hardened deployment,
+  # and the fast part of the reproduction check (docs/experiments.md §17, R1: E7, E8, E9).
+  image:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Build the image
+        run: docker build -t siliconai:local .
+      - name: Tests inside the image
+        run: >
+          docker run --rm siliconai:local python -m pytest -q -p no:cacheprovider
+          tests/test_app.py tests/test_reproduce.py tests/test_rtl_inputs.py
+      - name: "Deployment smoke test (compose: read-only, no capabilities, 127.0.0.1 only)"
+        run: |
+          docker compose up -d --no-build
+          for i in $(seq 1 60); do
+            api=$(docker inspect -f '{{.State.Health.Status}}' siliconai-api-1)
+            dash=$(docker inspect -f '{{.State.Health.Status}}' siliconai-dashboard-1)
+            [ "$api" = healthy ] && [ "$dash" = healthy ] && break; sleep 3
+          done
+          echo "api=$api dashboard=$dash"; [ "$api" = healthy ] && [ "$dash" = healthy ]
+          curl -fsS http://127.0.0.1:8000/health
+          curl -fsS -F "files=@tests/data/rtl/alu_case.sv" --form-string platform=nangate45 \
+            http://127.0.0.1:8000/analyses > analysis.json
+          python3 scripts/check_analysis.py analysis.json
+      - name: Container logs
+        if: failure()
+        run: docker compose logs
+      - name: Reproduce E7, E8 and E9 inside the image
+        run: >
+          docker run --rm -v "$PWD:/work" -w /work -e PYTHONPATH=/work/src -e HOME=/tmp
+          --user "$(id -u):$(id -g)" siliconai:local
+          python scripts/reproduce.py --only e7,e8,e9 --out-dir /tmp/reproduction

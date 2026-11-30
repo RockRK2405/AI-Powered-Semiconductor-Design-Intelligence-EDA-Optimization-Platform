@@ -21,3 +21,4 @@ data/processed/
 
 # Reproduction outputs (summaries are copied to experiments/reproduction/)
 reproduction/
+demo_out/

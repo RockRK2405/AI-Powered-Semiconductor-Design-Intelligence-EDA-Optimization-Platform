@@ -380,3 +380,46 @@ Status values: **Proposed** (awaiting your review) · **Accepted** · **Supersed
   - Not deployable beyond one machine as is. There is no authentication, TLS, rate limiting,
     OS-level sandbox for the tools (P4-13), or job queue. `docs/app.md` lists these
     limitations.
+
+## ADR-025 — One pinned image for the app and for reproduction; reproduction is checked by code
+- **Status:** Accepted (Phase 11, 2026-11-30).
+- **Context:**
+  - Phase 11 is accepted when a fresh clone reproduces a headline experiment. Success criterion
+    §14 asks more: every reported number from a script and a dataset hash, and a mini D1 plus E1
+    from one command.
+  - The app's predictions depend on Yosys's generic cell count, so the Yosys version is part of
+    the model.
+  - This container stops background jobs, the Docker daemon included, after 2 hours.
+- **Choice:**
+  - **Base image:** Ubuntu 24.04, pinned by digest, because its apt packages are exactly Yosys
+    0.33 and Verilator 5.020 (the D3 versions, also used in CI). The build fails if either
+    changes. We use its Python 3.12 rather than the development Python 3.13; that difference is
+    part of what R1 tests.
+  - **`requirements.lock`:** the development versions, resolved in a clean Python 3.12 venv for
+    the extras the image needs (not `copilot`).
+  - **Build-time CA as a BuildKit secret** (`pip_ca`, optional). It works behind proxies that
+    re-terminate TLS and never enters a layer. Verified: no secret, CA or proxy variable in the
+    image.
+  - **Runtime hardening in `compose.yaml`:** non-root user, read-only root, tmpfs for scratch,
+    no capabilities, no-new-privileges, a PID limit, init, healthchecks, and ports on 127.0.0.1
+    only.
+  - **Reproduction is a program, not a reading** (`scripts/reproduce.py`):
+    - each primary experiment is re-run with its original command and compared leaf by leaf with
+      the committed record, under rules pre-registered in `docs/experiments.md` §17;
+    - committed records are always restored, and new ones are kept separately.
+  - **CI** builds the image, runs tests inside it, starts the hardened stack, checks one real
+    analysis through the published port, and reproduces E7, E8 and E9 on GitHub's machines.
+    Actions are pinned to commit SHAs.
+- **Alternatives rejected:**
+  - **`python:3.13-slim`:** it matches the development Python, but Debian's Yosys and Verilator
+    differ from the versions that built D3. Changing the app's model inputs is worse than
+    changing the Python minor version.
+  - **Re-running the reproduction at each record's original commit:** that tests history, not the
+    repository as it stands. It is the fallback if a record fails.
+  - **Network isolation by an internal Docker network:** it would also block the published port.
+    A tool sandbox is left as TODO P10-09.
+- **Trade-offs:**
+  - The image is about 1.45 GB.
+  - The full R1 takes about 3 hours, so CI runs only the fast subset.
+  - Same VM type as the original runs, so the main R1 is not a cross-machine test. The CI subset
+    is.
