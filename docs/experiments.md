@@ -734,6 +734,92 @@ hypotheses about EDA.
   - the whole-flow wall-time ratio per run;
   - the largest step-level deviation.
 
+## 18. L1 — first-run overhead in runtime labels (P11-09)
+
+Written on 2026-12-01, before any L1 run. This checks the labels, not a modelling hypothesis.
+
+### Why
+
+- **R2:** one regenerated run took 2.03× its D1 time. The extra time was in steps that normally
+  take under a second: `write_binary_libs`, `6_1_merge`, `1_2_yosys` and `4_rsz_lec`.
+  `docs/results_reproduction.md` has the details.
+- **The same steps in D1:**
+  - `write_binary_libs` (outside every label) has a median of 0.08 s, but takes 6.8–10.0 s in
+    three runs.
+  - `1_2_yosys` feeds the synth label, `4_rsz_lec` the cts label, and `6_1_merge` the finish
+    label, so the overhead reaches E1's primary target `y__total__ln_wall`.
+- **Already checked against the logs (exploratory, 2026-12-01):** the step converts liberty files
+  into a cache shared by all runs in a workspace, and its log says how many it converted.
+  - **Converting is cheap:** `uart` on asap7 converted 5 libraries in about 1 s, in D1 and in R2.
+  - **The slow cases converted nothing:**
+    - D1's `aes` on asap7: 8.2 s, the first run after a reboot;
+    - D1's `sai_mac` on ihp-sg13g2: 6.8 s, after a 4.6-hour pause;
+    - R2's first run: 7.5 s, the first ORFS run after the machine booted.
+- **Hypothesis:** the overhead is the time to read the image's tool installations and platform
+  files from disk when they are not in the page cache.
+
+### Design
+
+- **Design and platforms:** `gcd`, default configuration (`44136fa3`), on all 5 platforms, with
+  the ORFS image pinned by digest (`620c13d9…`).
+- **Workspace:** one new workspace for all L1 runs (not D1's).
+- **Setup:** one `gcd` run per platform fills the workspace's binary-liberty cache. These runs
+  are not analysed. Every L1 run's `write_binary_libs` log must then report 0 libraries
+  converted; a run that converts any is reported and excluded.
+- **Blocks:** 10, that is 2 replicates × 5 platforms, in the order nangate45, sky130hd, asap7,
+  ihp-sg13g2, gf180, then again. Each block runs three conditions:
+  1. **COLD:** drop the page cache (`sync`, then `echo 3 > /proc/sys/vm/drop_caches`), then run
+     `gcd`.
+  2. **WARM:** run `gcd` again, immediately.
+  3. **WARMED:** drop the page cache, run the warm-up W1, then run `gcd`.
+- **W1, the warm-up under test:** in a container from the same ORFS image, with no network, read
+  every regular file under:
+  - `tools/install` (OpenROAD, Yosys, kepler-formal);
+  - `/opt/orfs-python` (the Python environment that runs KLayout for `6_1_merge`);
+  - the Python standard library, and the shared libraries that `openroad`, `yosys`,
+    `kepler-formal` and `python3` link against;
+  - `flow/scripts`, `flow/util` and `flow/platforms/<platform>`.
+
+  No flow step runs.
+- **Conditions of measurement:** nothing else runs on the machine; one run at a time.
+
+### Measurements
+
+- **Per run:** T, the sum of the step wall times in the stages synth to finish (the input of the
+  `y__total__ln_wall` label), plus each step's wall time and peak memory.
+- **Per block:** W1's duration.
+
+### Criteria (pre-registered)
+
+- **L1a, a cold page cache causes an overhead:** the median over the 10 blocks of
+  ln(T_COLD / T_WARM) is ≥ 0.05, and the ratio is > 0 in at least 9 of the 10 blocks.
+- **L1b, W1 removes it:** the median over blocks of ln(T_WARMED / T_WARM) is ≤ 0.03, and the
+  ratio is ≤ 0.10 in every block.
+  - Basis: the within-day noise in D1's repeats has per-step medians of 0.026–0.034.
+  - L1b is interpreted only if L1a passes.
+- **Descriptive:**
+  - which steps carry the overhead (per-step median ln(COLD / WARM));
+  - the overhead per platform;
+  - W1's duration;
+  - peak memory in each condition.
+
+### What follows from each outcome (decided now)
+
+- **L1a and L1b pass:**
+  - the sweep runner runs W1 before the first run of each platform in each sweep invocation;
+  - the host fingerprint records the boot id, so runs after a reboot can be identified later.
+- **L1a passes, L1b fails:** the warm-up becomes a discarded `gcd` run per platform, the WARM
+  condition, which L1 measures.
+- **L1a fails:** the cold-cache explanation is rejected and P11-09 stays open.
+
+### D1 impact (exploratory)
+
+- **The flag rule comes first:** the rule that flags D1 runs as affected is written and committed
+  after L1's results and before any sensitivity analysis is computed.
+- **Sensitivity:** E1 and E1b are re-run with the flagged runs removed. The changes in their
+  ΔMAE and verdicts are reported as exploratory.
+- **No verdict changes:** the pre-registered E1 and E1b results stand as reported.
+
 ## Change log
 
 | Date | Change | Reason |
@@ -749,3 +835,4 @@ hypotheses about EDA.
 | 2026-11-29 (first E8 attempt crashed before producing any number) | E8's HGB classifiers drop feature columns that are entirely missing in the training rows (`DropAllMissing`, as in E1) | scikit-learn 1.9.1's HGB crashes while binning an all-NaN column (here a `cfg__*` knob that no run in some training folds sets). The column carries no information; the secondary HGB models are unchanged in substance, and the primary logistic models are not affected |
 | 2026-11-30 (before any reproduction run) | Added §17: R1 (fresh-clone re-run of every primary record) and R2 (mini-D1 regeneration and cross-day label drift) | Phase 11 acceptance: fresh-clone reproduction of a headline experiment |
 | 2026-11-30 (after R1 jobs A and B had passed; CI only) | CI's cross-machine re-run of E7–E9 accepts documented alternative values, listed in `experiments/reproduction/known_differences.json` (one E8 value). **R1 itself is unchanged:** same VM type, no alternatives | CI run 60 failed E8 on a runner without AVX-512. OpenBLAS's kernels for such CPUs change one logistic model's PR-AUC by a relative 1.3e-5; this was reproduced locally by forcing the kernel. The CI check is not pre-registered evidence |
+| 2026-12-01 (before any L1 run) | Added §18: L1 (first-run overhead in runtime labels: cold page cache and a warm-up) | TODO P11-09, from R2's 2.03× run |
