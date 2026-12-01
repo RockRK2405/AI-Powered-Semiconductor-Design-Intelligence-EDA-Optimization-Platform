@@ -105,8 +105,8 @@ docker run --rm -v "$PWD:/work" -w /work -e PYTHONPATH=/work/src -e HOME=/tmp --
 ```
 
 The full set takes 3–4 hours on 4 vCPUs (3.7 h in R1): leave out `--only`. On a CPU without AVX-512, one E8 value
-differs in the 5th decimal because of the math library's kernel. To accept exactly that documented
-difference, add `--known-differences experiments/reproduction/known_differences.json`.
+differs in the 5th decimal because of CPU-dependent floating-point code paths. To accept the
+documented values, add `--known-differences experiments/reproduction/known_differences.json`.
 
 Regenerating six real D1 runs with the pinned ORFS image and re-running E1 on them takes one
 command:

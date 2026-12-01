@@ -124,10 +124,11 @@ docker run --rm -v "$PWD:/work" -w /work -e PYTHONPATH=/work/src -e HOME=/tmp --
 For all seven jobs, leave out `--only` (or list `e1-e4,e1b,e5,e6,e7,e8,e9`). The summary is
 written to `reproduction/summary.json`, and the exit code is 0 only if every record matches.
 
-**On another machine:** results are identical within a CPU kernel family. On a CPU without
-AVX-512, OpenBLAS selects other kernels, and one E8 value (a secondary PR-AUC) changes in the 5th
-decimal. Add `--known-differences experiments/reproduction/known_differences.json` to accept
-exactly that documented value. CI does this; R1 did not need it. Details are in
+**On another machine:** results are identical within a CPU family. On a CPU without AVX-512,
+one E8 value (a secondary PR-AUC) changes in the 5th decimal. Add
+`--known-differences experiments/reproduction/known_differences.json` to accept the documented
+values: one observed on AMD EPYC 7763, one from an emulation. A CPU that gives yet another value
+fails with the leaf and value printed. CI does this; R1 did not need it. Details are in
 `docs/results_reproduction.md`.
 
 **R2** regenerates six D1 runs with the pinned ORFS image, then compares them with D1, freezes

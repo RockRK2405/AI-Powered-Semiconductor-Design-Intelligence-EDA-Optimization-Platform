@@ -424,11 +424,16 @@ Status values: **Proposed** (awaiting your review) · **Accepted** · **Supersed
   - Same VM type as the original runs, so the main R1 is not a cross-machine test. The CI subset
     is.
 - **Amendment (2026-11-30, after CI run 60):**
-  - "Identical" holds per CPU kernel family, not across machines. On runners without AVX-512,
-    OpenBLAS selects other kernels, and one E8 value (a secondary PR-AUC) changes by a relative
-    1.3e-5. This was reproduced locally by forcing the kernel.
-  - **Choice:** CI accepts exactly that documented alternative, listed with its cause in
+  - "Identical" holds per CPU family, not across machines. On runners without AVX-512, one E8
+    value (a secondary PR-AUC) changes in the 5th decimal.
+  - **Choice:** CI accepts exactly the documented alternative values, listed with their sources in
     `experiments/reproduction/known_differences.json`. Any other difference still fails.
+  - **Correction (2026-12-01, after CI runs 67 and 70):**
+    - The first alternative came from forcing OpenBLAS's AVX2 kernels on an AVX-512 Xeon.
+    - A real AVX2-only CPU, the AMD EPYC 7763, gives a different value (0.9571589). It is now
+      listed too.
+    - Still exact values, not a tolerance, so a new CPU family fails CI with a named leaf and
+      value.
   - **Rejected alternatives:**
     - a general tolerance, which would also hide real drift;
     - pinning one kernel in CI, which would not match the records' kernel;

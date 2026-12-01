@@ -26,7 +26,7 @@ and `requirements.lock`) was committed as `4fa4c4e` before any run. Both checks 
 | **R2.2**: runtime labels, median \|ln(new / D1)\| over steps ≥ 0.5 s, ≤ 0.10 | **Pass:** 0.060 (49 steps) |
 | **R2.3**: memory labels, the same statistic, ≤ 0.05 | **Pass:** 0.0047 |
 | **R2.4**: does the pipeline freeze the dataset and run E1? | **Pass:** 6 rows, 658 columns, hash `76b384795844e1c2`; E1 completed in 231 s |
-| Additional, not pre-registered: E7, E8 and E9 on GitHub's machines (CI) | Identical on runners with AVX-512. On CPUs without it, one E8 value (a secondary PR-AUC) differs by a relative 1.3e-5; no verdict changes |
+| Additional, not pre-registered: E7, E8 and E9 on GitHub's machines (CI) | Identical on all 5 AVX-512 CPU models seen. On an AVX2-only CPU (AMD EPYC 7763), one E8 value (a secondary PR-AUC) differs by a relative 7.8e-6; no verdict changes |
 
 **What this establishes:**
 
@@ -191,13 +191,16 @@ CI rebuilds the image on GitHub's runners and re-runs E7, E8 and E9 inside it on
 | 61 | `640cc4c` | AMD EPYC 9V74 (OpenBLAS kernel SkylakeX) | identical | identical | identical |
 | 62 | `8c386fe` | Intel Xeon 6973P-C (SkylakeX) | identical | identical | identical |
 | 63 | `c2a9553` | AMD EPYC 9V74 (SkylakeX) | identical | identical | identical |
+| 64–74 | (P11-09 commits) | Intel Xeon 6975P-C (5 runs), Platinum 8370C (1), AMD EPYC 9V74 (2), 9V45 (1) | identical | identical | identical |
+| 67, 70 | `5946a43`, `7af5769` | **AMD EPYC 7763** (Zen 3, no AVX-512; OpenBLAS kernel Haswell) | identical | **2 values different** | identical |
 
 ### Diagnosis of run 60
 
 - **The code and data had not changed** since runs 58 and 59. Run 60 only reported counts, so
   from run 61 on, the script prints each differing value and records the CPU model and the
   kernel OpenBLAS selected.
-- **Reproduced locally** by forcing OpenBLAS's kernel (`OPENBLAS_CORETYPE`) in the same image:
+- **A difference of the same kind was reproduced locally** by forcing OpenBLAS's kernel
+  (`OPENBLAS_CORETYPE`) in the same image:
 
   | Kernel forced | E8 |
   |---|---|
@@ -208,19 +211,33 @@ CI rebuilds the image on GitHub's runners and re-runs E7, E8 and E9 inside it on
   Under all three non-AVX-512 kernels, E7 and E9 stay identical.
 - **What differs:** one number, stored twice in the record (`H8b.metrics.LRb.pr_auc` and
   `progressive.floorplan.LR.pr_auc`). It is the PR-AUC of the after-floorplan logistic model:
-  0.9571664 with the AVX-512 kernel, 0.9571792 without (relative 1.3e-5).
+
+  | Where | Value |
+  |---|---|
+  | AVX-512 CPUs (the committed value; 5 CPU models in CI) | 0.9571664 |
+  | AMD EPYC 7763 runners, AVX2 only (CI runs 67 and 70) | 0.9571589 |
+  | non-AVX-512 OpenBLAS kernels forced on this AVX-512 Xeon (emulation) | 0.9571792 |
+
+  - **Correction (2026-12-01):** this section first said the emulation reproduced run 60. It
+    reproduced the kind of difference, not the value: a real AVX2-only CPU gives a third value.
+    Probably other CPU-dependent code paths still used AVX-512 under emulation. Run 60's value was
+    not recorded.
+  - The values differ by at most a relative 1.3e-5.
   - `docs/results_timing_risk.md` reports it as 0.96 either way.
   - No verdict changes.
   - PR-AUC depends only on the order of the scores, so this fits two near-tied scores swapping
     order under a last-bit difference. Not verified.
-- **What CI does now:** it accepts exactly this alternative value for these two leaves, listed
-  with its cause in `experiments/reproduction/known_differences.json`. Any other difference still
-  fails. R1 is not affected: it is pre-registered for the same VM type and uses no alternatives
+- **What CI does now:** for these two leaves, it accepts exactly the two documented values,
+  listed with their sources in `experiments/reproduction/known_differences.json`. Any other value
+  or leaf still fails, and the log prints it, so a new CPU family shows up as a named difference. R1 is not affected: it is pre-registered for the same VM type and uses no alternatives
   (change log in `docs/experiments.md`).
 
-**The lesson:** "bit-identical" holds for a given CPU kernel family, not across machines. A
-record should carry the kernel it was produced with, and from now on the reproduction summaries
-do.
+**The lessons:**
+
+- "Bit-identical" holds for a given CPU family, not across machines.
+- A record should carry the CPU and kernel it was produced with. From now on the reproduction
+  summaries do.
+- Emulating a CPU by forcing a library's kernel is not the same as running on that CPU.
 
 ## Limits
 

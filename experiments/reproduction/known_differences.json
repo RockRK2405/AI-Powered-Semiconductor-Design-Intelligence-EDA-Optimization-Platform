@@ -3,15 +3,17 @@
  "experiments/e8_3f601a94fdbaf60d_4f335cdcc476bb58.json": {
   "H8b.metrics.LRb.pr_auc": {
    "values": [
+    0.9571589252320132,
     0.9571791682750488
    ],
-   "cause": "OpenBLAS selects a different kernel on CPUs without AVX-512 (Haswell, Zen and Sandybridge kernels all give this value; the committed value is from SkylakeX). Reproduced locally with OPENBLAS_CORETYPE; see docs/results_reproduction.md"
+   "cause": "Depends on the CPU's floating-point code paths. The committed value comes from AVX-512 CPUs (5 CPU models in CI give it). Observed on AVX2-only AMD EPYC 7763 GitHub runners (CI runs 67 and 70): 0.9571589252320132. Forcing OpenBLAS's Haswell, Zen or Sandybridge kernel on an AVX-512 Xeon (emulation) gave 0.9571791682750488. See docs/results_reproduction.md"
   },
   "progressive.floorplan.LR.pr_auc": {
    "values": [
+    0.9571589252320132,
     0.9571791682750488
    ],
-   "cause": "OpenBLAS selects a different kernel on CPUs without AVX-512 (Haswell, Zen and Sandybridge kernels all give this value; the committed value is from SkylakeX). Reproduced locally with OPENBLAS_CORETYPE; see docs/results_reproduction.md"
+   "cause": "Depends on the CPU's floating-point code paths. The committed value comes from AVX-512 CPUs (5 CPU models in CI give it). Observed on AVX2-only AMD EPYC 7763 GitHub runners (CI runs 67 and 70): 0.9571589252320132. Forcing OpenBLAS's Haswell, Zen or Sandybridge kernel on an AVX-512 Xeon (emulation) gave 0.9571791682750488. See docs/results_reproduction.md"
   }
  }
 }

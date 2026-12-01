@@ -612,5 +612,11 @@ override conflicts with it. In the image, 20 design configs fix the floorplan (`
   - ADR-026.
 - **Tests:** 422 passed (`-m "not eda"`), 30 of them new. The W1 integration test (`eda` marker)
   passed in the ORFS image. Ruff clean.
+- **Correction to Phase 11 (CI):**
+  - Two CI runs during this work (67, 70) failed E8 on AMD EPYC 7763 runners. The value was
+    0.9571589, not the 0.9571792 I had documented from forcing OpenBLAS's kernel locally.
+  - The emulation reproduced the kind of difference, not the value.
+  - `known_differences.json` now lists the observed value with its source. The results doc,
+    ADR-025 and the deploy docs are corrected.
 - **Next:** P11-10 needs a freshly booted VM, which a new session usually is. Run it before
   anything touches Docker.
