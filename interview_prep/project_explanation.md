@@ -339,6 +339,17 @@ All from the 16-run pilot on a 4-vCPU cloud VM (`data/pilot_phase1/`). **Quote o
   and compared every value. The honest limit is that E1–E6 were only re-run on the same VM type;
   E7–E9 also ran on GitHub's machines.
 
+- *How clean are your runtime labels?* Not perfectly clean, and I measured how much it matters.
+  A reproduction run took twice as long as the original. I traced it to one-time overhead at the
+  start of runs after a reboot or a long pause: about 3 of 372 runs, one with a label 40% too
+  large.
+  - My first explanation, a cold page cache, I pre-registered and tested; it was wrong (no
+    effect).
+  - The data points instead to a slow first read after the VM boots, which I can only test from
+    a fresh boot.
+  - Meanwhile, I flag such runs by a signature in a step outside every label, and showed that
+    removing them changes none of the published verdicts.
+
 - *Why does the same flow take a different time on a different day?* Wall time depends on the
   machine's state, not only on the design. Results were bit-identical across days, but runtime
   labels drifted by about 6% (median), and one first-run case by 2×. That is why I measured the

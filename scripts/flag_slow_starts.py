@@ -2,7 +2,10 @@
 
 Usage:
   python scripts/flag_slow_starts.py [--registry data/d1/registry]
-                                     [--out data/l1/d1_slow_starts.json]
+                                     [--out data/l1/d1_slow_starts.json] [--filtered-dir DIR]
+
+``--filtered-dir`` also writes D1 v1 and v2 without the flagged rows (with a manifest for v1, which
+E1b's ``--seen`` needs): the inputs of the exploratory E1/E1b sensitivity.
 
 A run is flagged if its ``write_binary_libs`` step (outside every label; the first OpenROAD step
 of a run) took more than 1.0 s + 0.5 s per liberty file it converted
@@ -32,6 +35,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--registry", type=Path, default=ROOT / "data/d1/registry")
     ap.add_argument("--out", type=Path, default=ROOT / "data/l1/d1_slow_starts.json")
+    ap.add_argument("--filtered-dir", type=Path)
     args = ap.parse_args()
     prev = json.loads(args.out.read_text()) if args.out.exists() else {}
     known = prev.get("converted", {})
@@ -66,6 +70,28 @@ def main() -> None:
     }
     args.out.write_text(json.dumps(out, indent=1, sort_keys=True) + "\n")
     print(json.dumps({k: v for k, v in out.items() if k != "converted"}, indent=1))
+    if args.filtered_dir:
+        write_filtered({f["run_id"] for f in flagged}, args.filtered_dir)
+
+
+def write_filtered(flagged: set[str], out_dir: Path) -> None:
+    import pandas as pd
+
+    from siliconai.data.dataset import content_hash
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for name in ("d1_v1", "d1_v2"):
+        df = pd.read_parquet(ROOT / f"data/d1/{name}.parquet")
+        kept = df[~df["meta__run_id"].isin(flagged)]
+        kept.to_parquet(out_dir / f"{name}_noslow.parquet", index=False)
+        manifest = {
+            "content_hash": content_hash(kept),
+            "file": f"{name}_noslow.parquet",
+            "rows": len(kept),
+            "removed": sorted(set(df["meta__run_id"]) & flagged),
+        }
+        (out_dir / f"{name}_noslow.manifest.json").write_text(json.dumps(manifest, indent=1))
+        print(name, len(df), "->", len(kept), "rows, hash", manifest["content_hash"])
 
 
 if __name__ == "__main__":

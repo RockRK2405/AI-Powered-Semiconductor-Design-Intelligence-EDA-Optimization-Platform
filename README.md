@@ -43,6 +43,7 @@ training. Negative results are reported as such.
 | **E9** / H9 ([results](docs/results_decision.md)) | Do calibrated resource requests beat a static policy in a simulated scheduler? | **Yes:** 1.74× the oracle's cost vs 2.15×, on 18 held-out groups |
 | **E10** / H10 ([protocol](docs/copilot.md)) | Does the evidence-tagged copilot answer a 44-question gold set accurately and with grounding? | **Not run** (needs an approved API budget) |
 | **R1, R2** ([results](docs/results_reproduction.md)) | Do the records regenerate from a fresh clone? Do D1 runs regenerate? | **R2 passes:** 6 regenerated flow runs have identical results (0 differences in 5,302 values), with runtime labels 6% off (median). **R1 passes:** all 10 records regenerate with every value identical (19,057 values). On CPUs without AVX-512, one secondary E8 value differs in the 5th decimal |
+| **L1** ([results](docs/results_label_quality.md)) | Why were a few runtime labels up to 2× too large, and does it change any result? | **A cold page cache does not explain it** (pre-registered, not supported). The likely cause is a slow first read after a VM boot (untested). 3 of 372 D1 runs are affected; removing them changes no E1 or E1b verdict |
 
 Protocols for all of these: [`docs/experiments.md`](docs/experiments.md).
 

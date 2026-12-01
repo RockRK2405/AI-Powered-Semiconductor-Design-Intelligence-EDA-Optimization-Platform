@@ -24,7 +24,7 @@ analysis.
 | **L1b:** does the warm-up W1 remove the overhead? | **Not interpreted** (L1a failed). For the record: median ln(T_WARMED / T_WARM) = −0.003 |
 | What does cause the overhead? (exploratory) | Probably the first read of files not yet read since the VM booted. Such reads were about 3× slower than reads after a cache drop, and their extra time grows with the amount of data |
 | Which D1 runs are affected? (exploratory) | 3 of 372: `gcd` and `aes` on asap7 (D1 v1), and `sai_mac_l4_w8` on ihp-sg13g2 (D1 v2) |
-| Does removing them change E1 or E1b? (exploratory) | **E1: no.** Every verdict and best baseline is unchanged, and the primary ΔMAE moves by ≤ 0.012. E1b: *running* |
+| Does removing them change E1 or E1b? (exploratory) | **No.** E1: every verdict and best baseline unchanged; the primary ΔMAE moves by ≤ 0.012. E1b: still not supported, and its ΔMAE moves by ≤ 0.012 |
 
 **As pre-registered:**
 
@@ -152,7 +152,41 @@ seconds of overhead weigh less.
 - **The shifts are small:** ΔMAE moves by at most 0.03, against confidence intervals about 0.4
   wide.
 
-**Sensitivity of E1b:** *running.*
+**Sensitivity of E1b** (D1 v2 without its 3 flagged rows, with D1 v1 without its 2 as the seen
+rows; 178 new runs scored instead of 179):
+
+| Target | Hybrid − B1 ΔMAE on new runs, committed | Without flagged rows | HGB − B1, committed → without |
+|---|---|---|---|
+| `y__total__ln_wall` | −0.136 [−0.311, +0.054] | −0.147 [−0.315, +0.033] | −0.126 → −0.129 |
+| `y__route__ln_wall` | −0.135 [−0.312, +0.062] | −0.123 [−0.308, +0.073] | −0.098 → −0.106 |
+
+- **The verdict holds:** H1b stays not supported, because both intervals still include 0.
+- **Interval coverage on new runs** moves by at most 0.023: 0.877 → 0.854 for HGB on route.
+
+**Reading these together:**
+
+- **The labels:** the slow starts made a few labels wrong, one of them by 40%.
+- **The conclusions:** they did not move any conclusion, because 2–3 rows out of 175–354 carry
+  little weight against differences between design groups.
+- **What to fix:** the problem worth fixing is in future collection, small designs after a boot,
+  not in the published results.
+
+**Reproduce:**
+
+```bash
+python scripts/flag_slow_starts.py --filtered-dir /tmp/noslow
+```
+
+```bash
+python scripts/run_experiments.py --data /tmp/noslow/d1_v1_noslow.parquet --only e1 --out-dir /tmp/noslow
+```
+
+```bash
+python scripts/run_experiments.py --data /tmp/noslow/d1_v2_noslow.parquet --only e1b --seen /tmp/noslow/d1_v1_noslow.parquet --out-dir /tmp/noslow
+```
+
+The records are `experiments/exploratory_l1_e1_ec97ed2a5f903b3c.json` and
+`experiments/exploratory_l1_e1b_6c99800f9d481a59.json`.
 
 ## Limits
 

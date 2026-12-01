@@ -600,11 +600,17 @@ override conflicts with it. In the image, 20 design configs fix the floorplan (`
   - **E1 without the 2 flagged v1 rows:**
     - H1 unchanged and all 11 target verdicts unchanged;
     - primary ΔMAE route +0.189 → +0.178, total +0.148 → +0.160.
-  - **E1b:** running.
+  - **E1b without the 3 flagged rows:**
+    - H1b still not supported;
+    - hybrid − B1 on new runs: total −0.136 → −0.147, route −0.135 → −0.123, with CIs still
+      including 0.
 - **Built:**
   - `siliconai/eda/warmup.py` (W1: no shell, no network) and `siliconai sweep --warmup` (off by
     default);
   - the boot id in every run's host fingerprint;
   - `siliconai/label_quality.py`, `scripts/run_l1.py` and `scripts/flag_slow_starts.py`;
   - ADR-026.
-- **Tests:** 422 unit tests (`-m "not eda"`); the full run comes with the E1b result. Ruff clean.
+- **Tests:** 422 passed (`-m "not eda"`), 30 of them new. The W1 integration test (`eda` marker)
+  passed in the ORFS image. Ruff clean.
+- **Next:** P11-10 needs a freshly booted VM, which a new session usually is. Run it before
+  anything touches Docker.
