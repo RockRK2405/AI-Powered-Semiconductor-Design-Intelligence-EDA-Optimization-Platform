@@ -820,6 +820,33 @@ Written on 2026-12-01, before any L1 run. This checks the labels, not a modellin
   ΔMAE and verdicts are reported as exploratory.
 - **No verdict changes:** the pre-registered E1 and E1b results stand as reported.
 
+### Addendum: the flag rule (2026-12-01, after L1's results, before any sensitivity analysis)
+
+- **Rule:** a D1 run is flagged as a slow start if its `write_binary_libs` step took more than
+  1.0 s + 0.5 s per liberty file it converted. The count comes from the step's log.
+- **Why this step:**
+  - it is outside every label;
+  - it is the first tool step of every run;
+  - it does nearly the same work for every design.
+
+  So it marks a run whose tools started slowly, whatever the cause.
+- **Basis:**
+  - in L1, runs that converted nothing took at most 0.16 s;
+  - converting 5 asap7 libraries took 1.0–1.9 s (D1, R2 and L1's setup).
+- **Known before writing it:**
+  - **Flagged:** the rule flags 3 of D1's 372 runs:
+    - `gcd` on asap7 (`44136fa3_r0`) and `aes` on asap7 (`f1ace752_r0`), both in D1 v1;
+    - `sai_mac_l4_w8` on ihp-sg13g2 (`44136fa3_r0`), added in D1 v2.
+
+    These were already listed in TODO P11-09.
+  - **Not known:** any sensitivity result.
+- **Sensitivity, as stated above:**
+  - E1 on D1 v1 without the 2 flagged rows;
+  - E1b on D1 v2 without the 3 flagged rows, with D1 v1 without its 2 as the seen rows.
+
+  Both use the committed code and the development environment. They are compared with the
+  committed records (ΔMAE per target, verdicts).
+
 ## Change log
 
 | Date | Change | Reason |

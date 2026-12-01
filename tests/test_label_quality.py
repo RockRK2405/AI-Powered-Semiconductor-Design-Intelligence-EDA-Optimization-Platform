@@ -20,6 +20,7 @@ from siliconai.eda.warmup import (
 )
 from siliconai.label_quality import (
     binary_libs_written,
+    slow_start,
     evaluate_l1,
     flow_time,
     step_overheads,
@@ -43,6 +44,22 @@ def test_binary_libs_written_is_read_from_the_log_summary():
     assert binary_libs_written("...\nBinary liberty files: 5 written, 0 already cached\n") == 5
     assert binary_libs_written("Binary liberty files: 0 written, 1 already cached") == 0
     assert binary_libs_written("no summary") is None
+
+
+@pytest.mark.parametrize(
+    ("wall", "converted", "flag"),
+    [
+        (0.16, 0, False),  # L1's slowest run that converted nothing
+        (8.18, 0, True),  # D1 aes on asap7
+        (1.05, 5, False),  # D1 uart on asap7: 5 conversions
+        (10.03, 5, True),  # D1 gcd on asap7
+        (2.13, 10, False),
+        (None, 0, False),
+        (1.2, None, True),  # unknown conversions count as 0
+    ],
+)
+def test_slow_start_rule(wall, converted, flag):
+    assert slow_start(wall, converted) is flag
 
 
 def _run(t: float, written: int = 0, status: str = "success") -> dict:

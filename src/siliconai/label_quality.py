@@ -28,6 +28,12 @@ L1A_MIN_POSITIVE_SHARE = 0.9  # 9 of 10 blocks
 L1B_MAX_MEDIAN_LN = 0.03  # median ln(T_WARMED / T_WARM)
 L1B_MAX_BLOCK_LN = 0.10  # every block
 
+# D1 slow-start flag (exploratory; fixed in docs/experiments.md §18 after L1's results and before
+# any sensitivity analysis). write_binary_libs is outside every label and takes <= 0.16 s in L1
+# when it converts nothing; converting costs up to about 0.4 s per liberty file.
+SLOW_START_BASE_S = 1.0
+SLOW_START_PER_LIBRARY_S = 0.5
+
 _BINARY_LIBS_RE = re.compile(r"Binary liberty files: (\d+) written, (\d+) already cached")
 
 
@@ -44,6 +50,14 @@ def binary_libs_written(log_text: str) -> int | None:
     """How many liberty files ``write_binary_libs`` converted (None if the log has no summary)."""
     m = _BINARY_LIBS_RE.search(log_text)
     return int(m.group(1)) if m else None
+
+
+def slow_start(write_binary_libs_s: float | None, converted: int | None) -> bool:
+    """True if a run's ``write_binary_libs`` step was slow for the libraries it converted."""
+    if write_binary_libs_s is None:
+        return False
+    limit = SLOW_START_BASE_S + SLOW_START_PER_LIBRARY_S * (converted or 0)
+    return write_binary_libs_s > limit
 
 
 def _median(xs: list[float]) -> float | None:
