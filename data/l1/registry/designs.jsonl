@@ -1,0 +1,5 @@
+{"design_group":"gcd","design_id":"gcd_asap7","license":null,"name":"gcd","origin":"orfs","platform":"asap7","source":"ORFS ./designs/asap7/gcd/config.mk"}
+{"design_group":"gcd","design_id":"gcd_gf180","license":null,"name":"gcd","origin":"orfs","platform":"gf180","source":"ORFS ./designs/gf180/gcd/config.mk"}
+{"design_group":"gcd","design_id":"gcd_ihp-sg13g2","license":null,"name":"gcd","origin":"orfs","platform":"ihp-sg13g2","source":"ORFS ./designs/ihp-sg13g2/gcd/config.mk"}
+{"design_group":"gcd","design_id":"gcd_nangate45","license":null,"name":"gcd","origin":"orfs","platform":"nangate45","source":"ORFS ./designs/nangate45/gcd/config.mk"}
+{"design_group":"gcd","design_id":"gcd_sky130hd","license":null,"name":"gcd","origin":"orfs","platform":"sky130hd","source":"ORFS ./designs/sky130hd/gcd/config.mk"}

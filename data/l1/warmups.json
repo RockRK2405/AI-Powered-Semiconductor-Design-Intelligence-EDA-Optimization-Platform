@@ -1,0 +1,92 @@
+{
+ "nangate45": [
+  {
+   "platform": "nangate45",
+   "ok": true,
+   "wall_s": 2.62,
+   "files": 23880,
+   "bytes": 1100572595,
+   "read_s": 2.3
+  },
+  {
+   "platform": "nangate45",
+   "ok": true,
+   "wall_s": 2.73,
+   "files": 23880,
+   "bytes": 1100572595,
+   "read_s": 2.33
+  }
+ ],
+ "sky130hd": [
+  {
+   "platform": "sky130hd",
+   "ok": true,
+   "wall_s": 3.08,
+   "files": 23824,
+   "bytes": 1110896876,
+   "read_s": 2.69
+  },
+  {
+   "platform": "sky130hd",
+   "ok": true,
+   "wall_s": 2.73,
+   "files": 23824,
+   "bytes": 1110896876,
+   "read_s": 2.36
+  }
+ ],
+ "asap7": [
+  {
+   "platform": "asap7",
+   "ok": true,
+   "wall_s": 8.29,
+   "files": 24010,
+   "bytes": 1321691622,
+   "read_s": 7.98
+  },
+  {
+   "platform": "asap7",
+   "ok": true,
+   "wall_s": 2.93,
+   "files": 24010,
+   "bytes": 1321691622,
+   "read_s": 2.54
+  }
+ ],
+ "ihp-sg13g2": [
+  {
+   "platform": "ihp-sg13g2",
+   "ok": true,
+   "wall_s": 4.78,
+   "files": 23916,
+   "bytes": 1190445833,
+   "read_s": 4.4
+  },
+  {
+   "platform": "ihp-sg13g2",
+   "ok": true,
+   "wall_s": 2.58,
+   "files": 23916,
+   "bytes": 1190445833,
+   "read_s": 2.22
+  }
+ ],
+ "gf180": [
+  {
+   "platform": "gf180",
+   "ok": true,
+   "wall_s": 5.29,
+   "files": 24405,
+   "bytes": 1201888636,
+   "read_s": 4.92
+  },
+  {
+   "platform": "gf180",
+   "ok": true,
+   "wall_s": 2.58,
+   "files": 24405,
+   "bytes": 1201888636,
+   "read_s": 2.25
+  }
+ ]
+}
