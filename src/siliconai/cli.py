@@ -94,6 +94,15 @@ def cmd_orfs_run(settings: Settings, args: argparse.Namespace) -> int:
     return 1 if failures else 0
 
 
+def _sweep_warmup(settings: Settings):
+    from siliconai.eda.warmup import run_warmup
+
+    def warm(platform: str):
+        return run_warmup(settings.orfs_image, platform, log_dir=settings.runs_dir / "warmup")
+
+    return warm
+
+
 def cmd_sweep(settings: Settings, args: argparse.Namespace) -> int:
     from siliconai.sweep.preflight import docker_config_reader
     from siliconai.sweep.runner import run_sweep
@@ -112,6 +121,7 @@ def cmd_sweep(settings: Settings, args: argparse.Namespace) -> int:
             prune=not args.no_prune,
             dry_run=args.dry_run,
             gen_root=settings.home / "generated",
+            warmup=_sweep_warmup(settings) if args.warmup else None,
         )
     print(f"sweep {spec.name}: {report.summary()}")
     for item in report.rejected_preflight:
@@ -308,6 +318,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     sweep.add_argument("--budget-min", type=float, required=True, help="chunk wall budget")
     sweep.add_argument("--dry-run", action="store_true", help="plan only; run nothing")
     sweep.add_argument("--no-prune", action="store_true", help="keep results/ and objects/")
+    sweep.add_argument(
+        "--warmup",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="read tool and platform files into the page cache before each platform's first run",
+    )
 
     exp = sub.add_parser("export", help="export the registry as JSONL")
     exp.add_argument("--out", type=Path, required=True)

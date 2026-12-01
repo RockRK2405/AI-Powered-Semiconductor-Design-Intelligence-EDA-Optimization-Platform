@@ -188,6 +188,49 @@ def test_sweep_is_budgeted_and_resumable(tmp_path):
         assert third.already_done == 9 and not third.executed
 
 
+def test_sweep_warms_each_platform_once_before_its_first_run(tmp_path):
+    clock = FakeClock()
+    order = []
+    with Registry(tmp_path / "r.sqlite") as reg:
+        ex = fake_executor(clock, {"aes_nangate45": 5.0, "gcd_nangate45": 5.0})
+        inner = ex
+
+        def executor(registry, design, *a, **kw):
+            order.append(("run", design.design_id))
+            return inner(registry, design, *a, **kw)
+
+        def warm(platform):
+            order.append(("warm", platform))
+            clock.t += 3.0
+            return "ok"
+
+        report = run_sweep(
+            make_spec(),
+            reg,
+            work_dir=tmp_path,
+            image="img",
+            budget_s=10_000,
+            config_reader=CONFIGS.__getitem__,
+            executor=executor,
+            clock=clock,
+            health_check=lambda: True,
+            prune=False,
+            warmup=warm,
+        )
+    assert order[0] == ("warm", "nangate45") and order.count(("warm", "nangate45")) == 1
+    assert report.warmed == ["nangate45"] and "warmed=nangate45" in report.summary()
+    assert sum(1 for o in order if o[0] == "run") == sum(report.executed.values()) > 1
+
+
+def test_sweep_without_warmup_reads_nothing(tmp_path):
+    with Registry(tmp_path / "r.sqlite") as reg:
+        ex = fake_executor(FakeClock(), {"aes_nangate45": 1.0, "gcd_nangate45": 1.0})
+        report = run_sweep(make_spec(), reg, work_dir=tmp_path, image="img", budget_s=10_000,
+                           config_reader=CONFIGS.__getitem__, executor=ex,
+                           health_check=lambda: True, prune=False)  # fmt: skip
+    assert report.warmed == [] and ex.calls
+
+
 def test_sweep_stops_when_docker_is_down(tmp_path):
     with Registry(tmp_path / "r.sqlite") as reg:
         ex = fake_executor(FakeClock(), {"aes_nangate45": 1.0, "gcd_nangate45": 1.0})

@@ -4,6 +4,10 @@ One call of :func:`run_sweep` is one *chunk*: it walks the deterministic plan, s
 already have a final status, and starts a run only if its expected duration fits in the
 remaining budget. Runs execute one at a time (concurrency 1, the noise-safe setting measured in
 the Phase 1 pilot). After each run, bulky ORFS artifacts are pruned and only logs/reports kept.
+
+With ``warmup``, the tool and platform files are read into the page cache before the first run
+of each platform in the chunk, so a cold cache does not inflate that run's runtime labels
+(P11-09; docs/experiments.md §18).
 """
 
 from __future__ import annotations
@@ -39,6 +43,7 @@ PRUNED_SUBDIRS = ("results", "objects")
 RUN_SUBDIRS = ("results", "objects", "logs", "reports")
 
 Executor = Callable[..., RunRecord]
+Warmup = Callable[[str], object]  # platform -> result (logged)
 
 
 @dataclass
@@ -49,6 +54,7 @@ class ChunkReport:
     deferred_budget: int = 0
     rejected_preflight: list[str] = field(default_factory=list)
     stopped_reason: str | None = None
+    warmed: list[str] = field(default_factory=list)  # platforms warmed in this chunk
 
     @property
     def remaining(self) -> int:
@@ -66,6 +72,8 @@ class ChunkReport:
         )
         if self.rejected_preflight:
             text += f" rejected_preflight={len(self.rejected_preflight)}"
+        if self.warmed:
+            text += f" warmed={','.join(self.warmed)}"
         if self.stopped_reason:
             text += f" stopped: {self.stopped_reason}"
         return text
@@ -159,6 +167,7 @@ def run_sweep(
     prune: bool = True,
     dry_run: bool = False,
     gen_root: Path | None = None,
+    warmup: Warmup | None = None,
 ) -> ChunkReport:
     """Run one budgeted chunk of the sweep. Safe to call repeatedly (resumable)."""
     start = clock()
@@ -195,6 +204,13 @@ def run_sweep(
         if not health_check():
             report.stopped_reason = "docker daemon not reachable"
             break
+        if warmup is not None and run.design.platform not in report.warmed:
+            log.info("warm-up %s: %s", run.design.platform, warmup(run.design.platform))
+            report.warmed.append(run.design.platform)
+            remaining = budget_s - (clock() - start)
+            if need > remaining:
+                report.deferred_budget += 1
+                continue
         timeout = int(min(spec.timeout_s, remaining - ESTIMATE_OVERHEAD_S))
         if prune_artifacts(work_dir, run.design.platform, run.run_id, RUN_SUBDIRS):
             log.info("%s: cleared outputs of an earlier attempt", run.run_id)
