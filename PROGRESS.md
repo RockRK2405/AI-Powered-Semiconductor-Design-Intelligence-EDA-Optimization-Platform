@@ -573,3 +573,38 @@ override conflicts with it. In the image, 20 design configs fix the floorplan (`
   - E1–E6 on a different machine (P11-07);
   - egress control for the tools (P11-08);
   - E10, which needs an approved API budget.
+
+
+## P11-09 — First-run overhead in runtime labels (your decision 2026-12-01: "ok go with P11-09")
+
+- **Pre-registered first:** L1 (`docs/experiments.md` §18, commit `5946a43`). Its code was
+  committed before the run (`69cd714`).
+- **Diagnosis before L1 (exploratory, from the logs):** the step `write_binary_libs` fills a
+  shared library cache, and its log says how much it converted.
+  - The slow D1 runs converted nothing, or 5 libraries. Converting 5 libraries takes about 1 s.
+  - So the conversion was not the cause, and the hypothesis became a cold page cache.
+- **L1 result: not supported.** On `gcd` × 5 platforms × 2 replicates, dropping the page cache
+  added nothing: median ln(T_COLD / T_WARM) = −0.002, slower in only 4 of 10 blocks.
+  - As pre-registered, the warm-up does not become the sweep default (L1b not interpreted).
+  - The record recomputes identically from `data/l1/` (`scripts/run_l1.py --from-registry`).
+- **The likely cause (exploratory):** a slow first read of data not yet read since the VM booted.
+  - W1's first read of each platform took longer in proportion to the platform's size: +5.4 s
+    for asap7's 222 MB, about 0 for nangate45's 11 MB.
+  - Every slow D1 or R2 run came after a reboot or a pause of hours.
+  - A test needs a fresh boot (TODO P11-10).
+  - One caveat: an integration test of W1 read the tools shortly before L1, so no L1 run started
+    from a boot-fresh state.
+- **D1 impact (exploratory, rule committed before any sensitivity analysis):**
+  - **Flagged:** 3 of 372 runs. The clearest, `gcd` on asap7, has T 37.9 s against 27.0 s in its
+    repeat: its `y__total` label is 40% too large.
+  - **E1 without the 2 flagged v1 rows:**
+    - H1 unchanged and all 11 target verdicts unchanged;
+    - primary ΔMAE route +0.189 → +0.178, total +0.148 → +0.160.
+  - **E1b:** running.
+- **Built:**
+  - `siliconai/eda/warmup.py` (W1: no shell, no network) and `siliconai sweep --warmup` (off by
+    default);
+  - the boot id in every run's host fingerprint;
+  - `siliconai/label_quality.py`, `scripts/run_l1.py` and `scripts/flag_slow_starts.py`;
+  - ADR-026.
+- **Tests:** 422 unit tests (`-m "not eda"`); the full run comes with the E1b result. Ruff clean.

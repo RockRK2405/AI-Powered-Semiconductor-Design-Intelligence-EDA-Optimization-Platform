@@ -24,7 +24,7 @@ analysis.
 | **L1b:** does the warm-up W1 remove the overhead? | **Not interpreted** (L1a failed). For the record: median ln(T_WARMED / T_WARM) = −0.003 |
 | What does cause the overhead? (exploratory) | Probably the first read of files not yet read since the VM booted. Such reads were about 3× slower than reads after a cache drop, and their extra time grows with the amount of data |
 | Which D1 runs are affected? (exploratory) | 3 of 372: `gcd` and `aes` on asap7 (D1 v1), and `sai_mac_l4_w8` on ihp-sg13g2 (D1 v2) |
-| Does removing them change E1 or E1b? (exploratory) | *Running* |
+| Does removing them change E1 or E1b? (exploratory) | **E1: no.** Every verdict and best baseline is unchanged, and the primary ΔMAE moves by ≤ 0.012. E1b: *running* |
 
 **As pre-registered:**
 
@@ -138,7 +138,21 @@ which shows the size of the effect:
 The other two have no repeat. Their T is larger (`aes` 332 s, `sai_mac` 104 s), so a few
 seconds of overhead weigh less.
 
-**Sensitivity of E1 and E1b:** *running.*
+**Sensitivity of E1** (D1 v1 without its 2 flagged rows; 173 of 175 rows):
+
+| Target | Best baseline | HGB − baseline ΔMAE, committed | Without flagged rows | Verdict |
+|---|---|---|---|---|
+| `y__route__ln_wall` (primary) | B1 | +0.189 [−0.003, +0.320] | +0.178 [−0.002, +0.313] | not supported, unchanged |
+| `y__total__ln_wall` (primary) | B1 | +0.148 [−0.043, +0.354] | +0.160 [−0.029, +0.365] | not supported, unchanged |
+| `y__finish__ln_wall` | B1 | −0.035 [−0.116, +0.059] | −0.053 [−0.141, +0.042] | not supported, unchanged |
+| `y__cts__ln_wall` | B1 | −0.001 [−0.180, +0.197] | +0.025 [−0.169, +0.231] | not supported, unchanged |
+
+- **Nothing changes:** H1 stays not supported, and all 11 target verdicts and best baselines are
+  unchanged.
+- **The shifts are small:** ΔMAE moves by at most 0.03, against confidence intervals about 0.4
+  wide.
+
+**Sensitivity of E1b:** *running.*
 
 ## Limits
 
