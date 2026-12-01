@@ -110,6 +110,7 @@ flowchart LR
 src/siliconai/
   config.py, logging_utils.py, cli.py          # Phase 1 (built)
   eda/        runner.py, orfs.py, orfs_parse.py, collect.py, host.py   # Phase 1 (built)
+              warmup.py (W1 page-cache warm-up; P11-09)
   data/       registry.py, schemas.py, exchange.py (JSONL), dataset.py # Phase 1–2 (built)
   sweep/      spec.py, preflight.py, runner.py                         # Phase 2 (built)
   rtlgen/     generators.py, orfs_design.py                            # Phase 2 (built)
@@ -124,6 +125,7 @@ src/siliconai/
   copilot/ tools.py, agent.py, verify.py, evaluate.py   # Phase 9 (built; E10 not run)
   app/ service.py (validation, analysis, predictions, history), api.py (FastAPI)  # Phase 10 (built)
   reproduce.py (R1 record comparison, R2 run comparison)                         # Phase 11 (built)
+  label_quality.py (L1 analysis, slow-start flag)                               # P11-09 (built)
 dashboard/app.py (Streamlit; Analyse RTL and History tabs use app/service.py)    # Phases 2–10
 sweeps/ (YAML specs)  data/ (committed results)  experiments/ (JSON records)
 scripts/  tests/  docs/  research/  interview_prep/

@@ -140,7 +140,7 @@ Procedure and results: [`docs/deploy.md`](docs/deploy.md) and
   by code.
 
 Details: [`ARCHITECTURE.md`](ARCHITECTURE.md) and the decision records in
-[`DECISIONS.md`](DECISIONS.md) (ADR-001…025).
+[`DECISIONS.md`](DECISIONS.md) (ADR-001…026).
 
 ## Security in one paragraph
 
@@ -172,7 +172,7 @@ everything binds to 127.0.0.1. See the limitations in [`docs/app.md`](docs/app.m
 | [`PLAN.md`](PLAN.md), [`ARCHITECTURE.md`](ARCHITECTURE.md), [`DECISIONS.md`](DECISIONS.md) | Plan, architecture, decision records |
 | [`PROGRESS.md`](PROGRESS.md), [`TODO.md`](TODO.md) | Progress log per phase; backlog with stable IDs |
 | [`research/`](research/) | Literature review, gaps, novelty, datasets, toolchain, references |
-| [`src/siliconai/`](src/siliconai/) | `eda/`, `data/`, `sweep/`, `rtlgen/`, `uncertainty/`, `runtime_intelligence/`, `log_intelligence/`, `rtl_intelligence/`, `ppa_prediction/`, `verification_intelligence/`, `physical_design_risk/`, `decision/`, `copilot/`, `app/`, `reproduce.py`, `cli.py` |
+| [`src/siliconai/`](src/siliconai/) | `eda/`, `data/`, `sweep/`, `rtlgen/`, `uncertainty/`, `runtime_intelligence/`, `log_intelligence/`, `rtl_intelligence/`, `ppa_prediction/`, `verification_intelligence/`, `physical_design_risk/`, `decision/`, `copilot/`, `app/`, `reproduce.py`, `label_quality.py`, `cli.py` |
 | [`dashboard/`](dashboard/), [`.streamlit/`](.streamlit/) | Streamlit dashboard and its secure defaults |
 | [`docs/`](docs/) | Protocols (`experiments.md`), one results file per experiment, `app.md`, `deploy.md`, `demo.md`, `copilot.md`, `rtl_features.md` |
 | [`experiments/`](experiments/) | The JSON record behind every reported number |

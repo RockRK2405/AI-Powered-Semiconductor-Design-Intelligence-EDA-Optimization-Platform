@@ -4,10 +4,11 @@ Usage:
   python scripts/flag_slow_starts.py [--registry data/d1/registry]
                                      [--out data/l1/d1_slow_starts.json]
 
-A run is flagged if its ``write_binary_libs`` step, which is outside every label, took more than
-1.0 s + 0.5 s per liberty file it converted (``siliconai.label_quality.slow_start``). The
-number converted comes from the step's log when it is on disk (the counts are saved with the
-output, so the flags can be recomputed without the logs); otherwise it counts as 0.
+A run is flagged if its ``write_binary_libs`` step (outside every label; the first OpenROAD step
+of a run) took more than 1.0 s + 0.5 s per liberty file it converted
+(``siliconai.label_quality.slow_start``). The number converted comes from the step's log when
+it is on disk (the counts are saved with the output, so the flags can be recomputed without the
+logs); otherwise it counts as 0.
 """
 
 from __future__ import annotations

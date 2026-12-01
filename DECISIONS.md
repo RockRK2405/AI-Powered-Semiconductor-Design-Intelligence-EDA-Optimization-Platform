@@ -435,3 +435,33 @@ Status values: **Proposed** (awaiting your review) · **Accepted** · **Supersed
     - skipping E8 in CI.
   - R1 is unchanged. Reproduction summaries now record the CPU model and the kernel each BLAS
     library selected.
+
+## ADR-026 — Runtime-label quality: record the boot, flag slow starts, keep the warm-up opt-in
+- **Status:** Accepted (P11-09, 2026-12-01).
+- **Context:**
+  - R2 found one run whose runtime label was 2× too large because its tools started slowly.
+  - D1 has three such runs, after reboots or long pauses.
+  - L1 (`docs/experiments.md` §18, `docs/results_label_quality.md`) tested the obvious
+    explanation, a cold page cache, and rejected it: dropping the cache adds no overhead.
+  - The likely cause is a slow first read of data the VM has not served since it booted. It
+    cannot be tested without a fresh boot.
+- **Choice:**
+  - **The host fingerprint records the kernel's boot id,** so the first runs after a boot can be
+    found later.
+  - **Slow starts are flagged by an observable signature:** `write_binary_libs` above
+    1.0 s + 0.5 s per converted library (`siliconai.label_quality.slow_start`,
+    `scripts/flag_slow_starts.py`). The signature does not depend on the mechanism.
+  - **`siliconai sweep --warmup` (W1) is available but off by default,** as L1's protocol said
+    for this outcome. It may become the default only after a test from a fresh boot (TODO
+    P11-10).
+  - **Frozen datasets are not changed.** D1 v1 and v2 keep their flagged rows, and the
+    pre-registered results stand. The effect of removing them is reported as exploratory.
+- **Alternatives rejected:**
+  - **Drop flagged runs from D1 and re-freeze:** that would change the data behind every
+    reported number, after the fact.
+  - **Turn the warm-up on anyway:** it costs 3–8 s per platform per sweep. Its benefit after a
+    boot is plausible but untested, and the protocol said not to.
+  - **Subtract an estimated overhead from flagged labels:** there is no measured per-step model
+    of the overhead to subtract.
+- **Trade-offs:** future datasets still contain slow starts unless someone runs the flag script.
+  The boot id makes the check cheaper, not automatic.

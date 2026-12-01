@@ -826,7 +826,9 @@ Written on 2026-12-01, before any L1 run. This checks the labels, not a modellin
   1.0 s + 0.5 s per liberty file it converted. The count comes from the step's log.
 - **Why this step:**
   - it is outside every label;
-  - it is the first tool step of every run;
+  - it is the first OpenROAD step of every run (after the two Yosys steps), so it is where the
+    OpenROAD binary is first loaded (corrected on 2026-12-01: the first version said "the first
+    tool step"; the rule is unchanged);
   - it does nearly the same work for every design.
 
   So it marks a run whose tools started slowly, whatever the cause.
