@@ -20,9 +20,9 @@ from siliconai.eda.warmup import (
 )
 from siliconai.label_quality import (
     binary_libs_written,
-    slow_start,
     evaluate_l1,
     flow_time,
+    slow_start,
     step_overheads,
 )
 
