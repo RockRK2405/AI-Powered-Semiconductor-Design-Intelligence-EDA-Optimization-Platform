@@ -1,8 +1,12 @@
-# P11-09 results: first-run overhead in runtime labels (L1)
+# P11-09 and P11-10 results: first-run overhead in runtime labels (L1, L2)
 
-**Protocol:** `docs/experiments.md` §18, committed as `5946a43` before any L1 run. The flag
-rule was added as an addendum (`7af5769`) after L1's results and before any sensitivity
-analysis.
+**Protocols:**
+
+- **L1:** `docs/experiments.md` §18, committed as `5946a43` before any L1 run. The flag rule was
+  added as an addendum (`7af5769`) after L1's results and before any sensitivity analysis.
+- **L2:** §19, committed as `73dc496` about two minutes after a VM boot, before anything read the
+  ORFS image. Its code was committed as `5a3aeaf` before the run.
+- **L3:** §20, the corrected replication. Not run yet: it needs another fresh boot (TODO P11-11).
 
 **Code:** committed as `69cd714` before the run (`scripts/run_l1.py`,
 `siliconai/eda/warmup.py`, `siliconai/label_quality.py`).
@@ -14,7 +18,9 @@ analysis.
 - `experiments/l1.json`: the record. `scripts/run_l1.py --from-registry` recomputes it
   identically from `data/l1/`;
 - `data/l1/d1_slow_starts.json`: the flagged D1 runs;
-- `experiments/exploratory_l1_*.json`: the sensitivity runs.
+- `experiments/exploratory_l1_*.json`: the sensitivity runs;
+- `data/l2/` and `experiments/l2.json`: L2 (`scripts/run_l2.py --experiment l2 --from-registry`
+  recomputes it).
 
 ## Summary
 
@@ -25,13 +31,16 @@ analysis.
 | What does cause the overhead? (exploratory) | Probably the first read of files not yet read since the VM booted. Such reads were about 3× slower than reads after a cache drop, and their extra time grows with the amount of data |
 | Which D1 runs are affected? (exploratory) | 3 of 372: `gcd` and `aes` on asap7 (D1 v1), and `sai_mac_l4_w8` on ihp-sg13g2 (D1 v2) |
 | Does removing them change E1 or E1b? (exploratory) | **No.** E1: every verdict and best baseline unchanged; the primary ΔMAE moves by ≤ 0.012. E1b: still not supported, and its ΔMAE moves by ≤ 0.012 |
+| **L2a:** right after a boot, is the first run slow in steps whose tools were not warmed? | **Supported:** +5.48 s in `6_1_merge` (Python/KLayout) and `4_rsz_lec` (kepler-formal), against a threshold of 1.5 s |
+| **L2b:** are the steps whose tools were warmed not slow? | **Could not be evaluated.** The protocol named a Yosys step that asap7 does not run. **Not pre-registered:** the warmed OpenROAD steps had +0.31 s (threshold 0.5 s) |
 
 **As pre-registered:**
 
-- The page-cache explanation is rejected.
-- `siliconai sweep --warmup` exists but stays off by default.
-- P11-09 is not closed: the after-boot explanation needs a test that starts from a fresh boot
-  (TODO P11-10).
+- **L1:** the page-cache explanation is rejected.
+- **L2:** a cold state after a boot exists, which supports the after-boot explanation. Whether
+  the warm-up removes it is supported only post hoc.
+- `siliconai sweep --warmup` therefore stays off by default, until L3 (§20) tests it with the
+  right steps on a new boot.
 
 ## 1. L1 as pre-registered
 
@@ -188,10 +197,71 @@ python scripts/run_experiments.py --data /tmp/noslow/d1_v2_noslow.parquet --only
 The records are `experiments/exploratory_l1_e1_ec97ed2a5f903b3c.json` and
 `experiments/exploratory_l1_e1b_6c99800f9d481a59.json`.
 
+## 4. L2: a partial warm-up in a fresh boot (P11-10)
+
+**The design (§19):** the run started 5 minutes after the VM booted (boot id `403bb224…`), before
+anything else had read the ORFS image in that boot.
+
+1. **W1p**, the partial warm-up, read only OpenROAD, Yosys, their linked libraries and the asap7
+   platform: 504 MB. It did not read kepler-formal or the Python environment that runs KLayout.
+2. `gcd` on asap7 ran twice, FIRST then SECOND.
+3. The steps whose tool was not warmed are the negative control.
+
+**What happened:**
+
+| | |
+|---|---|
+| W1p's first read | 17.25 s (about 29 MB/s) |
+| W1p again, after a page-cache drop | 0.85 s |
+| T, FIRST / SECOND | 35.66 s / 29.19 s (ln ratio 0.20) |
+
+**Per step, FIRST − SECOND:**
+
+| Step | Tool | Warmed by W1p? | Extra |
+|---|---|---|---|
+| `6_1_merge` | Python with KLayout | no | **+3.81 s** |
+| `4_rsz_lec` | kepler-formal | no | **+1.67 s** |
+| `6_report` | OpenROAD | yes | +0.47 s |
+| `5_2_route` | OpenROAD | yes | +0.33 s |
+| `1_synth` | OpenROAD (asap7 synthesizes here) | yes | +0.19 s |
+| `write_binary_libs` | OpenROAD | yes | +0.12 s |
+| the 14 other steps | OpenROAD | yes | −0.11 to +0.13 s |
+
+- **L2a, the boot was cold for unwarmed tools:** 3.81 + 1.67 = 5.48 s ≥ 1.5 s. **Supported.**
+- **L2b, warmed steps not slow:** §19 named `write_binary_libs` and `1_2_yosys`.
+  - **Not evaluable:** in this ORFS version asap7 (and ihp-sg13g2) synthesize inside OpenROAD's
+    `1_synth`, so there is no Yosys step. L1's data already showed this, and I did not check
+    it when writing §19.
+  - **Not pre-registered:** the two OpenROAD steps that asap7 does run have +0.31 s, below the
+    threshold.
+  - **Not a decision basis:** the steps were chosen after the data was seen. L3 (§20) repeats
+    the test with them fixed in advance.
+- **A correction to the analysis code:** it first required all four steps for L2a, which §19
+  does not. It was corrected to the protocol's definition, and the record was recomputed from
+  the data.
+- **gf180 afterwards (descriptive):** OpenROAD and Yosys were warm, but gf180's platform files
+  had not been read. The first gf180 run's Yosys steps, which read the platform's liberty files,
+  took +1.2 s; everything else took ≤ 0.27 s.
+- **Slow-start flag (§18 rule):** FIRST's `write_binary_libs` took 0.20 s, so it is not flagged.
+  Its slow part was later in the run, in steps the rule does not see.
+
+**What this adds:**
+
+- **The cold state after a boot is real and large.** The tool files took 17 s to read the first
+  time and under 1 s afterwards.
+- **It inflates the first run's labels:** T was 22% too large even though OpenROAD had been
+  warmed.
+- **Where the warm-up read the files, the extra time is small:** the largest is +0.47 s, against
+  +7.4 s for OpenROAD's first step in R2's unwarmed first run. That points to the full W1
+  removing the overhead, but this is not yet a pre-registered result.
+- **The slow-start flag misses some cases:** a run whose OpenROAD was warm but whose
+  Python/KLayout was not is not flagged.
+
 ## Limits
 
-- **L1 tested the guest page cache only.** The after-boot case, which is the likely cause, is
-  untested.
+- **L1 tested the guest page cache only.** L2 tested the after-boot case, with one pair of runs
+  and no replication.
+- **L2b was mis-specified.** Only L3 can turn the warm-up on by default.
 - **Only `gcd` was used,** the smallest design. The overhead is roughly a fixed number of
   seconds, so it matters most for small designs, and L1 was built to see it there.
 - **The flag rule sees only slow starts.** A run that slowed down later, for example during a

@@ -173,7 +173,7 @@ Each item is specific and independently checkable. IDs are stable.
   - D1 slow starts flagged (3 of 372);
   - E1/E1b sensitivity (exploratory).
 
-  **Open:** the likely cause, a slow first read after a VM boot, is untested (P11-10).
+  **Then:** the likely cause, a slow first read after a VM boot, was tested in L2 (P11-10).
 - [x] P11-10 After-boot test, L2 (`docs/experiments.md` §19, `docs/results_label_quality.md`).
   - **L2a passed:** in the first run after a boot, the steps whose tools were not warmed took
     +5.48 s.

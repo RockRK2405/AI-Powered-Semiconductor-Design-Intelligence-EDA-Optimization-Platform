@@ -345,8 +345,12 @@ All from the 16-run pilot on a 4-vCPU cloud VM (`data/pilot_phase1/`). **Quote o
   large.
   - My first explanation, a cold page cache, I pre-registered and tested; it was wrong (no
     effect).
-  - The data points instead to a slow first read after the VM boots, which I can only test from
-    a fresh boot.
+  - The data pointed to a slow first read after the VM boots. When a session started on a fresh
+    boot, I pre-registered a test within two minutes. I warmed only some tools, so the unwarmed
+    steps of the same run were the control. They took +5.5 s, which confirms the cold state.
+  - I made a mistake there: I named a Yosys step that asap7 doesn't run. So the "warm-up fixes
+    it" half is only post hoc, and I kept the warm-up off and pre-registered a replication
+    rather than flip it.
   - Meanwhile, I flag such runs by a signature in a step outside every label, and showed that
     removing them changes none of the published verdicts.
 

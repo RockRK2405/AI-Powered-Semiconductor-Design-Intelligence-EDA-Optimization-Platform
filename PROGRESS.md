@@ -620,3 +620,38 @@ override conflicts with it. In the image, 20 design configs fix the floorplan (`
     ADR-025 and the deploy docs are corrected.
 - **Next:** P11-10 needs a freshly booted VM, which a new session usually is. Run it before
   anything touches Docker.
+
+
+## P11-10 — The after-boot test, L2 (your decision 2026-12-02: "ok go with P11-10")
+
+- **The opportunity:** the VM had just booted (kernel `fc-v1098`, up 1 minute). Before anything
+  read the ORFS image:
+  - L2 was pre-registered: §19, `73dc496`, written 2 minutes after the boot;
+  - its code was committed (`5a3aeaf`) and tested without Docker.
+- **The design:**
+  - W1p, a partial warm-up, read only OpenROAD, Yosys and the asap7 platform;
+  - then `gcd` on asap7 ran twice;
+  - the steps whose tools were not warmed are the negative control.
+- **L2a: supported.** The first run's unwarmed steps took +5.48 s: `6_1_merge` (Python/KLayout)
+  +3.81 s, `4_rsz_lec` (kepler-formal) +1.67 s.
+  - W1p's first read took 17.25 s; after a cache drop, 0.85 s.
+  - So the after-boot cold state exists, as L1's exploratory analysis suggested.
+- **L2b: not evaluable, my mistake.**
+  - §19 named `1_2_yosys` as a warmed step, but asap7 synthesizes inside OpenROAD's `1_synth`
+    and runs no Yosys step. L1's data already showed this.
+  - Post hoc, the warmed OpenROAD steps took +0.31 s, below the 0.5 s threshold. Every warmed
+    step was ≤ +0.47 s.
+  - Not a decision basis.
+- **A code bug, fixed before the record was written:** the evaluation required all four steps
+  for L2a, which §19 does not. Corrected to the protocol, and the record recomputed from
+  `data/l2/`.
+- **Decision, per the protocol:** `--warmup` stays off by default.
+  - L3 (§20, `a801dc6`) is pre-registered: the same test, with the OpenROAD steps fixed in
+    advance.
+  - It needs the next fresh boot (TODO P11-11).
+- **Also seen:**
+  - the first gf180 run (OpenROAD and Yosys warm, gf180 files not) took +1.2 s in its Yosys
+    steps, which read gf180's liberty files;
+  - the slow-start flag would not catch L2's first run, because its slow steps came after a warm
+    `write_binary_libs`.
+- **Tests:** 427 passed (`-m "not eda"`), 5 of them new; ruff clean.

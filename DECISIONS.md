@@ -470,3 +470,13 @@ Status values: **Proposed** (awaiting your review) · **Accepted** · **Supersed
     of the overhead to subtract.
 - **Trade-offs:** future datasets still contain slow starts unless someone runs the flag script.
   The boot id makes the check cheaper, not automatic.
+- **Update (2026-12-02, after L2, §19):**
+  - **The after-boot cold state is real:** in the first run after a boot, the steps whose tools
+    were not warmed took +5.48 s (L2a supported).
+  - **The decision is unchanged:** whether the warm-up removes it is supported only post hoc
+    (+0.31 s in warmed OpenROAD steps), because L2b named a step asap7 does not run. So
+    `--warmup` stays off by default, as L2's rule said.
+  - **What would change it:** L3 (§20) repeats the test with the steps fixed in advance, at the
+    next fresh boot.
+  - **A weakness L2 showed:** the slow-start flag misses runs whose first OpenROAD step was warm
+    but whose later tools were cold.
