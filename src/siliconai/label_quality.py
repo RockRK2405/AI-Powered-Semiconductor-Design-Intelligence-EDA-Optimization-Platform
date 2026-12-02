@@ -66,24 +66,41 @@ def slow_start(write_binary_libs_s: float | None, converted: int | None) -> bool
     return write_binary_libs_s > limit
 
 
-def evaluate_l2(first: Mapping[str, float | None], second: Mapping[str, float | None]) -> dict:
-    """Apply the §19 criteria to the FIRST and SECOND runs' step wall times (step -> seconds)."""
+def evaluate_l2(
+    first: Mapping[str, float | None],
+    second: Mapping[str, float | None],
+    warmed: tuple[str, ...] = L2_WARMED_STEPS,
+    unwarmed: tuple[str, ...] = L2_UNWARMED_STEPS,
+) -> dict:
+    """Apply the §19 criteria to the FIRST and SECOND runs' step wall times (step -> seconds).
+
+    L2a uses only the unwarmed steps. L2b uses only the warmed steps, and is interpreted only if
+    L2a passes. A criterion whose steps are missing from the runs cannot be evaluated.
+    """
     extra = {
         s: round(first[s] - second[s], 3)
         for s in first
         if s in second and first[s] is not None and second[s] is not None
     }
-    missing = [s for s in (*L2_WARMED_STEPS, *L2_UNWARMED_STEPS) if s not in extra]
-    unwarmed = sum(extra.get(s, 0.0) for s in L2_UNWARMED_STEPS)
-    warmed = sum(extra.get(s, 0.0) for s in L2_WARMED_STEPS)
-    l2a = not missing and unwarmed >= L2A_MIN_UNWARMED_EXTRA_S
+    miss_u = [s for s in unwarmed if s not in extra]
+    miss_w = [s for s in warmed if s not in extra]
+    unwarmed_extra = sum(extra.get(s, 0.0) for s in unwarmed)
+    warmed_extra = sum(extra.get(s, 0.0) for s in warmed)
+    l2a = not miss_u and unwarmed_extra >= L2A_MIN_UNWARMED_EXTRA_S
     return {
-        "missing_steps": missing,
-        "L2a": {"unwarmed_extra_s": round(unwarmed, 3), "supported": l2a},
+        "L2a": {
+            "steps": list(unwarmed),
+            "missing_steps": miss_u,
+            "unwarmed_extra_s": round(unwarmed_extra, 3),
+            "supported": l2a,
+        },
         "L2b": {
-            "warmed_extra_s": round(warmed, 3),
+            "steps": list(warmed),
+            "missing_steps": miss_w,
+            "evaluable": not miss_w,
+            "warmed_extra_s": None if miss_w else round(warmed_extra, 3),
             "interpreted": l2a,
-            "supported": l2a and warmed <= L2B_MAX_WARMED_EXTRA_S,
+            "supported": l2a and not miss_w and warmed_extra <= L2B_MAX_WARMED_EXTRA_S,
         },
         "extra_s": dict(sorted(extra.items(), key=lambda kv: -kv[1])),
     }

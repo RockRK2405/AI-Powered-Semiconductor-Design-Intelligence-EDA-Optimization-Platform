@@ -267,7 +267,13 @@ def test_l2_criteria():
     r = evaluate_l2(second, second)  # no cold state at all
     assert not r["L2a"]["supported"] and not r["L2b"]["interpreted"]
     r = evaluate_l2({k: v for k, v in cold_unwarmed.items() if k != "4_rsz_lec"}, second)
-    assert r["missing_steps"] == ["4_rsz_lec"] and not r["L2a"]["supported"]
+    assert r["L2a"]["missing_steps"] == ["4_rsz_lec"] and not r["L2a"]["supported"]
+    # a missing warmed step leaves L2a alone and makes L2b not evaluable (asap7 has no Yosys step)
+    no_yosys = {k: v for k, v in cold_unwarmed.items() if k != "1_2_yosys"}
+    r = evaluate_l2(no_yosys, {k: v for k, v in second.items() if k != "1_2_yosys"})
+    assert r["L2a"]["supported"] and not r["L2b"]["evaluable"] and not r["L2b"]["supported"]
+    r = evaluate_l2(no_yosys, second, warmed=("write_binary_libs",))
+    assert r["L2b"]["evaluable"] and r["L2b"]["supported"]
 
 
 def test_run_l2_analyse_on_exported_files(tmp_path):

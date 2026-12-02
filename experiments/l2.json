@@ -1,0 +1,231 @@
+{
+ "experiment": "l2",
+ "protocol": "docs/experiments.md \u00a719",
+ "image": "openroad/orfs@sha256:620c13d94b80290ccaa6d6d7fbaef9632bdb06ba7e6aedb88da845159b840c09",
+ "host": {
+  "cpu_model": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "logical_cpus": 4,
+  "mem_total_gb": 15.7,
+  "kernel": "6.18.44-fc-v1098",
+  "machine": "x86_64",
+  "boot_id": "403bb224-0e66-4c1d-b9e1-f90432cb1242"
+ },
+ "git_sha": "5a3aeaf54dac50a7444be551a19ae228527e1b66",
+ "finished_at": "2026-12-02T08:47:31+00:00",
+ "elapsed_s": 0.0,
+ "boot": {
+  "uptime_s_at_start": 309.9,
+  "boot_id": "403bb224-0e66-4c1d-b9e1-f90432cb1242",
+  "binary_libs_preread": {
+   "files": 9,
+   "bytes": 38411291,
+   "read_s": 1.95
+  }
+ },
+ "warmed_steps": [
+  "write_binary_libs",
+  "1_2_yosys"
+ ],
+ "unwarmed_steps": [
+  "6_1_merge",
+  "4_rsz_lec"
+ ],
+ "result": {
+  "L2a": {
+   "steps": [
+    "6_1_merge",
+    "4_rsz_lec"
+   ],
+   "missing_steps": [],
+   "unwarmed_extra_s": 5.48,
+   "supported": true
+  },
+  "L2b": {
+   "steps": [
+    "write_binary_libs",
+    "1_2_yosys"
+   ],
+   "missing_steps": [
+    "1_2_yosys"
+   ],
+   "evaluable": false,
+   "warmed_extra_s": null,
+   "interpreted": true,
+   "supported": false
+  },
+  "extra_s": {
+   "6_1_merge": 3.81,
+   "4_rsz_lec": 1.67,
+   "6_report": 0.47,
+   "5_2_route": 0.33,
+   "1_synth": 0.19,
+   "5_1_grt": 0.13,
+   "write_binary_libs": 0.12,
+   "4_1_cts": 0.09,
+   "3_5_place_dp": 0.07,
+   "2_1_floorplan": 0.02,
+   "3_4_place_resized": 0.02,
+   "2_2_floorplan_macro": 0.01,
+   "3_2_place_iop": 0.0,
+   "2_4_floorplan_pdn": -0.01,
+   "3_1_place_gp_skip_io": -0.01,
+   "6_1_fill": -0.01,
+   "2_3_floorplan_tapcell": -0.02,
+   "5_3_fillcell": -0.07,
+   "3_3_place_gp": -0.11,
+   "6_final_lec": -0.11
+  }
+ },
+ "pairs": {
+  "asap7": {
+   "status": [
+    "success",
+    "success"
+   ],
+   "T_first": 35.66,
+   "T_second": 29.19,
+   "first_is_slow_start": false,
+   "evaluation": {
+    "L2a": {
+     "steps": [
+      "6_1_merge",
+      "4_rsz_lec"
+     ],
+     "missing_steps": [],
+     "unwarmed_extra_s": 5.48,
+     "supported": true
+    },
+    "L2b": {
+     "steps": [
+      "write_binary_libs",
+      "1_2_yosys"
+     ],
+     "missing_steps": [
+      "1_2_yosys"
+     ],
+     "evaluable": false,
+     "warmed_extra_s": null,
+     "interpreted": true,
+     "supported": false
+    },
+    "extra_s": {
+     "6_1_merge": 3.81,
+     "4_rsz_lec": 1.67,
+     "6_report": 0.47,
+     "5_2_route": 0.33,
+     "1_synth": 0.19,
+     "5_1_grt": 0.13,
+     "write_binary_libs": 0.12,
+     "4_1_cts": 0.09,
+     "3_5_place_dp": 0.07,
+     "2_1_floorplan": 0.02,
+     "3_4_place_resized": 0.02,
+     "2_2_floorplan_macro": 0.01,
+     "3_2_place_iop": 0.0,
+     "2_4_floorplan_pdn": -0.01,
+     "3_1_place_gp_skip_io": -0.01,
+     "6_1_fill": -0.01,
+     "2_3_floorplan_tapcell": -0.02,
+     "5_3_fillcell": -0.07,
+     "3_3_place_gp": -0.11,
+     "6_final_lec": -0.11
+    }
+   },
+   "post_hoc_not_preregistered": {
+    "steps": [
+     "write_binary_libs",
+     "1_synth"
+    ],
+    "missing_steps": [],
+    "evaluable": true,
+    "warmed_extra_s": 0.31,
+    "interpreted": true,
+    "supported": true
+   }
+  },
+  "gf180": {
+   "status": [
+    "success",
+    "success"
+   ],
+   "T_first": 29.2,
+   "T_second": 27.63,
+   "first_is_slow_start": false,
+   "evaluation": {
+    "L2a": {
+     "steps": [
+      "6_1_merge",
+      "4_rsz_lec"
+     ],
+     "missing_steps": [],
+     "unwarmed_extra_s": 0.01,
+     "supported": false
+    },
+    "L2b": {
+     "steps": [
+      "write_binary_libs",
+      "1_2_yosys"
+     ],
+     "missing_steps": [],
+     "evaluable": true,
+     "warmed_extra_s": 0.67,
+     "interpreted": false,
+     "supported": false
+    },
+    "extra_s": {
+     "1_2_yosys": 0.67,
+     "1_1_yosys_canonicalize": 0.53,
+     "1_synth": 0.27,
+     "2_1_floorplan": 0.09,
+     "5_1_grt": 0.09,
+     "2_2_floorplan_macro": 0.07,
+     "3_3_place_gp": 0.07,
+     "3_2_place_iop": 0.01,
+     "6_1_merge": 0.01,
+     "2_4_floorplan_pdn": 0.0,
+     "3_4_place_resized": 0.0,
+     "4_rsz_lec": 0.0,
+     "6_1_fill": 0.0,
+     "6_final_lec": 0.0,
+     "6_report": 0.0,
+     "write_binary_libs": 0.0,
+     "3_1_place_gp_skip_io": -0.02,
+     "5_2_route": -0.03,
+     "5_3_fillcell": -0.03,
+     "4_1_cts": -0.04,
+     "2_3_floorplan_tapcell": -0.06,
+     "3_5_place_dp": -0.06
+    }
+   },
+   "post_hoc_not_preregistered": {
+    "steps": [
+     "write_binary_libs",
+     "1_synth"
+    ],
+    "missing_steps": [],
+    "evaluable": true,
+    "warmed_extra_s": 0.27,
+    "interpreted": false,
+    "supported": false
+   }
+  }
+ },
+ "warmups": {
+  "first": {
+   "platform": "asap7",
+   "ok": true,
+   "wall_s": 22.88,
+   "files": 8856,
+   "bytes": 503899465,
+   "read_s": 17.25
+  },
+  "second": {
+   "platform": "asap7",
+   "ok": true,
+   "wall_s": 1.12,
+   "files": 8856,
+   "bytes": 503899465,
+   "read_s": 0.85
+  }
+ }
+}

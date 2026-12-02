@@ -1,0 +1,18 @@
+{
+ "first": {
+  "platform": "asap7",
+  "ok": true,
+  "wall_s": 22.88,
+  "files": 8856,
+  "bytes": 503899465,
+  "read_s": 17.25
+ },
+ "second": {
+  "platform": "asap7",
+  "ok": true,
+  "wall_s": 1.12,
+  "files": 8856,
+  "bytes": 503899465,
+  "read_s": 0.85
+ }
+}
