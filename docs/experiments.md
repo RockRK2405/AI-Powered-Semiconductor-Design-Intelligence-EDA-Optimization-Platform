@@ -849,6 +849,76 @@ Written on 2026-12-01, before any L1 run. This checks the labels, not a modellin
   Both use the committed code and the development environment. They are compared with the
   committed records (ΔMAE per target, verdicts).
 
+## 19. L2 — does a warm-up remove the first-run overhead after a boot? (P11-10)
+
+Written on 2026-12-02, about two minutes after the VM booted, before anything read the ORFS
+image in this boot. It follows L1 (§18), which rejected the page-cache explanation.
+
+### Why one boot is enough
+
+- **The hypothesis** (from L1's exploratory results): after a VM boot, the first read of each
+  file is slow. Files read once stay fast, even after the guest's page cache is dropped.
+- **Why a single boot normally gives only one condition:** a run uses all the tools, so with or
+  without a warm-up is one condition per boot.
+- **The design that gets around it:** warm up only some tools, then read the answer per step.
+  Each ORFS step uses one main tool:
+  - `write_binary_libs` and the other OpenROAD steps use OpenROAD;
+  - `1_1_yosys_canonicalize` and `1_2_yosys` use Yosys;
+  - `4_rsz_lec` uses kepler-formal (the first equivalence check);
+  - `6_1_merge` uses ORFS's Python environment with KLayout (`/opt/orfs-python`).
+
+### Design
+
+- **Before anything reads the ORFS image in this boot:**
+  - start Docker;
+  - read the L1 workspace's binary-liberty cache (`workspace/l1/runs/objects/binary_libs`) on
+    the host, so that cache is not a cold-file confound;
+  - every run uses that workspace, which already holds every platform's converted libraries.
+- **W1p, the partial warm-up:** W1 (§18), restricted to:
+  - `tools/install/OpenROAD` and `tools/install/yosys`, and the shared libraries `openroad` and
+    `yosys` link against;
+  - `flow/scripts`, `flow/util` and `flow/platforms/asap7`.
+
+  It does not read kepler-formal, `/opt/orfs-python` or the Python standard library.
+- **Sequence:**
+  1. W1p for asap7;
+  2. `gcd` on asap7, default configuration: **FIRST**;
+  3. `gcd` on asap7 again: **SECOND**;
+  4. `gcd` on gf180, twice (descriptive: tools warm, gf180's platform files cold);
+  5. drop the page cache, then W1p for asap7 again (descriptive: its read time once every file
+     has been read in this boot).
+- **Conditions:** nothing else runs on the machine; one run at a time; the ORFS image is pinned by
+  digest.
+
+### Criteria (pre-registered)
+
+For a step s, let extra(s) = wall(FIRST, s) − wall(SECOND, s).
+
+- **L2a, the boot was cold (negative control):** extra(`6_1_merge`) + extra(`4_rsz_lec`) ≥ 1.5 s.
+  These steps' tools were not warmed. R2's first run after a boot had +3.4 s and +1.6 s in them;
+  in L1 the median extra was ≤ 0.07 s.
+- **L2b, the warm-up removes the overhead of what it read:** extra(`write_binary_libs`) +
+  extra(`1_2_yosys`) ≤ 0.5 s. These steps' tools were warmed. R2 had +7.4 s and +2.2 s in them.
+- **Interpretation:**
+  - L2b is interpreted only if L2a passes. Otherwise there was no cold state to remove, and L2 is
+    inconclusive.
+  - If both pass, `siliconai sweep --warmup` (the full W1, which reads everything W1p reads and
+    also kepler-formal and the Python environment) becomes the default.
+  - If L2a passes and L2b fails, the warm-up stays off and P11-10 stays open.
+- **Descriptive:**
+  - every step's extra time;
+  - T (§18) for FIRST and SECOND;
+  - the gf180 pair;
+  - W1p's first and second read times;
+  - whether FIRST is flagged as a slow start (§18 addendum rule).
+
+### Known limits, stated in advance
+
+- **One pair, no replication:** a second fresh boot would be needed. The thresholds are far
+  from L1's measured noise to compensate.
+- **The step-to-tool mapping is approximate:** steps share system libraries, and `make` and
+  `bash` run before every step. Small, shared costs fall on whichever step comes first.
+
 ## Change log
 
 | Date | Change | Reason |
@@ -866,3 +936,4 @@ Written on 2026-12-01, before any L1 run. This checks the labels, not a modellin
 | 2026-11-30 (after R1 jobs A and B had passed; CI only) | CI's cross-machine re-run of E7–E9 accepts documented alternative values, listed in `experiments/reproduction/known_differences.json` (one E8 value). **R1 itself is unchanged:** same VM type, no alternatives | CI run 60 failed E8 on a runner without AVX-512. OpenBLAS's kernels for such CPUs change one logistic model's PR-AUC by a relative 1.3e-5; this was reproduced locally by forcing the kernel. The CI check is not pre-registered evidence |
 | 2026-12-01 (before any L1 run) | Added §18: L1 (first-run overhead in runtime labels: cold page cache and a warm-up) | TODO P11-09, from R2's 2.03× run |
 | 2026-12-01 (after CI runs 67 and 70; CI only) | `known_differences.json` also lists 0.9571589, the E8 value observed on AMD EPYC 7763 runners (AVX2 only). The 2026-11-30 entry's value came from forcing OpenBLAS kernels on an AVX-512 Xeon, which the real CPU does not reproduce | Two CI failures on that CPU, with the value printed. R1 is unchanged |
+| 2026-12-02 (2 minutes after a boot, before any L2 run) | Added §19: L2 (a partial warm-up in a fresh boot; warmed vs unwarmed steps of the first run) | TODO P11-10, after L1 rejected the page-cache explanation |
