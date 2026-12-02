@@ -919,6 +919,42 @@ For a step s, let extra(s) = wall(FIRST, s) − wall(SECOND, s).
 - **The step-to-tool mapping is approximate:** steps share system libraries, and `make` and
   `bash` run before every step. Small, shared costs fall on whichever step comes first.
 
+## 20. L3 — the corrected replication of L2 (P11-11)
+
+Written on 2026-12-02, after L2's results and before any L3 data. L3 runs at the start of a
+later session, on a freshly booted VM.
+
+### Why
+
+- **L2a passed:** in the first run after a boot, the steps whose tools the warm-up did not read
+  took 5.48 s extra.
+- **L2b could not be evaluated:** §19 named `1_2_yosys` as a warmed step, but in this ORFS version
+  asap7 synthesizes inside OpenROAD's `1_synth` and runs no Yosys step.
+- **The post-hoc value:** the OpenROAD steps asap7 does run had +0.31 s. That is not evidence,
+  because the steps were chosen after the data was seen. L3 tests the same claim on new data,
+  with the steps fixed in advance.
+
+### Design
+
+Identical to §19, run with `python scripts/run_l2.py --experiment l3`:
+
+- the run repeat indices are 21 and 22;
+- the records are `data/l3/` and `experiments/l3.json`.
+
+**Precondition:** nothing reads the ORFS image in the boot before L3 starts. Check it with the
+uptime and the boot id, and record both.
+
+### Criteria (pre-registered)
+
+- **L3a, the boot was cold:** extra(`6_1_merge`) + extra(`4_rsz_lec`) ≥ 1.5 s. These steps use
+  Python with KLayout and kepler-formal, which W1p does not read.
+- **L3b, the warm-up removes the overhead of what it read:** extra(`write_binary_libs`) +
+  extra(`1_synth`) ≤ 0.5 s. Both are OpenROAD steps, and W1p reads OpenROAD.
+  - L3b is interpreted only if L3a passes.
+- **If both pass:** `siliconai sweep --warmup` (the full W1) becomes the default.
+- **If L3a fails:** L3 is inconclusive, because the boot was not cold.
+- **If L3a passes and L3b fails:** the warm-up stays off.
+
 ## Change log
 
 | Date | Change | Reason |
@@ -937,3 +973,4 @@ For a step s, let extra(s) = wall(FIRST, s) − wall(SECOND, s).
 | 2026-12-01 (before any L1 run) | Added §18: L1 (first-run overhead in runtime labels: cold page cache and a warm-up) | TODO P11-09, from R2's 2.03× run |
 | 2026-12-01 (after CI runs 67 and 70; CI only) | `known_differences.json` also lists 0.9571589, the E8 value observed on AMD EPYC 7763 runners (AVX2 only). The 2026-11-30 entry's value came from forcing OpenBLAS kernels on an AVX-512 Xeon, which the real CPU does not reproduce | Two CI failures on that CPU, with the value printed. R1 is unchanged |
 | 2026-12-02 (2 minutes after a boot, before any L2 run) | Added §19: L2 (a partial warm-up in a fresh boot; warmed vs unwarmed steps of the first run) | TODO P11-10, after L1 rejected the page-cache explanation |
+| 2026-12-02 (after L2, before any L3 data) | Added §20: L3, L2 with the warmed steps asap7 actually runs (`write_binary_libs`, `1_synth`) | L2b named `1_2_yosys`, which asap7 does not run, so it could not be evaluated |

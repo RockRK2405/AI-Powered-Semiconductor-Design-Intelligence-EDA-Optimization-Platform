@@ -174,7 +174,12 @@ Each item is specific and independently checkable. IDs are stable.
   - E1/E1b sensitivity (exploratory).
 
   **Open:** the likely cause, a slow first read after a VM boot, is untested (P11-10).
-- [ ] P11-10 Test the after-boot case. On a freshly booted VM, before anything reads the ORFS
-  image, run `gcd` on asap7 twice. On a second fresh boot, run W1 first, then `gcd` twice.
-  Pre-register the criteria first, as in §18. If W1 removes the first run's overhead, turn
-  `--warmup` on by default.
+- [x] P11-10 After-boot test, L2 (`docs/experiments.md` §19, `docs/results_label_quality.md`).
+  - **L2a passed:** in the first run after a boot, the steps whose tools were not warmed took
+    +5.48 s.
+  - **L2b could not be evaluated:** the protocol named a Yosys step that asap7 does not run.
+  - **Not pre-registered:** the warmed OpenROAD steps took +0.31 s.
+  - The warm-up stays off by default.
+- [ ] P11-11 **Run L3 at the start of the next session, before anything else touches Docker:**
+  `python scripts/run_l2.py --experiment l3` (§20). If L3a and L3b pass, make
+  `siliconai sweep --warmup` the default.
