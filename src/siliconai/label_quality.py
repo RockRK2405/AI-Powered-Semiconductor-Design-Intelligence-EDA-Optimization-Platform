@@ -34,6 +34,12 @@ L1B_MAX_BLOCK_LN = 0.10  # every block
 SLOW_START_BASE_S = 1.0
 SLOW_START_PER_LIBRARY_S = 0.5
 
+# L2 (docs/experiments.md §19): steps whose tool W1p warms, and steps whose tool it does not.
+L2_WARMED_STEPS = ("write_binary_libs", "1_2_yosys")  # OpenROAD, Yosys
+L2_UNWARMED_STEPS = ("6_1_merge", "4_rsz_lec")  # Python with KLayout, kepler-formal
+L2A_MIN_UNWARMED_EXTRA_S = 1.5
+L2B_MAX_WARMED_EXTRA_S = 0.5
+
 _BINARY_LIBS_RE = re.compile(r"Binary liberty files: (\d+) written, (\d+) already cached")
 
 
@@ -58,6 +64,29 @@ def slow_start(write_binary_libs_s: float | None, converted: int | None) -> bool
         return False
     limit = SLOW_START_BASE_S + SLOW_START_PER_LIBRARY_S * (converted or 0)
     return write_binary_libs_s > limit
+
+
+def evaluate_l2(first: Mapping[str, float | None], second: Mapping[str, float | None]) -> dict:
+    """Apply the §19 criteria to the FIRST and SECOND runs' step wall times (step -> seconds)."""
+    extra = {
+        s: round(first[s] - second[s], 3)
+        for s in first
+        if s in second and first[s] is not None and second[s] is not None
+    }
+    missing = [s for s in (*L2_WARMED_STEPS, *L2_UNWARMED_STEPS) if s not in extra]
+    unwarmed = sum(extra.get(s, 0.0) for s in L2_UNWARMED_STEPS)
+    warmed = sum(extra.get(s, 0.0) for s in L2_WARMED_STEPS)
+    l2a = not missing and unwarmed >= L2A_MIN_UNWARMED_EXTRA_S
+    return {
+        "missing_steps": missing,
+        "L2a": {"unwarmed_extra_s": round(unwarmed, 3), "supported": l2a},
+        "L2b": {
+            "warmed_extra_s": round(warmed, 3),
+            "interpreted": l2a,
+            "supported": l2a and warmed <= L2B_MAX_WARMED_EXTRA_S,
+        },
+        "extra_s": dict(sorted(extra.items(), key=lambda kv: -kv[1])),
+    }
 
 
 def _median(xs: list[float]) -> float | None:

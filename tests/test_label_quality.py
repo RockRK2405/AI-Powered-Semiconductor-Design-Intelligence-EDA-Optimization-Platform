@@ -21,6 +21,7 @@ from siliconai.eda.warmup import (
 from siliconai.label_quality import (
     binary_libs_written,
     evaluate_l1,
+    evaluate_l2,
     flow_time,
     slow_start,
     step_overheads,
@@ -129,7 +130,7 @@ def test_warmup_command_has_no_shell_and_no_network():
     assert argv[argv.index("--network") + 1] == "none"
     assert "bash" not in argv and "sh" not in argv
     i = argv.index("python3")
-    assert argv[i + 1 : i + 3] == ["-c", WARMUP_CODE] and argv[-1] == "ihp-sg13g2"
+    assert argv[i + 1 : i + 3] == ["-c", WARMUP_CODE] and argv[-2:] == ["ihp-sg13g2", "full"]
 
 
 def test_warmup_code_reads_files_and_reports(tmp_path):
@@ -226,3 +227,91 @@ def test_run_l1_analyse_recomputes_the_record_from_exported_files(tmp_path):
     assert rec["by_platform"]["asap7"]["extra_s_cold"] == [2.0, 2.0]
     assert rec["steps_cold"][0]["median_extra_s"] == 1.0  # both label steps +1 s
     assert rec["peak_mb_max_step"]["COLD"] == [80.0] * 10
+
+
+def test_warmup_mode_is_validated_and_passed_as_an_argument():
+    assert warmup_argv(IMAGE, "asap7")[-1] == "full"
+    assert warmup_argv(IMAGE, "asap7", "openroad_yosys")[-2:] == ["asap7", "openroad_yosys"]
+    with pytest.raises(ValueError, match="invalid warm-up mode"):
+        warmup_argv(IMAGE, "asap7", "everything; rm -rf /")
+
+
+def test_partial_warmup_reads_only_openroad_yosys_and_the_platform(tmp_path):
+    root = tmp_path / "orfs"
+    files = {
+        "tools/install/OpenROAD/bin/a": 1000,
+        "tools/install/yosys/bin/b": 1000,
+        "tools/install/kepler-formal/bin/k": 50_000_000,  # must not be read in W1p
+        "flow/scripts/s.tcl": 10,
+        "flow/util/u.py": 10,
+        "flow/platforms/asap7/l.lib": 500,
+    }
+    for rel, size in files.items():
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_bytes(b"x" * size)
+    out = subprocess.run([sys.executable, "-c", WARMUP_CODE, str(root), "asap7", "openroad_yosys"],
+                         capture_output=True, text=True, check=True).stdout  # fmt: skip
+    info = parse_warmup_log(out)
+    assert info["mode"] == "openroad_yosys" and info["files"] == 5
+    assert info["bytes"] == 2520  # kepler-formal and the Python stdlib were not read
+
+
+def test_l2_criteria():
+    second = {"write_binary_libs": 0.1, "1_2_yosys": 2.4, "6_1_merge": 0.5, "4_rsz_lec": 0.9,
+              "5_2_route": 6.0}  # fmt: skip
+    cold_unwarmed = {**second, "6_1_merge": 3.5, "4_rsz_lec": 2.0, "write_binary_libs": 0.2}
+    r = evaluate_l2(cold_unwarmed, second)
+    assert r["L2a"]["supported"] and r["L2b"]["supported"]  # +4.1 s unwarmed, +0.1 s warmed
+    r = evaluate_l2({**cold_unwarmed, "write_binary_libs": 7.5}, second)
+    assert r["L2a"]["supported"] and not r["L2b"]["supported"]
+    r = evaluate_l2(second, second)  # no cold state at all
+    assert not r["L2a"]["supported"] and not r["L2b"]["interpreted"]
+    r = evaluate_l2({k: v for k, v in cold_unwarmed.items() if k != "4_rsz_lec"}, second)
+    assert r["missing_steps"] == ["4_rsz_lec"] and not r["L2a"]["supported"]
+
+
+def test_run_l2_analyse_on_exported_files(tmp_path):
+    import json
+
+    sys.path.insert(0, str(ROOT / "scripts"))
+    try:
+        import run_l2
+    finally:
+        sys.path.pop(0)
+    from siliconai.eda.collect import make_run_id
+
+    base = {"write_binary_libs": 0.1, "1_2_yosys": 2.4, "6_1_merge": 0.5, "4_rsz_lec": 0.9}
+    runs, steps = [], []
+    for plat in ("asap7", "gf180"):
+        for k in (run_l2.FIRST, run_l2.SECOND):
+            rid = make_run_id(f"gcd_{plat}", {}, k)
+            runs.append({"run_id": rid, "design_id": f"gcd_{plat}", "config_hash": "c",
+                         "status": "success", "injected_fault": None})  # fmt: skip
+            w = dict(base)
+            if k == run_l2.FIRST and plat == "asap7":
+                w.update({"6_1_merge": 3.0, "4_rsz_lec": 2.0})
+            steps += [{"run_id": rid, "step": s, "wall_s": v, "peak_rss_mb": 1.0}
+                      for s, v in w.items()]  # fmt: skip
+    data = tmp_path / "l2"
+    (data / "registry").mkdir(parents=True)
+    (data / "registry/runs.jsonl").write_text("".join(json.dumps(r) + "\n" for r in runs))
+    (data / "registry/steps.jsonl").write_text("".join(json.dumps(s) + "\n" for s in steps))
+    (data / "warmups.json").write_text(json.dumps({"first": {"read_s": 20.0}}))
+    (data / "boot.json").write_text(json.dumps({"uptime_s_at_start": 300.0}))
+    rec = run_l2.analyse(data, {"git_sha": "x"})
+    assert rec["result"]["L2a"]["supported"] and rec["result"]["L2b"]["supported"]
+    assert rec["pairs"]["asap7"]["T_first"] == 7.4 and rec["pairs"]["gf180"]["T_first"] == 3.8
+    assert not rec["pairs"]["asap7"]["first_is_slow_start"]
+
+
+def test_read_tree_counts_files(tmp_path):
+    sys.path.insert(0, str(ROOT / "scripts"))
+    try:
+        import run_l2
+    finally:
+        sys.path.pop(0)
+    (tmp_path / "a").mkdir()
+    (tmp_path / "a/x.blib").write_bytes(b"1" * 10)
+    (tmp_path / "y.blib").write_bytes(b"2" * 5)
+    info = run_l2.read_tree(tmp_path)
+    assert info["files"] == 2 and info["bytes"] == 15

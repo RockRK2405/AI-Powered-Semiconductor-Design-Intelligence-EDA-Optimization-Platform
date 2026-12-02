@@ -12,8 +12,12 @@ What is read (W1, fixed by the L1 protocol):
   ``kepler-formal`` and ``python3`` link against;
 - ``flow/scripts``, ``flow/util`` and ``flow/platforms/<platform>``.
 
+W1p (L2, docs/experiments.md §19) reads only OpenROAD's and Yosys's installations, their linked
+libraries, ``flow/scripts``, ``flow/util`` and the platform: mode ``openroad_yosys``. The reading
+code runs in Python, so W1p also reads the interpreter and the few standard modules it imports.
+
 The command has no shell: the reading code is a constant passed to ``python3 -c``, and the
-platform name is validated before it becomes an argument. The container has no network.
+platform name and mode are validated before they become arguments. The container has no network.
 """
 
 from __future__ import annotations
@@ -28,18 +32,24 @@ from siliconai.eda.orfs import ORFS_PATH, ORFS_ROOT
 from siliconai.eda.runner import run_tool
 
 PLATFORM_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,31}")
+MODES = ("full", "openroad_yosys")  # W1 and W1p
 DROP_CACHES = Path("/proc/sys/vm/drop_caches")
 
-# Runs inside the ORFS container as `python3 -c WARMUP_CODE <orfs root> <platform>`.
+# Runs inside the ORFS container as `python3 -c WARMUP_CODE <orfs root> <platform> [<mode>]`.
 WARMUP_CODE = """\
 import json, os, subprocess, sys, sysconfig, time
 root, plat = sys.argv[1], sys.argv[2]
+mode = sys.argv[3] if len(sys.argv) > 3 else "full"
 t0 = time.monotonic()
 tools = root + "/tools/install"
-bins = [tools + "/OpenROAD/bin/openroad", tools + "/yosys/bin/yosys",
-        tools + "/kepler-formal/bin/kepler-formal", sys.executable]
-dirs = [tools, "/opt/orfs-python", sysconfig.get_paths()["stdlib"],
-        root + "/flow/scripts", root + "/flow/util", root + "/flow/platforms/" + plat]
+flow = [root + "/flow/scripts", root + "/flow/util", root + "/flow/platforms/" + plat]
+if mode == "full":
+    bins = [tools + "/OpenROAD/bin/openroad", tools + "/yosys/bin/yosys",
+            tools + "/kepler-formal/bin/kepler-formal", sys.executable]
+    dirs = [tools, "/opt/orfs-python", sysconfig.get_paths()["stdlib"]] + flow
+else:
+    bins = [tools + "/OpenROAD/bin/openroad", tools + "/yosys/bin/yosys"]
+    dirs = [tools + "/OpenROAD", tools + "/yosys"] + flow
 files = set()
 for b in bins:
     out = subprocess.run(["ldd", b], capture_output=True, text=True).stdout
@@ -62,7 +72,7 @@ for p in sorted(files):
         n += 1
     except OSError:
         pass
-print("SILICONAI_WARMUP " + json.dumps({"files": n, "bytes": size,
+print("SILICONAI_WARMUP " + json.dumps({"files": n, "bytes": size, "mode": mode,
       "read_s": round(time.monotonic() - t0, 2)}))
 """
 
@@ -77,9 +87,11 @@ class WarmupResult:
     read_s: float | None = None  # inside the container
 
 
-def warmup_argv(image: str, platform: str) -> list[str]:
+def warmup_argv(image: str, platform: str, mode: str = "full") -> list[str]:
     if not PLATFORM_RE.fullmatch(platform):
         raise ValueError(f"invalid platform name: {platform!r}")
+    if mode not in MODES:
+        raise ValueError(f"invalid warm-up mode: {mode!r}")
     return [
         "docker",
         "run",
@@ -95,6 +107,7 @@ def warmup_argv(image: str, platform: str) -> list[str]:
         WARMUP_CODE,
         ORFS_ROOT,
         platform,
+        mode,
     ]
 
 
@@ -108,14 +121,16 @@ def parse_warmup_log(text: str) -> dict | None:
     return None
 
 
-def run_warmup(image: str, platform: str, *, log_dir: Path, timeout_s: int = 900) -> WarmupResult:
-    """Read the tool and platform files of ``image`` into the page cache (W1)."""
+def run_warmup(
+    image: str, platform: str, *, log_dir: Path, timeout_s: int = 900, mode: str = "full"
+) -> WarmupResult:
+    """Read the tool and platform files of ``image`` into the page cache (W1, or W1p)."""
     log_dir = Path(log_dir)
     log_dir.mkdir(parents=True, exist_ok=True)
     res = run_tool(
-        warmup_argv(image, platform),
+        warmup_argv(image, platform, mode),
         cwd=log_dir,
-        log_path=log_dir / f"warmup_{platform}.log",
+        log_path=log_dir / f"warmup_{platform}_{mode}.log",
         timeout_s=timeout_s,
         measure=False,
     )
