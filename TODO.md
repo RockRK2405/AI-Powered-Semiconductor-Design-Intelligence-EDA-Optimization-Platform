@@ -180,6 +180,14 @@ Each item is specific and independently checkable. IDs are stable.
   - **L2b could not be evaluated:** the protocol named a Yosys step that asap7 does not run.
   - **Not pre-registered:** the warmed OpenROAD steps took +0.31 s.
   - The warm-up stays off by default.
-- [ ] P11-11 **Run L3 at the start of the next session, before anything else touches Docker:**
-  `python scripts/run_l2.py --experiment l3` (§20). If L3a and L3b pass, make
-  `siliconai sweep --warmup` the default.
+- [x] P11-11 L3 (`docs/experiments.md` §20), run 45 s after a boot.
+  - L3a supported: +5.11 s in unwarmed steps.
+  - L3b supported: +0.30 s in warmed OpenROAD steps.
+  - `siliconai sweep` now warms up by default (`--no-warmup` to skip).
+- [ ] P11-12 Measure the full W1's own cost and effect right after a boot. L3 tested W1p; the full
+  W1 reads a superset, but neither its duration after a boot nor its effect on a whole run has
+  been measured.
+- [ ] P11-13 Extend the slow-start flag beyond `write_binary_libs`. L2 and L3 showed first runs
+  whose OpenROAD was warm but whose Python/KLayout and kepler-formal were not, and the flag misses
+  them. For example, compare `6_1_merge` and `4_rsz_lec` with per-platform baselines, as a rule
+  fixed before applying it.

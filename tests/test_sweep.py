@@ -454,3 +454,11 @@ def test_execute_and_record_keeps_run_when_step_records_are_rejected(tmp_path, m
         assert run.status == "timeout"
         assert [r["status"] for r in reg.runs()] == ["timeout"]
         assert reg.all_steps() == []
+
+
+def test_sweep_warms_up_by_default_and_can_opt_out():
+    from siliconai.cli import build_parser
+
+    parse = build_parser().parse_args
+    assert parse(["sweep", "s.yaml", "--budget-min", "5"]).warmup is True  # since L3 (§20)
+    assert parse(["sweep", "s.yaml", "--budget-min", "5", "--no-warmup"]).warmup is False

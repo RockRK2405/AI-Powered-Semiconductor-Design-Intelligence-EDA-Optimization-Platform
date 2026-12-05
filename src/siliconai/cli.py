@@ -293,7 +293,7 @@ def cmd_runs(settings: Settings) -> int:
     return 0
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="siliconai")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("doctor", help="check toolchain and configuration")
@@ -321,8 +321,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     sweep.add_argument(
         "--warmup",
         action=argparse.BooleanOptionalAction,
-        default=False,
-        help="read tool and platform files into the page cache before each platform's first run",
+        default=True,  # on since L3 (docs/experiments.md §20, ADR-026)
+        help="read the tools' and the platform's files before each platform's first run in the "
+        "chunk, so the first run after a boot is not slower (default: on)",
     )
 
     exp = sub.add_parser("export", help="export the registry as JSONL")
@@ -354,7 +355,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     adv.add_argument("--period", type=float, default=None, help="clock period (same unit)")
     adv.add_argument("--alpha", type=float, default=0.05, help="per-resource miss rate")
     adv.add_argument("--d1-manifest", type=Path, default=Path("data/d1/d1_v2.manifest.json"))
+    return parser
 
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = build_parser()
     args = parser.parse_args(argv)
     settings = Settings.from_env()
     setup_logging(settings.log_level)

@@ -655,3 +655,25 @@ override conflicts with it. In the image, 20 design configs fix the floorplan (`
   - the slow-start flag would not catch L2's first run, because its slow steps came after a warm
     `write_binary_libs`.
 - **Tests:** 427 passed (`-m "not eda"`), 5 of them new; ruff clean.
+
+
+## P11-11 — L3, the corrected replication (your decision 2026-12-05: "ok go with P11-11")
+
+- **Ran first thing:** the VM had booted under a minute earlier (kernel `fc-v1252`). Nothing
+  read the ORFS image before L3. Its protocol (§20) and code were committed in the previous
+  session.
+- **L3a: supported.** The first run's unwarmed steps took +5.11 s (`6_1_merge` +3.44 s,
+  `4_rsz_lec` +1.67 s). W1p's first read took 15.9 s; after a cache drop, 0.9 s.
+- **L3b: supported.** The warmed OpenROAD steps took +0.30 s (`write_binary_libs` +0.15 s,
+  `1_synth` +0.15 s); the threshold was 0.5 s.
+- **L2 and L3 agree** to within 0.4 s in every judged step.
+- **Applied, as §20 specified:**
+  - `siliconai sweep` warms up (full W1) before each platform's first run by default;
+    `--no-warmup` skips it;
+  - the CLI's parser is now `build_parser()`, so the default is tested;
+  - `scripts/reproduce_mini_d1.sh` passes `--no-warmup` to keep R2's procedure;
+  - ADR-026 is updated.
+- **Open:**
+  - the full W1's own cost and effect right after a boot are not measured (P11-12);
+  - the slow-start flag misses runs that are slow only after `write_binary_libs` (P11-13).
+- **Tests:** 428 passed (`-m "not eda"`), including a new test of the CLI default. The full W1 integration test (`eda`) passed in the ORFS image. Ruff clean.

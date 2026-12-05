@@ -43,7 +43,7 @@ training. Negative results are reported as such.
 | **E9** / H9 ([results](docs/results_decision.md)) | Do calibrated resource requests beat a static policy in a simulated scheduler? | **Yes:** 1.74× the oracle's cost vs 2.15×, on 18 held-out groups |
 | **E10** / H10 ([protocol](docs/copilot.md)) | Does the evidence-tagged copilot answer a 44-question gold set accurately and with grounding? | **Not run** (needs an approved API budget) |
 | **R1, R2** ([results](docs/results_reproduction.md)) | Do the records regenerate from a fresh clone? Do D1 runs regenerate? | **R2 passes:** 6 regenerated flow runs have identical results (0 differences in 5,302 values), with runtime labels 6% off (median). **R1 passes:** all 10 records regenerate with every value identical (19,057 values). On CPUs without AVX-512, one secondary E8 value differs in the 5th decimal |
-| **L1, L2** ([results](docs/results_label_quality.md)) | Why were a few runtime labels up to 2× too large, and does it change any result? | **Not a cold page cache** (L1, not supported). **A slow first read after a VM boot** (L2a, supported): the first run's unwarmed steps took +5.5 s. Whether a warm-up removes it is supported only post hoc; L3 will test it. 3 of 372 D1 runs are flagged; removing them changes no E1 or E1b verdict |
+| **L1–L3** ([results](docs/results_label_quality.md)) | Why were a few runtime labels up to 2× too large, and does it change any result? | **Not a cold page cache** (L1, not supported). **A slow first read after a VM boot:** the first run's unwarmed steps took +5.5 s and +5.1 s on two boots (L2a, L3a). **A warm-up removes it** for the tools it reads, +0.3 s (L3b), so sweeps now warm up by default. 3 of 372 D1 runs are flagged; removing them changes no E1 or E1b verdict |
 
 Protocols for all of these: [`docs/experiments.md`](docs/experiments.md).
 
@@ -90,7 +90,10 @@ pip install -e ".[rtl,app,dashboard]"
 | `siliconai ask "…"` | the copilot. **It calls a paid API** ([`docs/copilot.md`](docs/copilot.md)) |
 
 Generating new data needs Docker and the ORFS image `openroad/orfs@sha256:620c13d9…`
-(`siliconai doctor`, `siliconai sweep`; see [`sweeps/`](sweeps/)).
+(`siliconai doctor`, `siliconai sweep`; see [`sweeps/`](sweeps/)). Before each platform's first
+run, `siliconai sweep` reads that platform's tool and platform files. This keeps the first run
+after a reboot from inflating its runtime labels
+([`docs/results_label_quality.md`](docs/results_label_quality.md)).
 
 ## Reproduce the results
 

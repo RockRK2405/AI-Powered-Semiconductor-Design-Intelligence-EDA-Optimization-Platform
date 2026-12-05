@@ -1,4 +1,4 @@
-# P11-09 and P11-10 results: first-run overhead in runtime labels (L1, L2)
+# P11-09 to P11-11 results: first-run overhead in runtime labels (L1, L2, L3)
 
 **Protocols:**
 
@@ -6,7 +6,8 @@
   added as an addendum (`7af5769`) after L1's results and before any sensitivity analysis.
 - **L2:** §19, committed as `73dc496` about two minutes after a VM boot, before anything read the
   ORFS image. Its code was committed as `5a3aeaf` before the run.
-- **L3:** §20, the corrected replication. Not run yet: it needs another fresh boot (TODO P11-11).
+- **L3:** §20, the corrected replication, committed as `a801dc6`. Its code was committed as
+  `dd339bf`, both in the session before the boot in which L3 ran.
 
 **Code:** committed as `69cd714` before the run (`scripts/run_l1.py`,
 `siliconai/eda/warmup.py`, `siliconai/label_quality.py`).
@@ -20,7 +21,8 @@
 - `data/l1/d1_slow_starts.json`: the flagged D1 runs;
 - `experiments/exploratory_l1_*.json`: the sensitivity runs;
 - `data/l2/` and `experiments/l2.json`: L2 (`scripts/run_l2.py --experiment l2 --from-registry`
-  recomputes it).
+  recomputes it);
+- `data/l3/` and `experiments/l3.json`: L3 (the same with `--experiment l3`).
 
 ## Summary
 
@@ -33,14 +35,16 @@
 | Does removing them change E1 or E1b? (exploratory) | **No.** E1: every verdict and best baseline unchanged; the primary ΔMAE moves by ≤ 0.012. E1b: still not supported, and its ΔMAE moves by ≤ 0.012 |
 | **L2a:** right after a boot, is the first run slow in steps whose tools were not warmed? | **Supported:** +5.48 s in `6_1_merge` (Python/KLayout) and `4_rsz_lec` (kepler-formal), against a threshold of 1.5 s |
 | **L2b:** are the steps whose tools were warmed not slow? | **Could not be evaluated.** The protocol named a Yosys step that asap7 does not run. **Not pre-registered:** the warmed OpenROAD steps had +0.31 s (threshold 0.5 s) |
+| **L3a:** the same as L2a, on a new boot | **Supported:** +5.11 s (threshold 1.5 s) |
+| **L3b:** are the warmed OpenROAD steps not slow? | **Supported:** +0.30 s (threshold 0.5 s), with the steps fixed in advance |
 
 **As pre-registered:**
 
 - **L1:** the page-cache explanation is rejected.
 - **L2:** a cold state after a boot exists, which supports the after-boot explanation. Whether
-  the warm-up removes it is supported only post hoc.
-- `siliconai sweep --warmup` therefore stays off by default, until L3 (§20) tests it with the
-  right steps on a new boot.
+  the warm-up removes it was supported only post hoc.
+- **L3:** both criteria supported on a new boot. As §20 specified, `siliconai sweep` now warms up
+  before each platform's first run by default (`--no-warmup` turns it off).
 
 ## 1. L1 as pre-registered
 
@@ -257,11 +261,53 @@ anything else had read the ORFS image in that boot.
 - **The slow-start flag misses some cases:** a run whose OpenROAD was warm but whose
   Python/KLayout was not is not flagged.
 
+## 5. L3: the corrected replication (P11-11)
+
+**The run:** 45 s after the VM booted (boot id `e44c0bdc…`), before anything else had read the
+ORFS image. Same sequence as L2, with fresh run ids.
+
+| | L3 | L2 |
+|---|---|---|
+| W1p's first read (504 MB) | 15.91 s | 17.25 s |
+| W1p again, after a page-cache drop | 0.90 s | 0.85 s |
+| T, FIRST / SECOND | 34.56 s / 29.54 s | 35.66 s / 29.19 s |
+| `6_1_merge` extra (not warmed) | +3.44 s | +3.81 s |
+| `4_rsz_lec` extra (not warmed) | +1.67 s | +1.67 s |
+| `write_binary_libs` extra (warmed) | +0.15 s | +0.12 s |
+| `1_synth` extra (warmed) | +0.15 s | +0.19 s |
+| largest other warmed step | +0.66 s (`6_report`) | +0.47 s (`6_report`) |
+
+- **L3a, the boot was cold:** 3.44 + 1.67 = 5.11 s ≥ 1.5 s. **Supported.**
+- **L3b, the warm-up removes the overhead of what it read:** 0.15 + 0.15 = 0.30 s ≤ 0.5 s.
+  **Supported.**
+- **The two boots agree** to within 0.4 s in every step that matters.
+- **Remaining warm-step overhead:** `6_report`, an OpenROAD step, is the largest warmed extra in
+  both (+0.66 s and +0.47 s). It may read something W1p does not; not investigated.
+- **gf180 afterwards (descriptive):** its platform files had not been read. The Yosys steps,
+  which read gf180's liberty files, took +1.05 s, and routing +0.80 s.
+
+**What changed in the code** (as §20 specified):
+
+- `siliconai sweep` runs the full W1 before the first run of each platform in each sweep chunk.
+  W1 reads everything W1p reads, plus kepler-formal and the Python environment.
+- `--no-warmup` turns it off. `scripts/reproduce_mini_d1.sh` passes it, so that R2's procedure
+  stays as it was run.
+- **The cost:** W1 reads 1.1–1.3 GB per platform.
+  - In L1, that took 2.2–2.7 s when the files had already been read in the boot, and up to 8 s
+    for a platform whose files had not.
+  - Right after a boot, a full W1 has not been timed. At W1p's rate for unread files (about
+    30 MB/s), it would take tens of seconds, more than the overhead it removes.
+  - **The gain is not time:** runtime labels no longer depend on whether the machine just
+    booted.
+
 ## Limits
 
 - **L1 tested the guest page cache only.** L2 tested the after-boot case, with one pair of runs
   and no replication.
-- **L2b was mis-specified.** Only L3 can turn the warm-up on by default.
+- **L2b was mis-specified;** L3 is the pre-registered evidence for the warm-up. It is one pair of
+  runs, on one design and platform, in one boot. Its agreement with L2 is the only replication.
+- **The full W1 was never measured itself after a boot.** Its effect is inferred: it reads a
+  superset of W1p's files.
 - **Only `gcd` was used,** the smallest design. The overhead is roughly a fixed number of
   seconds, so it matters most for small designs, and L1 was built to see it there.
 - **The flag rule sees only slow starts.** A run that slowed down later, for example during a

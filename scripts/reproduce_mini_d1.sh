@@ -13,7 +13,9 @@ export SILICONAI_HOME="$WORK"
 export SILICONAI_ORFS_IMAGE="openroad/orfs@sha256:620c13d94b80290ccaa6d6d7fbaef9632bdb06ba7e6aedb88da845159b840c09"
 docker info --format '{{.ServerVersion}}' >/dev/null
 mkdir -p "$WORK"
-siliconai sweep sweeps/d1_mini.yaml --budget-min 60
+# --no-warmup: R2 ran before the sweep warm-up became the default (L3, docs/experiments.md §20).
+# Keep the procedure as R2 ran it.
+siliconai sweep sweeps/d1_mini.yaml --budget-min 60 --no-warmup
 siliconai export --out "$WORK/registry"
 python scripts/compare_mini_d1.py --new "$WORK/registry" --out "$WORK/r2_comparison.json"
 python scripts/build_dataset.py --out "$WORK/mini_d1.parquet" --tool-image "$SILICONAI_ORFS_IMAGE"

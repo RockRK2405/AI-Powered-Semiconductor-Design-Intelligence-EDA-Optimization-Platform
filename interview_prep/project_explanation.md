@@ -351,6 +351,8 @@ All from the 16-run pilot on a 4-vCPU cloud VM (`data/pilot_phase1/`). **Quote o
   - I made a mistake there: I named a Yosys step that asap7 doesn't run. So the "warm-up fixes
     it" half is only post hoc, and I kept the warm-up off and pre-registered a replication
     rather than flip it.
+  - The replication ran 45 seconds after the next boot. Unwarmed steps took +5.1 s, warmed ones
+    +0.3 s, matching the first test. Only then did sweeps start warming up by default.
   - Meanwhile, I flag such runs by a signature in a step outside every label, and showed that
     removing them changes none of the published verdicts.
 

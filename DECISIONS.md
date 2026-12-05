@@ -441,7 +441,7 @@ Status values: **Proposed** (awaiting your review) · **Accepted** · **Supersed
   - R1 is unchanged. Reproduction summaries now record the CPU model and the kernel each BLAS
     library selected.
 
-## ADR-026 — Runtime-label quality: record the boot, flag slow starts, keep the warm-up opt-in
+## ADR-026 — Runtime-label quality: record the boot, flag slow starts, warm up before sweeps
 - **Status:** Accepted (P11-09, 2026-12-01).
 - **Context:**
   - R2 found one run whose runtime label was 2× too large because its tools started slowly.
@@ -478,5 +478,14 @@ Status values: **Proposed** (awaiting your review) · **Accepted** · **Supersed
     `--warmup` stays off by default, as L2's rule said.
   - **What would change it:** L3 (§20) repeats the test with the steps fixed in advance, at the
     next fresh boot.
+- **Update (2026-12-05, after L3, §20): the warm-up is on by default.**
+  - L3 ran 45 s after a boot. L3a was supported (+5.11 s in unwarmed steps), and so was L3b
+    (+0.30 s in warmed OpenROAD steps), matching L2.
+  - As §20 specified, `siliconai sweep` runs the full W1 before each platform's first run in a
+    chunk; `--no-warmup` skips it.
+  - `scripts/reproduce_mini_d1.sh` passes `--no-warmup`, so R2's procedure stays as it was run.
+  - Frozen datasets are still unchanged.
+  - The cost is time: W1 reads 1.1–1.3 GB per platform, about 2–8 s once the tools have been read
+    in a boot, more right after a boot (not measured; TODO P11-12).
   - **A weakness L2 showed:** the slow-start flag misses runs whose first OpenROAD step was warm
     but whose later tools were cold.
