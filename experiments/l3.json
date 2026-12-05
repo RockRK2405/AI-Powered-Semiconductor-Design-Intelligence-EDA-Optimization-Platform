@@ -1,0 +1,205 @@
+{
+ "experiment": "l3",
+ "protocol": "docs/experiments.md \u00a720",
+ "image": "openroad/orfs@sha256:620c13d94b80290ccaa6d6d7fbaef9632bdb06ba7e6aedb88da845159b840c09",
+ "host": {
+  "cpu_model": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "logical_cpus": 4,
+  "mem_total_gb": 15.7,
+  "kernel": "6.18.44-fc-v1252",
+  "machine": "x86_64",
+  "boot_id": "e44c0bdc-9e6d-4b3b-b2c8-3e66719e9333"
+ },
+ "git_sha": "5fa400581693d66846ce457e5e1bd73b2f4385b1",
+ "finished_at": "2026-12-05T16:43:23+00:00",
+ "elapsed_s": 182.1,
+ "boot": {
+  "uptime_s_at_start": 45.2,
+  "boot_id": "e44c0bdc-9e6d-4b3b-b2c8-3e66719e9333",
+  "binary_libs_preread": {
+   "files": 9,
+   "bytes": 38411291,
+   "read_s": 1.23
+  }
+ },
+ "warmed_steps": [
+  "write_binary_libs",
+  "1_synth"
+ ],
+ "unwarmed_steps": [
+  "6_1_merge",
+  "4_rsz_lec"
+ ],
+ "result": {
+  "L2a": {
+   "steps": [
+    "6_1_merge",
+    "4_rsz_lec"
+   ],
+   "missing_steps": [],
+   "unwarmed_extra_s": 5.11,
+   "supported": true
+  },
+  "L2b": {
+   "steps": [
+    "write_binary_libs",
+    "1_synth"
+   ],
+   "missing_steps": [],
+   "evaluable": true,
+   "warmed_extra_s": 0.3,
+   "interpreted": true,
+   "supported": true
+  },
+  "extra_s": {
+   "6_1_merge": 3.44,
+   "4_rsz_lec": 1.67,
+   "6_report": 0.66,
+   "1_synth": 0.15,
+   "write_binary_libs": 0.15,
+   "6_final_lec": 0.08,
+   "2_3_floorplan_tapcell": 0.04,
+   "6_1_fill": 0.03,
+   "5_3_fillcell": 0.01,
+   "4_1_cts": 0.0,
+   "3_2_place_iop": -0.01,
+   "2_4_floorplan_pdn": -0.02,
+   "3_1_place_gp_skip_io": -0.02,
+   "2_2_floorplan_macro": -0.04,
+   "2_1_floorplan": -0.05,
+   "3_5_place_dp": -0.05,
+   "3_3_place_gp": -0.08,
+   "3_4_place_resized": -0.08,
+   "5_1_grt": -0.08,
+   "5_2_route": -0.63
+  }
+ },
+ "pairs": {
+  "asap7": {
+   "status": [
+    "success",
+    "success"
+   ],
+   "T_first": 34.56,
+   "T_second": 29.54,
+   "first_is_slow_start": false,
+   "evaluation": {
+    "L2a": {
+     "steps": [
+      "6_1_merge",
+      "4_rsz_lec"
+     ],
+     "missing_steps": [],
+     "unwarmed_extra_s": 5.11,
+     "supported": true
+    },
+    "L2b": {
+     "steps": [
+      "write_binary_libs",
+      "1_synth"
+     ],
+     "missing_steps": [],
+     "evaluable": true,
+     "warmed_extra_s": 0.3,
+     "interpreted": true,
+     "supported": true
+    },
+    "extra_s": {
+     "6_1_merge": 3.44,
+     "4_rsz_lec": 1.67,
+     "6_report": 0.66,
+     "1_synth": 0.15,
+     "write_binary_libs": 0.15,
+     "6_final_lec": 0.08,
+     "2_3_floorplan_tapcell": 0.04,
+     "6_1_fill": 0.03,
+     "5_3_fillcell": 0.01,
+     "4_1_cts": 0.0,
+     "3_2_place_iop": -0.01,
+     "2_4_floorplan_pdn": -0.02,
+     "3_1_place_gp_skip_io": -0.02,
+     "2_2_floorplan_macro": -0.04,
+     "2_1_floorplan": -0.05,
+     "3_5_place_dp": -0.05,
+     "3_3_place_gp": -0.08,
+     "3_4_place_resized": -0.08,
+     "5_1_grt": -0.08,
+     "5_2_route": -0.63
+    }
+   }
+  },
+  "gf180": {
+   "status": [
+    "success",
+    "success"
+   ],
+   "T_first": 30.63,
+   "T_second": 28.63,
+   "first_is_slow_start": false,
+   "evaluation": {
+    "L2a": {
+     "steps": [
+      "6_1_merge",
+      "4_rsz_lec"
+     ],
+     "missing_steps": [],
+     "unwarmed_extra_s": -0.01,
+     "supported": false
+    },
+    "L2b": {
+     "steps": [
+      "write_binary_libs",
+      "1_synth"
+     ],
+     "missing_steps": [],
+     "evaluable": true,
+     "warmed_extra_s": 0.4,
+     "interpreted": false,
+     "supported": false
+    },
+    "extra_s": {
+     "1_2_yosys": 0.6,
+     "5_2_route": 0.49,
+     "1_1_yosys_canonicalize": 0.45,
+     "1_synth": 0.43,
+     "5_1_grt": 0.31,
+     "6_report": 0.11,
+     "3_2_place_iop": 0.02,
+     "2_4_floorplan_pdn": 0.01,
+     "6_1_merge": 0.01,
+     "2_1_floorplan": 0.0,
+     "2_2_floorplan_macro": 0.0,
+     "3_1_place_gp_skip_io": 0.0,
+     "6_final_lec": 0.0,
+     "2_3_floorplan_tapcell": -0.01,
+     "3_5_place_dp": -0.01,
+     "5_3_fillcell": -0.01,
+     "4_rsz_lec": -0.02,
+     "write_binary_libs": -0.03,
+     "6_1_fill": -0.04,
+     "3_3_place_gp": -0.08,
+     "3_4_place_resized": -0.08,
+     "4_1_cts": -0.18
+    }
+   }
+  }
+ },
+ "warmups": {
+  "first": {
+   "platform": "asap7",
+   "ok": true,
+   "wall_s": 21.02,
+   "files": 8856,
+   "bytes": 503899465,
+   "read_s": 15.91
+  },
+  "second": {
+   "platform": "asap7",
+   "ok": true,
+   "wall_s": 1.22,
+   "files": 8856,
+   "bytes": 503899465,
+   "read_s": 0.9
+  }
+ }
+}

@@ -1,0 +1,2 @@
+{"design_group":"gcd","design_id":"gcd_asap7","license":null,"name":"gcd","origin":"orfs","platform":"asap7","source":"ORFS ./designs/asap7/gcd/config.mk"}
+{"design_group":"gcd","design_id":"gcd_gf180","license":null,"name":"gcd","origin":"orfs","platform":"gf180","source":"ORFS ./designs/gf180/gcd/config.mk"}
