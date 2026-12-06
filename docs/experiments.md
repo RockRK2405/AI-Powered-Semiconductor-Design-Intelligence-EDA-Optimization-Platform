@@ -955,6 +955,65 @@ uptime and the boot id, and record both.
 - **If L3a fails:** L3 is inconclusive, because the boot was not cold.
 - **If L3a passes and L3b fails:** the warm-up stays off.
 
+## 21. L4 — a slow-start flag from idle time, validated on unseen runs (P11-13)
+
+Written on 2026-12-06, about 10 minutes after a VM boot, before anything read the ORFS image in
+this boot. The rule below was designed on D1, L1, L2 and R2. It is validated only on L3's runs,
+whose CPU times had not been examined, and on new runs.
+
+### Why
+
+- **The §18 flag misses later cold tools:** it looks only at `write_binary_libs`. L2 and L3 had
+  first runs whose OpenROAD was warm but whose Python/KLayout and kepler-formal were not.
+- **Idle time catches any tool:** a cold start is time spent waiting for the disk, not
+  computing. Exploration showed that a step's idle time (wall − user − sys CPU) is about 0 s
+  when warm and about equal to the extra time when cold.
+  - In L2's first asap7 run: `6_1_merge` 3.78 s, `4_rsz_lec` 1.74 s, `write_binary_libs` 0.12 s;
+    about 0.0 s in the repeat.
+  - In D1, the median run has 0.06 s of idle time in total.
+
+### The rule (fixed now)
+
+- **Idle per step:** idle(s) = max(0, wall(s) − user(s) − sys(s)).
+- **For a run:**
+  - I = the sum of idle(s) over the steps in the label stages (synth to finish);
+  - T = the sum of their wall times, which is the `y__total__ln_wall` input;
+  - r = ln(T / (T − I)): how much the total-time label would shrink without the idle time.
+- **Flag:** a run is flagged if I ≥ 0.5 s and r ≥ 0.05. The 0.05 is just above the within-day
+  noise of 0.026–0.034.
+
+### Validation data
+
+- **L3's four runs** (`data/l3`): FIRST and SECOND of `gcd` on asap7 and on gf180.
+- **New runs, before anything else reads the ORFS image in this boot, with no warm-up:**
+  - `gcd` on asap7 twice, FIRST and SECOND;
+  - then `gcd` on nangate45 twice.
+- **Setup:** the L1 workspace's binary-liberty cache is read first, as in §19. The runs use
+  repeat indices 31 and 32, and are saved in `data/l4/`.
+
+### Ground truth and criteria (pre-registered)
+
+- **Ground truth:** for each FIRST run, g = ln(T_FIRST / T_SECOND), its measured inflation against
+  its immediate repeat.
+- **V1, sensitivity:** every FIRST run with g ≥ 0.10 is flagged.
+- **V2, specificity:**
+  - no SECOND run is flagged;
+  - no FIRST run with g < 0.02 is flagged.
+- **Grey zone:** FIRST runs with 0.02 ≤ g < 0.10 are reported, not judged.
+- **Descriptive:**
+  - r against g for each FIRST run;
+  - the §18 rule's flags on the same runs.
+- **The rule passes if V1 and V2 both hold.**
+
+### What follows
+
+- **If it passes:**
+  - the idle-time rule replaces the §18 rule in `scripts/flag_slow_starts.py` (the §18 flags are
+    still reported);
+  - D1 is re-flagged;
+  - the E1/E1b sensitivity analysis is re-run for the new flagged set (exploratory).
+- **If it fails:** the §18 rule stays, and the failure is reported.
+
 ## Change log
 
 | Date | Change | Reason |
@@ -974,3 +1033,4 @@ uptime and the boot id, and record both.
 | 2026-12-01 (after CI runs 67 and 70; CI only) | `known_differences.json` also lists 0.9571589, the E8 value observed on AMD EPYC 7763 runners (AVX2 only). The 2026-11-30 entry's value came from forcing OpenBLAS kernels on an AVX-512 Xeon, which the real CPU does not reproduce | Two CI failures on that CPU, with the value printed. R1 is unchanged |
 | 2026-12-02 (2 minutes after a boot, before any L2 run) | Added §19: L2 (a partial warm-up in a fresh boot; warmed vs unwarmed steps of the first run) | TODO P11-10, after L1 rejected the page-cache explanation |
 | 2026-12-02 (after L2, before any L3 data) | Added §20: L3, L2 with the warmed steps asap7 actually runs (`write_binary_libs`, `1_synth`) | L2b named `1_2_yosys`, which asap7 does not run, so it could not be evaluated |
+| 2026-12-06 (about 10 minutes after a boot, before any L4 run) | Added §21: L4, a slow-start flag from idle time (wall − CPU), validated on L3 and new runs | TODO P11-13: the §18 flag misses first runs whose later tools were cold |
