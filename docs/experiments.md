@@ -957,8 +957,8 @@ uptime and the boot id, and record both.
 
 ## 21. L4 — a slow-start flag from idle time, validated on unseen runs (P11-13)
 
-Written on 2026-12-06, about 10 minutes after a VM boot, before anything read the ORFS image in
-this boot. The rule below was designed on D1, L1, L2 and R2. It is validated only on L3's runs,
+Written on 2026-12-06, about 2 minutes after a VM boot (the first version said 10; corrected
+before any L4 run), before anything read the ORFS image in this boot. The rule below was designed on D1, L1, L2 and R2. It is validated only on L3's runs,
 whose CPU times had not been examined, and on new runs.
 
 ### Why

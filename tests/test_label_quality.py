@@ -22,7 +22,10 @@ from siliconai.label_quality import (
     binary_libs_written,
     evaluate_l1,
     evaluate_l2,
+    evaluate_l4,
     flow_time,
+    idle_flag,
+    label_idle,
     slow_start,
     step_overheads,
 )
@@ -321,3 +324,34 @@ def test_read_tree_counts_files(tmp_path):
     (tmp_path / "y.blib").write_bytes(b"2" * 5)
     info = run_l2.read_tree(tmp_path)
     assert info["files"] == 2 and info["bytes"] == 15
+
+
+def _st(wall: float, cpu: float) -> dict:
+    return {"wall_s": wall, "cpu_user_s": cpu, "cpu_sys_s": 0.0}
+
+
+def test_label_idle_counts_only_positive_idle_in_the_label_steps():
+    steps = {
+        "write_binary_libs": _st(8.0, 0.1),  # outside the labels: ignored
+        "6_1_merge": _st(4.0, 0.2),  # 3.8 s waiting
+        "5_2_route": _st(6.0, 20.0),  # multithreaded: negative idle counts as 0
+        "1_synth": _st(10.0, 10.0),
+    }
+    m = label_idle(steps)
+    assert m["T"] == 20.0 and m["I"] == 3.8
+    assert m["r"] == round(math.log(20.0 / 16.2), 4) and idle_flag(m)
+    assert not idle_flag({"T": 300.0, "I": 7.7, "r": 0.023})  # large design: small label effect
+    assert not idle_flag({"T": 5.0, "I": 0.4, "r": 0.08})  # below the 0.5 s floor
+
+
+def test_l4_criteria():
+    warm = {"6_1_merge": _st(0.2, 0.2), "1_synth": _st(29.0, 29.0)}
+    cold = {"6_1_merge": _st(4.0, 0.2), "1_synth": _st(29.0, 29.0)}  # g = ln(32.9/29.2)
+    r = evaluate_l4([{"name": "cold", "first": cold, "second": warm},
+                     {"name": "same", "first": warm, "second": warm}])  # fmt: skip
+    assert r["passed"] and r["V1_sensitivity"] and r["V2_specificity"]
+    r = evaluate_l4([{"name": "missed", "first": {**cold, "6_1_merge": _st(4.0, 4.0)},
+                      "second": warm}])  # fmt: skip
+    assert not r["V1_sensitivity"]  # inflated but no idle time: not detected
+    r = evaluate_l4([{"name": "false alarm", "first": cold, "second": cold}])  # g = 0
+    assert not r["V2_specificity"]

@@ -40,6 +40,12 @@ L2_UNWARMED_STEPS = ("6_1_merge", "4_rsz_lec")  # Python with KLayout, kepler-fo
 L2A_MIN_UNWARMED_EXTRA_S = 1.5
 L2B_MAX_WARMED_EXTRA_S = 0.5
 
+# L4 (docs/experiments.md §21): a slow-start flag from idle time (wall - CPU) in the label steps.
+L4_MIN_IDLE_S = 0.5
+L4_MIN_LABEL_INFLATION = 0.05  # r = ln(T / (T - I))
+L4_SENSITIVITY_G = 0.10  # FIRST runs at least this inflated must be flagged
+L4_SPECIFICITY_G = 0.02  # FIRST runs less inflated than this must not be
+
 _BINARY_LIBS_RE = re.compile(r"Binary liberty files: (\d+) written, (\d+) already cached")
 
 
@@ -104,6 +110,41 @@ def evaluate_l2(
         },
         "extra_s": dict(sorted(extra.items(), key=lambda kv: -kv[1])),
     }
+
+
+def label_idle(steps: Mapping[str, Mapping[str, Any]]) -> dict:
+    """T, I and r (§21) of one run, from its steps (step -> {wall_s, cpu_user_s, cpu_sys_s})."""
+    t = idle = 0.0
+    for step, s in steps.items():
+        if stage_of(step) not in LABEL_STAGES or s.get("wall_s") is None:
+            continue
+        t += s["wall_s"]
+        if s.get("cpu_user_s") is not None:
+            idle += max(0.0, s["wall_s"] - s["cpu_user_s"] - (s.get("cpu_sys_s") or 0.0))
+    r = math.log(t / (t - idle)) if t > idle else math.inf
+    return {"T": round(t, 3), "I": round(idle, 3), "r": round(r, 4)}
+
+
+def idle_flag(m: Mapping[str, float]) -> bool:
+    """The §21 slow-start flag: I >= 0.5 s and r >= 0.05."""
+    return m["I"] >= L4_MIN_IDLE_S and m["r"] >= L4_MIN_LABEL_INFLATION
+
+
+def evaluate_l4(pairs: list[dict]) -> dict:
+    """§21 criteria. Each pair is {"name", "first": steps, "second": steps}."""
+    rows = []
+    for p in pairs:
+        f, s = label_idle(p["first"]), label_idle(p["second"])
+        g = math.log(f["T"] / s["T"])
+        rows.append({"name": p["name"], "g": round(g, 4), "first": {**f, "flag": idle_flag(f)},
+                     "second": {**s, "flag": idle_flag(s)}})  # fmt: skip
+    v1 = all(r["first"]["flag"] for r in rows if r["g"] >= L4_SENSITIVITY_G)
+    v2 = not any(r["second"]["flag"] for r in rows) and not any(
+        r["first"]["flag"] for r in rows if r["g"] < L4_SPECIFICITY_G
+    )
+    grey = [r["name"] for r in rows if L4_SPECIFICITY_G <= r["g"] < L4_SENSITIVITY_G]
+    return {"V1_sensitivity": v1, "V2_specificity": v2, "passed": bool(rows) and v1 and v2,
+            "grey_zone": grey, "pairs": rows}  # fmt: skip
 
 
 def _median(xs: list[float]) -> float | None:
