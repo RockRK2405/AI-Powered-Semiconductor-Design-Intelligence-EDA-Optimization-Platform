@@ -21,6 +21,20 @@ Hypotheses are defined in [`research/04_novelty_analysis.md`](../research/04_nov
 Before E1 runs, the dataset is **frozen**: the Parquet file is content-hashed, and every experiment
 record stores that hash. Adding runs creates D1 v2; results are never silently mixed.
 
+**Label-quality columns (P11-14, 2026-12-06):**
+
+- **What:** datasets frozen from now on carry three `meta__` columns: `meta__label_idle_s`,
+  `meta__label_inflation` and `meta__slow_start`, the §21 idle time, its estimated inflation of
+  the total-time label and the slow-start flag. Like every `meta__` column, they are never
+  features.
+- **Frozen versions are unchanged.** D1 v1.1 (`e2159ad066111a2a`) and D1 v2.1
+  (`27a2f8d02503ada3`) are D1 v1 and v2 plus these columns, made by
+  `scripts/annotate_dataset.py`. Dropping the columns gives back the frozen hashes, which the
+  script and a test check.
+- **Use:** `scripts/run_experiments.py --exclude-slow-starts` drops the flagged rows. On D1 v1.1
+  and v2.1, the remaining rows are exactly the inputs of the exploratory L4 sensitivity analysis.
+  Pre-registered experiments keep using the versions they name.
+
 ## 1. Targets, horizons and leakage
 
 - **Stages** *s* ∈ {synth, floorplan, place, cts, route, finish}.
@@ -1034,3 +1048,4 @@ whose CPU times had not been examined, and on new runs.
 | 2026-12-02 (2 minutes after a boot, before any L2 run) | Added §19: L2 (a partial warm-up in a fresh boot; warmed vs unwarmed steps of the first run) | TODO P11-10, after L1 rejected the page-cache explanation |
 | 2026-12-02 (after L2, before any L3 data) | Added §20: L3, L2 with the warmed steps asap7 actually runs (`write_binary_libs`, `1_synth`) | L2b named `1_2_yosys`, which asap7 does not run, so it could not be evaluated |
 | 2026-12-06 (about 10 minutes after a boot, before any L4 run) | Added §21: L4, a slow-start flag from idle time (wall − CPU), validated on L3 and new runs | TODO P11-13: the §18 flag misses first runs whose later tools were cold |
+| 2026-12-06 (after L4; no experiment re-run) | §0: new datasets carry the §21 label-quality columns; D1 v1.1 and v2.1 add them to the frozen versions | TODO P11-14: analyses can exclude or down-weight flagged runs without a separate script. Frozen hashes are unchanged |

@@ -164,3 +164,19 @@ def test_build_refuses_runs_whose_steps_exceed_wall_time():
     check_step_times(runs[:1], steps)
     with pytest.raises(ValueError, match="stale"):
         check_step_times(runs, steps)
+
+
+def test_label_quality_columns_are_built_and_never_features(tmp_path):
+    from siliconai.label_quality import LABEL_QUALITY_COLUMNS
+
+    with _registry(tmp_path) as reg:
+        df = build_table(reg)
+        plain = build_table(reg, label_quality=False)
+    r1 = df.iloc[0]  # label steps: walls 1..6 s, 1 s of CPU each -> 15 s idle of 21 s
+    assert r1["meta__label_idle_s"] == pytest.approx(15.0)
+    assert r1["meta__label_inflation"] == pytest.approx(math.log(21 / 6), abs=1e-4)
+    assert bool(r1["meta__slow_start"])
+    assert not set(LABEL_QUALITY_COLUMNS) & set(plain.columns)
+    assert content_hash(df.drop(columns=list(LABEL_QUALITY_COLUMNS))) == content_hash(plain)
+    for horizon in HORIZONS:
+        assert not set(LABEL_QUALITY_COLUMNS) & set(feature_columns(df, horizon))

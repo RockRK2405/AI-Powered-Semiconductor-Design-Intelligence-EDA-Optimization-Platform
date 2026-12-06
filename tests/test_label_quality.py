@@ -374,3 +374,83 @@ def test_flag_slow_starts_idle_rule_on_a_registry(tmp_path):
     flagged, out = flag_slow_starts.flag_idle(runs, steps)
     assert [f["run_id"] for f in flagged] == ["cold"] and out["n_runs_checked"] == 3
     assert json.dumps(out)  # serialisable
+
+
+def _script(name: str):
+    import importlib
+
+    sys.path.insert(0, str(ROOT / "scripts"))
+    try:
+        return importlib.import_module(name)
+    finally:
+        sys.path.pop(0)
+
+
+def test_label_quality_columns():
+    from siliconai.label_quality import LABEL_QUALITY_COLUMNS, label_quality_columns
+
+    cols = label_quality_columns({"6_1_merge": _st(4.0, 0.2), "1_synth": _st(26.0, 26.0)})
+    assert tuple(cols) == LABEL_QUALITY_COLUMNS
+    assert cols["meta__label_idle_s"] == pytest.approx(3.8)
+    assert cols["meta__label_inflation"] == pytest.approx(math.log(30.0 / 26.2), abs=1e-4)
+    assert cols["meta__slow_start"] is True
+    empty = label_quality_columns({"write_binary_libs": _st(5.0, 0.1)})  # no label step
+    assert empty["meta__label_idle_s"] == 0 and math.isnan(empty["meta__label_inflation"])
+    assert empty["meta__slow_start"] is False
+
+
+def test_annotate_dataset_checks_the_registry_against_the_labels():
+    import pandas as pd
+
+    annotate = _script("annotate_dataset").annotate
+    steps = {"a": {"6_1_merge": _st(4.0, 0.2), "1_synth": _st(26.0, 26.0)}}
+    base = pd.DataFrame({"meta__run_id": ["a"], "y__total__ln_wall": [math.log(30.0)]})
+    out = annotate(base, steps)
+    assert bool(out.loc[0, "meta__slow_start"]) and list(out.columns[:2]) == list(base.columns)
+    with pytest.raises(ValueError, match="already annotated"):
+        annotate(out, steps)
+    with pytest.raises(ValueError, match="no steps"):
+        annotate(base.assign(meta__run_id=["b"]), steps)
+    with pytest.raises(ValueError, match="label time"):  # steps of another run, or a stale label
+        annotate(base.assign(y__total__ln_wall=[math.log(31.0)]), steps)
+
+
+@pytest.mark.parametrize(
+    ("version", "base_hash", "without_flagged_hash", "flagged"),
+    [
+        ("1", "ee0aebdd56278380", "4759fb035caa2c52", 3),
+        ("2", "3f601a94fdbaf60d", "48352c7b8cce9463", 4),
+    ],
+)
+def test_annotated_d1_versions(version, base_hash, without_flagged_hash, flagged):
+    """D1 v1.1/v2.1 = the frozen version + the label-quality columns, and nothing else.
+
+    Dropping the flagged rows gives exactly the inputs of the exploratory L4 sensitivity
+    (experiments/exploratory_l4_*.json), so ``--exclude-slow-starts`` reproduces it.
+    """
+    import json
+
+    import pandas as pd
+
+    from siliconai.data.dataset import content_hash
+    from siliconai.label_quality import LABEL_QUALITY_COLUMNS
+
+    path = ROOT / f"data/d1/d1_v{version}_1.parquet"
+    manifest = json.loads(path.with_suffix(".manifest.json").read_text())
+    df = pd.read_parquet(path)
+    assert content_hash(df) == manifest["content_hash"]
+    assert manifest["base"]["content_hash"] == base_hash
+    assert content_hash(df.drop(columns=list(LABEL_QUALITY_COLUMNS))) == base_hash
+    kept, dropped = _script("run_experiments").drop_slow_starts(df)
+    assert dropped == manifest["slow_starts"] and len(dropped) == flagged
+    assert content_hash(kept.drop(columns=list(LABEL_QUALITY_COLUMNS))) == without_flagged_hash
+    l4 = json.loads((ROOT / "data/l4/d1_slow_starts.json").read_text())
+    assert set(dropped) <= {f["run_id"] for f in l4["flagged"]}
+
+
+def test_exclude_slow_starts_needs_the_column():
+    import pandas as pd
+
+    drop = _script("run_experiments").drop_slow_starts
+    with pytest.raises(SystemExit, match="meta__slow_start"):
+        drop(pd.DataFrame({"meta__run_id": ["a"]}))

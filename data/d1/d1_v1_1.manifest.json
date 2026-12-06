@@ -1,0 +1,52 @@
+{
+  "added_columns": [
+    "meta__label_idle_s",
+    "meta__label_inflation",
+    "meta__slow_start"
+  ],
+  "base": {
+    "content_hash": "ee0aebdd56278380",
+    "file": "d1_v1.parquet"
+  },
+  "columns": 757,
+  "content_hash": "e2159ad066111a2a",
+  "design_groups": [
+    "aes",
+    "dynamic_node",
+    "gcd",
+    "gen_addtree",
+    "gen_alu",
+    "gen_crc",
+    "gen_fifo",
+    "gen_fsm",
+    "gen_mac",
+    "gen_mult",
+    "ibex",
+    "jpeg",
+    "picorv32",
+    "riscv32i",
+    "spi",
+    "uart"
+  ],
+  "designs": 44,
+  "file": "d1_v1_1.parquet",
+  "platforms": [
+    "asap7",
+    "gf180",
+    "ihp-sg13g2",
+    "nangate45",
+    "sky130hd"
+  ],
+  "registry_status_counts": {
+    "failed": 8,
+    "success": 175,
+    "timeout": 3
+  },
+  "rows": 175,
+  "slow_start_rule": "label-step idle time >= 0.5 s and ln(T / (T - idle)) >= 0.05 (docs/experiments.md \u00a721)",
+  "slow_starts": [
+    "gcd_asap7_44136fa3_r0",
+    "gcd_gf180_44136fa3_r0",
+    "uart_asap7_ba182e7b_r0"
+  ]
+}

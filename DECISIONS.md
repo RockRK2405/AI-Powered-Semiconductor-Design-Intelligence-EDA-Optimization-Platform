@@ -502,3 +502,33 @@ Status values: **Proposed** (awaiting your review) · **Accepted** · **Supersed
     and every best baseline unchanged. One secondary E1 target whose interval ended within 0.02
     of zero flips (`y__floorplan__ln_peak`, a memory label). The published verdicts stand, and
     per-target verdicts are read with their intervals.
+
+## ADR-027 — The public deployment is a static, read-only documentation site on Vercel
+- **Status:** Accepted (2026-12-06, at the request to deploy on Vercel).
+- **Context:**
+  - The user asked for deployment on Vercel.
+  - The app runs Yosys and Verilator on uploaded RTL and has no authentication, TLS or rate
+    limiting (ADR-024; TODO P10-05 to P10-09). Exposing it publicly would contradict the
+    project's own security limits.
+  - Vercel serves static files and short serverless functions. It cannot run the EDA tools or
+    the Docker image.
+- **Choice:**
+  - **Public:** a static site generated from the repository's Markdown
+    (`scripts/build_site.py`). It is read-only, has no JavaScript, and is protected by a strict
+    Content-Security-Policy.
+  - **Not public:** the app, raw records and datasets. The app stays local (ADR-024, ADR-025).
+  - **Deploy:** `scripts/deploy_vercel.py` uploads only the built files through Vercel's API,
+    with the token from `VERCEL_TOKEN`.
+  - **Content:** the site renders the same documents as the repository, so it cannot disagree
+    with them. Its numbers come from committed records, like everything else.
+- **Alternatives rejected:**
+  - **The FastAPI app as a Vercel function:** no EDA tools there, no authentication, and public
+    uploads to an unauthenticated endpoint.
+  - **A prediction-only API** (B1 on posted features): an unauthenticated public compute
+    endpoint without rate limiting, for little value over the documented results.
+  - **A hand-written site:** it would drift from the documents.
+- **Consequences:**
+  - A public page now exists. A mistake in the documents is published when the site is
+    rebuilt, so the site is rebuilt from committed, CI-tested commits only.
+  - Deploying the app publicly still needs P10-05 to P10-09 first.
+

@@ -27,6 +27,10 @@
 - `data/l3/` and `experiments/l3.json`: L3 (the same with `--experiment l3`);
 - `data/l4/` and `experiments/l4.json`: L4 (`scripts/run_l4.py --from-registry`);
   `data/l4/d1_slow_starts.json` holds D1 re-flagged with the L4 rule.
+- `data/d1/d1_v1_1.parquet` and `d1_v2_1.parquet` (P11-14): D1 v1 and v2 with the L4 rule's
+  columns (`meta__label_idle_s`, `meta__label_inflation`, `meta__slow_start`). On them,
+  `scripts/run_experiments.py --exclude-slow-starts` uses the inputs of §6's sensitivity
+  analysis.
 
 ## Summary
 

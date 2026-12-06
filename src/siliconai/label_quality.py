@@ -130,6 +130,18 @@ def idle_flag(m: Mapping[str, float]) -> bool:
     return m["I"] >= L4_MIN_IDLE_S and m["r"] >= L4_MIN_LABEL_INFLATION
 
 
+# Dataset columns (P11-14). They are derived from the labels' own steps, so they are meta__
+# columns: never features (siliconai.data.dataset.column_stage).
+LABEL_QUALITY_COLUMNS = ("meta__label_idle_s", "meta__label_inflation", "meta__slow_start")
+
+
+def label_quality_columns(steps: Mapping[str, Mapping[str, Any]]) -> dict:
+    """The §21 idle time, its estimated label inflation r (NaN without label time) and flag."""
+    m = label_idle(steps)
+    r = m["r"] if math.isfinite(m["r"]) else math.nan
+    return dict(zip(LABEL_QUALITY_COLUMNS, (m["I"], r, idle_flag(m)), strict=True))
+
+
 def evaluate_l4(pairs: list[dict]) -> dict:
     """§21 criteria. Each pair is {"name", "first": steps, "second": steps}."""
     rows = []

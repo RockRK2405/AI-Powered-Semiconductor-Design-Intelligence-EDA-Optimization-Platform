@@ -710,3 +710,32 @@ override conflicts with it. In the image, 20 design configs fix the floorplan (`
 - **Next:** P11-14, the flag inside the dataset at freezing time. P11-12 is still open.
 - **Tests:** 431 passed (`-m "not eda"`; 3 Docker tests deselected), 36 of them label-quality
   tests. Ruff check and format clean.
+
+## P11-14 and the public site (your decision 2026-12-06: "ok go with P11-14 … if there's something to do with deployment do it in vercel")
+
+- **P11-14, the slow-start flag in the datasets:**
+  - `build_table` adds three `meta__` columns to every dataset frozen from now on:
+    `meta__label_idle_s`, `meta__label_inflation` and `meta__slow_start` (§21's rule). Like all
+    `meta__` columns, they are never features; a test checks that for every horizon.
+  - **New versions of the frozen datasets:** D1 v1.1 (`e2159ad066111a2a`, 175 rows, 3 flagged)
+    and D1 v2.1 (`27a2f8d02503ada3`, 354 rows, 4 flagged), made by `scripts/annotate_dataset.py`.
+    - The script refuses to write unless every row's label time in the registry matches its
+      `y__total__ln_wall`. It also checks that dropping the new columns gives back the frozen
+      hashes (`ee0aebdd56278380`, `3f601a94fdbaf60d`).
+    - The flagged runs are the same 4 as `data/l4/d1_slow_starts.json`.
+  - **`run_experiments.py --exclude-slow-starts`** drops flagged rows and records which. On v1.1
+    and v2.1, the remaining rows hash to the inputs of the L4 sensitivity analysis
+    (`4759fb035caa2c52`, `48352c7b8cce9463`) once the new columns are dropped. Because `meta__`
+    columns are never features, it reproduces that analysis without re-running it (tested).
+  - Frozen datasets and every pre-registered record are unchanged.
+- **Deployment on Vercel (ADR-027):**
+  - **Deployed:** a static, read-only site of the documentation (README, `docs/`,
+    architecture, decisions). Built by `scripts/build_site.py` with no JavaScript and a strict
+    CSP; uploaded by `scripts/deploy_vercel.py`, which sends only the built files.
+  - **Not deployed:** the app. It runs EDA tools on uploads and has no authentication, and
+    Vercel can't run the tools anyway. It stays local (ADR-024).
+  - Checked: 27 files, 2.6 MB. Playwright on desktop and phone width showed no console errors
+    and no horizontal scroll.
+- **Tests:** 444 passed (`-m "not eda"`; 3 Docker tests deselected), 13 of them new: 6 for
+  P11-14, 7 for the site and the deploy script. Ruff check and format clean.
+

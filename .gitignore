@@ -22,3 +22,7 @@ data/processed/
 # Reproduction outputs (summaries are copied to experiments/reproduction/)
 /reproduction/
 demo_out/
+
+# Static project site (scripts/build_site.py) and Vercel CLI state
+/site/
+.vercel/

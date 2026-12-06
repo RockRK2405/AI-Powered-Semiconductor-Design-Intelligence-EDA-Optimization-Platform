@@ -96,6 +96,58 @@ Compared with running the app directly (`docs/app.md`, security limitations):
   - Authentication, TLS and rate limiting (TODO P10-05, P10-07, P10-08).
   - Image signing and a vulnerability scan of the base image and the packages.
 
+## The public project site (Vercel)
+
+**What is public:** a static, read-only site built from this repository's documentation: the
+README, every page in `docs/`, `ARCHITECTURE.md` and `DECISIONS.md` (ADR-027).
+
+**What is not deployed, and why:**
+
+- **The app** (API and dashboard): it runs Yosys and Verilator on uploaded RTL and has no
+  authentication, so it stays on 127.0.0.1 (ADR-024; TODO P10-05, P10-09). Vercel's serverless
+  functions could not run those tools anyway.
+- **Raw records and datasets:** the site shows the documents that report them. The records hold
+  host fingerprints, and the datasets are linked in the repository instead.
+
+**How it is safe to publish:**
+
+- HTML and one stylesheet: no JavaScript, forms, cookies or API.
+- Raw HTML in the Markdown is escaped, not rendered.
+- Only images that a page shows are copied, and only from the repository.
+- `vercel.json` sends a Content-Security-Policy of `default-src 'none'` (styles and images from
+  the site only), plus `X-Frame-Options: DENY`, `nosniff`, `no-referrer` and a
+  Permissions-Policy.
+- The deploy script uploads only the built files, and refuses any other file type.
+- The token comes from `VERCEL_TOKEN`, never from the command line or the repository.
+
+**Build and deploy:**
+
+```bash
+pip install -e ".[site]"
+```
+
+```bash
+python scripts/build_site.py --out site --repo-url https://github.com/<owner>/<repo>
+```
+
+```bash
+VERCEL_TOKEN=... python scripts/deploy_vercel.py --site site --project siliconai
+```
+
+- `--repo-url` turns links to code and records into links to the repository, at the commit the
+  site was built from. Without it they stay plain text.
+- The build is deterministic: the same commit gives the same files.
+- `--preview` makes a preview deployment instead of production.
+- **Deploying on every push (not set up or tested here):** connect the repository in Vercel,
+  with `pip install markdown-it-py && python3 scripts/build_site.py --out site` as the build
+  command and `site` as the output directory. The builder takes the commit from
+  `VERCEL_GIT_COMMIT_SHA` when Vercel sets it.
+
+**Limits:**
+
+- The site is a snapshot. It changes only when it is rebuilt and deployed.
+- It has no search.
+
 ## Reproducing the experiments
 
 These steps are the procedure of `docs/experiments.md` §17. The results are in

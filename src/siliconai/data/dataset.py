@@ -2,7 +2,9 @@
 
 One row per run. Column families (the prefix encodes the stage at which a value exists):
 
-  meta__*        identifiers and bookkeeping; never features
+  meta__*        identifiers and bookkeeping; never features. Includes the label-quality
+                 columns (P11-14): meta__label_idle_s, meta__label_inflation and
+                 meta__slow_start (docs/experiments.md §21)
   plat__<p>      platform one-hot                    (stage -1: known before the run)
   cfg__<KNOB>    flow-config override, NaN = default (stage -1)
   origin__gen    1 if generated RTL                  (stage -1)
@@ -27,6 +29,7 @@ import pandas as pd
 from siliconai.data.registry import Registry
 from siliconai.eda.orfs import ALLOWED_OVERRIDES
 from siliconai.eda.orfs_parse import stage_of
+from siliconai.label_quality import label_quality_columns
 
 STAGES = ("synth", "floorplan", "place", "cts", "route", "finish")
 STAGE_INDEX = {s: i for i, s in enumerate(STAGES)}
@@ -70,10 +73,13 @@ def build_table(
     tool_image: str | None = None,
     statuses: tuple[str, ...] = ("success",),
     concurrency: int = 1,
+    label_quality: bool = True,
 ) -> pd.DataFrame:
     """Analysis table for runs matching the inclusion rules (docs/experiments.md §0).
 
     Runs from more than one tool image or host CPU model are refused: they must not be mixed.
+    ``label_quality`` adds the §21 slow-start columns (P11-14); D1 v1 and v2 were frozen
+    without them.
     """
     designs = {d["design_id"]: dict(d) for d in registry.designs()}
     runs = [
@@ -108,6 +114,8 @@ def build_table(
             f"plat__{design['platform']}": 1.0,
             "origin__gen": 1.0 if design["origin"] == "generated" else 0.0,
         }
+        if label_quality:
+            row.update(label_quality_columns({s["step"]: s for s in steps_by_run[run["run_id"]]}))
         for key, value in json.loads(run["config_json"]).items():
             row[f"cfg__{key}"] = _cfg_value(value)
         wall: dict[str, float] = defaultdict(float)

@@ -193,6 +193,15 @@ Each item is specific and independently checkable. IDs are stable.
     repeat.
   - D1 re-flagged: 4 of 372 runs.
   - It is now the default in `scripts/flag_slow_starts.py`.
-- [ ] P11-14 Compute the idle-time flag when a dataset is frozen. Store `meta__label_idle_s` and
-  `meta__slow_start` in the dataset, so analyses can exclude or down-weight flagged runs without
-  running a script. This needs a new dataset version, because frozen ones keep their hashes.
+- [x] P11-14 The idle-time flag in the dataset (`docs/experiments.md` §0).
+  - `build_table` adds `meta__label_idle_s`, `meta__label_inflation` and `meta__slow_start` to
+    every dataset frozen from now on.
+  - D1 v1.1 and v2.1 are the frozen versions plus these columns (`scripts/annotate_dataset.py`).
+    Dropping them gives back the frozen hashes.
+  - `scripts/run_experiments.py --exclude-slow-starts` drops flagged rows. On v1.1/v2.1 that is
+    exactly the input of the L4 sensitivity analysis.
+  - Down-weighting is possible with the columns, but no analysis uses it yet.
+- [x] P11-15 A public, static, read-only project site on Vercel (ADR-027, `docs/deploy.md`):
+  `scripts/build_site.py` and `scripts/deploy_vercel.py`. The app itself is not deployed.
+- [ ] P11-16 Rebuild and deploy the site automatically from the default branch: Vercel's Git
+  integration, or a CI job with a `VERCEL_TOKEN` repository secret. Only after CI passes.

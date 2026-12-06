@@ -3,6 +3,11 @@
 Usage: python scripts/run_experiments.py --data data/d1/d1_v1.parquet [--only e1,e3]
        python scripts/run_experiments.py --data data/d1/d1_v2.parquet --only e1b \
            --seen data/d1/d1_v1.parquet
+       python scripts/run_experiments.py --data data/d1/d1_v1_1.parquet --exclude-slow-starts
+
+``--exclude-slow-starts`` drops the rows flagged ``meta__slow_start`` (P11-14; datasets frozen
+with the label-quality columns, such as D1 v1.1 and v2.1). The record is named by the hash of the
+table actually used and lists the dropped runs.
 
 Each experiment writes experiments/<exp>_<dataset-hash>.json with params, dataset hash, git
 SHA and seed. Numbers quoted anywhere in the docs must come from these files.
@@ -47,6 +52,14 @@ def to_jsonable(obj):
     return obj
 
 
+def drop_slow_starts(df: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
+    """``df`` without its rows flagged ``meta__slow_start``, and the dropped run ids."""
+    if "meta__slow_start" not in df.columns:
+        raise SystemExit("--exclude-slow-starts needs a dataset with meta__slow_start (P11-14)")
+    flag = df["meta__slow_start"].astype(bool)
+    return df[~flag].reset_index(drop=True), sorted(df.loc[flag, "meta__run_id"])
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--data", type=Path, required=True)
@@ -56,12 +69,19 @@ def main() -> None:
     parser.add_argument(
         "--seen", type=Path, help="E1b: earlier frozen dataset whose rows are not scored"
     )
+    parser.add_argument(
+        "--exclude-slow-starts", action="store_true", help="drop rows flagged meta__slow_start"
+    )
     args = parser.parse_args()
     df = pd.read_parquet(args.data)
     data_hash = content_hash(df)
     manifest = args.data.with_suffix(".manifest.json")
     if manifest.exists() and json.loads(manifest.read_text())["content_hash"] != data_hash:
         raise SystemExit("dataset does not match its manifest hash: refusing to run")
+    source_hash, excluded = data_hash, None
+    if args.exclude_slow_starts:
+        df, excluded = drop_slow_starts(df)
+        data_hash = content_hash(df)
     args.out_dir.mkdir(parents=True, exist_ok=True)
     wanted = set(args.only.split(","))
     e1_oof = None
@@ -93,6 +113,11 @@ def main() -> None:
             "protocol": "docs/experiments.md",
             "dataset": str(args.data),
             "dataset_hash": data_hash,
+            **(
+                {"source_dataset_hash": source_hash, "excluded_slow_starts": excluded}
+                if excluded is not None
+                else {}
+            ),
             "rows": len(df),
             "design_groups": int(df["meta__design_group"].nunique()),
             "git_sha": git_sha(),
