@@ -353,6 +353,10 @@ All from the 16-run pilot on a 4-vCPU cloud VM (`data/pilot_phase1/`). **Quote o
     rather than flip it.
   - The replication ran 45 seconds after the next boot. Unwarmed steps took +5.1 s, warmed ones
     +0.3 s, matching the first test. Only then did sweeps start warming up by default.
+  - To find affected runs in existing data, I use idle time: wall minus CPU time. A cold start
+    is waiting for the disk, not computing. I designed the rule on old data and validated it on
+    runs it had never seen, from another fresh boot. It caught a run the earlier rule missed and
+    flagged no warm repeat.
   - Meanwhile, I flag such runs by a signature in a step outside every label, and showed that
     removing them changes none of the published verdicts.
 

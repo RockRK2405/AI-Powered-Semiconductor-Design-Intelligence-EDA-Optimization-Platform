@@ -1,4 +1,4 @@
-# P11-09 to P11-11 results: first-run overhead in runtime labels (L1, L2, L3)
+# P11-09 to P11-13 results: first-run overhead in runtime labels (L1–L4)
 
 **Protocols:**
 
@@ -8,6 +8,8 @@
   ORFS image. Its code was committed as `5a3aeaf` before the run.
 - **L3:** §20, the corrected replication, committed as `a801dc6`. Its code was committed as
   `dd339bf`, both in the session before the boot in which L3 ran.
+- **L4:** §21, a slow-start flag from idle time, committed as `136e73f` about 2 minutes after a
+  boot. Its code was committed as `124a952`, before the new runs.
 
 **Code:** committed as `69cd714` before the run (`scripts/run_l1.py`,
 `siliconai/eda/warmup.py`, `siliconai/label_quality.py`).
@@ -22,7 +24,9 @@
 - `experiments/exploratory_l1_*.json`: the sensitivity runs;
 - `data/l2/` and `experiments/l2.json`: L2 (`scripts/run_l2.py --experiment l2 --from-registry`
   recomputes it);
-- `data/l3/` and `experiments/l3.json`: L3 (the same with `--experiment l3`).
+- `data/l3/` and `experiments/l3.json`: L3 (the same with `--experiment l3`);
+- `data/l4/` and `experiments/l4.json`: L4 (`scripts/run_l4.py --from-registry`);
+  `data/l4/d1_slow_starts.json` holds D1 re-flagged with the L4 rule.
 
 ## Summary
 
@@ -37,6 +41,7 @@
 | **L2b:** are the steps whose tools were warmed not slow? | **Could not be evaluated.** The protocol named a Yosys step that asap7 does not run. **Not pre-registered:** the warmed OpenROAD steps had +0.31 s (threshold 0.5 s) |
 | **L3a:** the same as L2a, on a new boot | **Supported:** +5.11 s (threshold 1.5 s) |
 | **L3b:** are the warmed OpenROAD steps not slow? | **Supported:** +0.30 s (threshold 0.5 s), with the steps fixed in advance |
+| **L4:** does a flag based on idle time (wall − CPU) catch inflated labels that the §18 flag misses? | **Passes validation on unseen runs.** Both first runs inflated by ≥ 10% were flagged, one of which the §18 flag missed, and no repeat run was flagged. Its estimate of the inflation was within 0.04 of the measured value |
 
 **As pre-registered:**
 
@@ -45,6 +50,8 @@
   the warm-up removes it was supported only post hoc.
 - **L3:** both criteria supported on a new boot. As §20 specified, `siliconai sweep` now warms up
   before each platform's first run by default (`--no-warmup` turns it off).
+- **L4:** the idle-time flag passed, so it replaces the §18 flag in `scripts/flag_slow_starts.py`
+  (`--rule wbl` keeps the old one).
 
 ## 1. L1 as pre-registered
 
@@ -300,6 +307,59 @@ ORFS image. Same sequence as L2, with fresh run ids.
   - **The gain is not time:** runtime labels no longer depend on whether the machine just
     booted.
 
+## 6. L4: a slow-start flag from idle time (P11-13)
+
+**Why a new flag:**
+
+- The §18 flag looks only at `write_binary_libs`, so it misses runs whose OpenROAD was warm but
+  whose later tools were cold. Those are exactly L2's and L3's first runs.
+- A cold start is time spent waiting for the disk, not computing. On the design data, a step's
+  idle time (wall − user − sys CPU) was about 0 s when warm and close to the extra time when
+  cold.
+
+**The rule** (§21, fixed before validation):
+
+- I is the idle time summed over the label steps;
+- T is their total wall time;
+- r = ln(T / (T − I)) is how much the total-time label would shrink without the idle time;
+- **flag** if I ≥ 0.5 s and r ≥ 0.05.
+
+**Validation on runs it was not designed on:**
+
+- L3's two pairs, whose CPU times had not been examined;
+- two new pairs, run 4 minutes after another boot with no warm-up.
+
+| Pair | Measured inflation g = ln(T_FIRST / T_SECOND) | r of FIRST | FIRST flagged | SECOND flagged | §18 flag on FIRST |
+|---|---|---|---|---|---|
+| L4 asap7 (fully cold) | 0.213 | 0.250 (I 7.45 s) | yes | no (I 0.02 s) | yes |
+| L3 asap7 (OpenROAD warmed) | 0.157 | 0.185 (I 5.83 s) | yes | no (I 0.05 s) | **no** |
+| L3 gf180 (platform files cold) | 0.068 | 0.052 (I 1.55 s) | yes | no | no |
+| L4 nangate45 (platform files cold) | 0.039 | 0.068 (I 2.22 s) | yes | no | no |
+
+- **V1, sensitivity: passed.** Both first runs inflated by ≥ 0.10 were flagged. The §18 flag
+  caught only the fully cold one.
+- **V2, specificity: passed.** No repeat run was flagged.
+  - Their idle time was 0.02–0.06 s.
+  - No first run had g < 0.02, so V2's other half was not exercised.
+- **Grey zone (0.02 ≤ g < 0.10):** both such first runs were flagged.
+  - For L4 nangate45, the flag over-states the inflation: r 0.068 against g 0.039.
+  - Its idle time is real; part of it may also be repeat-to-repeat noise in T.
+- **The fully cold run:** 53.9 s wall against 34.3 s for its repeat, with T inflated by 21%.
+
+**D1 re-flagged with the L4 rule:** 4 of 372 runs (`data/l4/d1_slow_starts.json`).
+
+| Run | In | T | I | r | §18 flag |
+|---|---|---|---|---|---|
+| `gcd_asap7_44136fa3_r0` | D1 v1 | 37.9 s | 9.03 s | 0.272 | yes |
+| `gcd_gf180_44136fa3_r0` | D1 v1 | 32.3 s | 4.32 s | 0.144 | no: the first gf180 run in D1 |
+| `sai_mac_l4_w8_ihp-sg13g2_44136fa3_r0` | D1 v2 | 103.8 s | 9.36 s | 0.095 | yes |
+| `uart_asap7_ba182e7b_r0` | D1 v1 | 40.7 s | 2.87 s | 0.073 | no |
+
+- **`aes_asap7_f1ace752_r0` is no longer flagged.** It has 7.7 s of idle time, but against a
+  332 s label that is r = 0.023. Its start was slow, but its label is barely affected.
+
+**Sensitivity of E1 and E1b to the new flagged set:** *running.*
+
 ## Limits
 
 - **L1 tested the guest page cache only.** L2 tested the after-boot case, with one pair of runs
@@ -308,6 +368,11 @@ ORFS image. Same sequence as L2, with fresh run ids.
   runs, on one design and platform, in one boot. Its agreement with L2 is the only replication.
 - **The full W1 was never measured itself after a boot.** Its effect is inferred: it reads a
   superset of W1p's files.
+- **The idle-time flag was validated on 4 pairs, all `gcd`.**
+  - Its specificity on large, multithreaded designs rests on D1's distribution: median run idle
+    time 0.06 s; the rule flags 4 of 372 runs.
+  - It is not on any ground truth for those designs.
+- **The idle time needs CPU times.** A step whose log has no CPU time adds nothing to I.
 - **Only `gcd` was used,** the smallest design. The overhead is roughly a fixed number of
   seconds, so it matters most for small designs, and L1 was built to see it there.
 - **The flag rule sees only slow starts.** A run that slowed down later, for example during a

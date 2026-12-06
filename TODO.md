@@ -187,7 +187,12 @@ Each item is specific and independently checkable. IDs are stable.
 - [ ] P11-12 Measure the full W1's own cost and effect right after a boot. L3 tested W1p; the full
   W1 reads a superset, but neither its duration after a boot nor its effect on a whole run has
   been measured.
-- [ ] P11-13 Extend the slow-start flag beyond `write_binary_libs`. L2 and L3 showed first runs
-  whose OpenROAD was warm but whose Python/KLayout and kepler-formal were not, and the flag misses
-  them. For example, compare `6_1_merge` and `4_rsz_lec` with per-platform baselines, as a rule
-  fixed before applying it.
+- [x] P11-13 A slow-start flag from idle time (L4, `docs/experiments.md` §21).
+  - Rule: label-step idle time (wall − CPU) I ≥ 0.5 s and r = ln(T / (T − I)) ≥ 0.05.
+  - Validated on 4 unseen pairs: it caught a first run the §18 flag missed, and flagged no
+    repeat.
+  - D1 re-flagged: 4 of 372 runs.
+  - It is now the default in `scripts/flag_slow_starts.py`.
+- [ ] P11-14 Compute the idle-time flag when a dataset is frozen. Store `meta__label_idle_s` and
+  `meta__slow_start` in the dataset, so analyses can exclude or down-weight flagged runs without
+  running a script. This needs a new dataset version, because frozen ones keep their hashes.

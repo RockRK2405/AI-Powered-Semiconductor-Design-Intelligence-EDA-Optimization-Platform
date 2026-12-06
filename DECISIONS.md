@@ -487,5 +487,14 @@ Status values: **Proposed** (awaiting your review) · **Accepted** · **Supersed
   - Frozen datasets are still unchanged.
   - The cost is time: W1 reads 1.1–1.3 GB per platform, about 2–8 s once the tools have been read
     in a boot, more right after a boot (not measured; TODO P11-12).
+- **Update (2026-12-06, after L4, §21): the flag uses idle time.**
+  - **The rule:** a run is flagged if its label steps' idle time (wall − CPU) is I ≥ 0.5 s and
+    r = ln(T / (T − I)) ≥ 0.05. It replaces the `write_binary_libs` rule as the default.
+  - **Why:**
+    - it catches a cold tool at any step, which the old rule did not (L3's first asap7 run);
+    - it measures the label's inflation directly, so it ignores a slow start that barely
+      affects a long run (D1's `aes` on asap7: r = 0.023).
+  - **Validation:** 4 unseen pairs, with both criteria passed. The old rule is kept as
+    `--rule wbl`, and its outputs are unchanged.
   - **A weakness L2 showed:** the slow-start flag misses runs whose first OpenROAD step was warm
     but whose later tools were cold.

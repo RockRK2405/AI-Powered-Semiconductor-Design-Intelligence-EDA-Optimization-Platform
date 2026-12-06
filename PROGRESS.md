@@ -677,3 +677,29 @@ override conflicts with it. In the image, 20 design configs fix the floorplan (`
   - the full W1's own cost and effect right after a boot are not measured (P11-12);
   - the slow-start flag misses runs that are slow only after `write_binary_libs` (P11-13).
 - **Tests:** 428 passed (`-m "not eda"`), including a new test of the CLI default. The full W1 integration test (`eda`) passed in the ORFS image. Ruff clean.
+
+
+## P11-13 — A slow-start flag from idle time, L4 (your decision 2026-12-06: "ok go with P11-13")
+
+- **The idea:** a cold start is time spent waiting for the disk, so a step's idle time
+  (wall − user − sys CPU) shows it, whatever tool is cold.
+  - Exploration on D1, L1, L2 and R2: idle time is about 0 s when warm, and close to the extra
+    time when cold.
+  - In D1, the median run has 0.06 s of idle time.
+- **The rule:** label-step idle time I ≥ 0.5 s and r = ln(T / (T − I)) ≥ 0.05. Because r is an
+  estimate of the label's inflation, a slow start in a long run (D1's `aes`) is not flagged.
+- **Validation, pre-registered (§21, `136e73f`), on runs the rule had not seen:**
+  - The VM had just booted, so four new runs ran 4 minutes after boot with no warm-up: `gcd` on
+    asap7 and on nangate45, twice each. With them, L3's two pairs.
+  - **V1 passed:** both first runs inflated by ≥ 10% were flagged. One of them (L3 asap7) is
+    missed by the §18 flag.
+  - **V2 passed:** no repeat was flagged; their idle time was 0.02–0.06 s.
+  - The estimate r was within 0.04 of the measured inflation.
+  - The fully cold first run's label was 21% too large.
+- **Applied, as §21 specified:**
+  - `scripts/flag_slow_starts.py` uses the idle rule by default (`--rule wbl` for the old one);
+  - D1 re-flagged: 4 of 372 runs, 2 of them new; `aes` on asap7 dropped.
+  - ADR-026 updated.
+- **Sensitivity of E1/E1b to the new set:** running.
+- **Next:** P11-14, the flag inside the dataset at freezing time. P11-12 is still open.
+- **Tests:** 36 label-quality tests pass; the full suite runs with the sensitivity result.
