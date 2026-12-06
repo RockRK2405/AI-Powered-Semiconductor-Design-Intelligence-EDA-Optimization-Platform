@@ -1,0 +1,34 @@
+{
+ "flagged": [
+  {
+   "I": 9.03,
+   "T": 37.91,
+   "r": 0.2721,
+   "run_id": "gcd_asap7_44136fa3_r0",
+   "status": "success"
+  },
+  {
+   "I": 4.32,
+   "T": 32.26,
+   "r": 0.1438,
+   "run_id": "gcd_gf180_44136fa3_r0",
+   "status": "success"
+  },
+  {
+   "I": 9.36,
+   "T": 103.75,
+   "r": 0.0945,
+   "run_id": "sai_mac_l4_w8_ihp-sg13g2_44136fa3_r0",
+   "status": "success"
+  },
+  {
+   "I": 2.87,
+   "T": 40.69,
+   "r": 0.0731,
+   "run_id": "uart_asap7_ba182e7b_r0",
+   "status": "success"
+  }
+ ],
+ "n_runs_checked": 372,
+ "rule": "label-step idle time I >= 0.5 s and r = ln(T / (T - I)) >= 0.05 (docs/experiments.md \u00a721)"
+}

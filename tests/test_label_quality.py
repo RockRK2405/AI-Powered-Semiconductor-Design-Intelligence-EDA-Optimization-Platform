@@ -355,3 +355,22 @@ def test_l4_criteria():
     assert not r["V1_sensitivity"]  # inflated but no idle time: not detected
     r = evaluate_l4([{"name": "false alarm", "first": cold, "second": cold}])  # g = 0
     assert not r["V2_specificity"]
+
+
+def test_flag_slow_starts_idle_rule_on_a_registry(tmp_path):
+    import json
+
+    sys.path.insert(0, str(ROOT / "scripts"))
+    try:
+        import flag_slow_starts
+    finally:
+        sys.path.pop(0)
+    runs = [{"run_id": r, "status": "success"} for r in ("cold", "warm", "big")]
+    steps = {
+        "cold": {"6_1_merge": _st(4.0, 0.2), "1_synth": _st(26.0, 26.0)},
+        "warm": {"6_1_merge": _st(0.2, 0.2), "1_synth": _st(26.0, 26.0)},
+        "big": {"6_1_merge": _st(4.0, 0.2), "5_2_route": _st(300.0, 900.0)},  # r = 0.013
+    }
+    flagged, out = flag_slow_starts.flag_idle(runs, steps)
+    assert [f["run_id"] for f in flagged] == ["cold"] and out["n_runs_checked"] == 3
+    assert json.dumps(out)  # serialisable

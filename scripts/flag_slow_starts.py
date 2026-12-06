@@ -1,17 +1,22 @@
-"""Flag D1 runs whose tools started slowly (P11-09; docs/experiments.md §18, D1 impact).
+"""Flag D1 runs whose runtime labels were inflated by slow tool starts (P11-09, P11-13).
 
 Usage:
-  python scripts/flag_slow_starts.py [--registry data/d1/registry]
-                                     [--out data/l1/d1_slow_starts.json] [--filtered-dir DIR]
+  python scripts/flag_slow_starts.py [--rule idle|wbl] [--registry data/d1/registry]
+                                     [--out FILE] [--filtered-dir DIR]
 
-``--filtered-dir`` also writes D1 v1 and v2 without the flagged rows (with a manifest for v1, which
-E1b's ``--seen`` needs): the inputs of the exploratory E1/E1b sensitivity.
+Two rules:
+- ``idle`` (the default; docs/experiments.md §21, validated in L4): a run is flagged if the idle
+  time of its label steps (wall - user - sys CPU, counting only positive values) is I >= 0.5 s
+  and would shrink its total-time label by r = ln(T / (T - I)) >= 0.05. It catches a cold tool
+  at any step (``siliconai.label_quality.label_idle``, ``idle_flag``). Output by default:
+  ``data/l4/d1_slow_starts.json``.
+- ``wbl`` (§18, kept for comparison): ``write_binary_libs`` took more than 1.0 s + 0.5 s per
+  liberty file it converted. The number converted comes from the step's log when it is on disk
+  (the counts are saved with the output, so the flags can be recomputed without the logs).
+  Output by default: ``data/l1/d1_slow_starts.json``.
 
-A run is flagged if its ``write_binary_libs`` step (outside every label; the first OpenROAD step
-of a run) took more than 1.0 s + 0.5 s per liberty file it converted
-(``siliconai.label_quality.slow_start``). The number converted comes from the step's log when
-it is on disk (the counts are saved with the output, so the flags can be recomputed without the
-logs); otherwise it counts as 0.
+``--filtered-dir`` also writes D1 v1 and v2 without the flagged rows (with a manifest for v1,
+which E1b's ``--seen`` needs): the inputs of the exploratory E1/E1b sensitivity.
 """
 
 from __future__ import annotations
@@ -21,25 +26,22 @@ import json
 from pathlib import Path
 
 from siliconai.label_quality import (
+    L4_MIN_IDLE_S,
+    L4_MIN_LABEL_INFLATION,
     SLOW_START_BASE_S,
     SLOW_START_PER_LIBRARY_S,
     binary_libs_written,
+    idle_flag,
+    label_idle,
     slow_start,
 )
 from siliconai.reproduce import load_registry
 
 ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_OUT = {"idle": "data/l4/d1_slow_starts.json", "wbl": "data/l1/d1_slow_starts.json"}
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--registry", type=Path, default=ROOT / "data/d1/registry")
-    ap.add_argument("--out", type=Path, default=ROOT / "data/l1/d1_slow_starts.json")
-    ap.add_argument("--filtered-dir", type=Path)
-    args = ap.parse_args()
-    prev = json.loads(args.out.read_text()) if args.out.exists() else {}
-    known = prev.get("converted", {})
-    runs, steps = load_registry(args.registry)
+def flag_wbl(runs: list[dict], steps: dict, known: dict) -> tuple[list[dict], dict]:
     converted, flagged = {}, []
     for run in sorted(runs, key=lambda r: r["run_id"]):
         step = steps.get(run["run_id"], {}).get("write_binary_libs")
@@ -65,9 +67,44 @@ def main() -> None:
         "per converted liberty file",
         "n_runs_checked": len(converted),
         "n_converted_unknown": sum(v is None for v in converted.values()),
-        "flagged": flagged,
         "converted": converted,
     }
+    return flagged, out
+
+
+def flag_idle(runs: list[dict], steps: dict) -> tuple[list[dict], dict]:
+    flagged, checked = [], 0
+    for run in sorted(runs, key=lambda r: r["run_id"]):
+        if run["run_id"] not in steps:
+            continue
+        checked += 1
+        m = label_idle(steps[run["run_id"]])
+        if idle_flag(m):
+            flagged.append({"run_id": run["run_id"], "status": run["status"], **m})
+    out = {
+        "rule": f"label-step idle time I >= {L4_MIN_IDLE_S} s and r = ln(T / (T - I)) >= "
+        f"{L4_MIN_LABEL_INFLATION} (docs/experiments.md §21)",
+        "n_runs_checked": checked,
+    }
+    return flagged, out
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--rule", choices=("idle", "wbl"), default="idle")
+    ap.add_argument("--registry", type=Path, default=ROOT / "data/d1/registry")
+    ap.add_argument("--out", type=Path)
+    ap.add_argument("--filtered-dir", type=Path)
+    args = ap.parse_args()
+    args.out = args.out or ROOT / DEFAULT_OUT[args.rule]
+    runs, steps = load_registry(args.registry)
+    if args.rule == "wbl":
+        prev = json.loads(args.out.read_text()) if args.out.exists() else {}
+        flagged, out = flag_wbl(runs, steps, prev.get("converted", {}))
+    else:
+        flagged, out = flag_idle(runs, steps)
+    out["flagged"] = flagged
+    args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(out, indent=1, sort_keys=True) + "\n")
     print(json.dumps({k: v for k, v in out.items() if k != "converted"}, indent=1))
     if args.filtered_dir:
