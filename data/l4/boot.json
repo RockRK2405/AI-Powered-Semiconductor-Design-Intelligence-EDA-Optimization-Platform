@@ -1,0 +1,9 @@
+{
+ "uptime_s_at_start": 253.5,
+ "boot_id": "26ffb169-b842-4341-856d-e0ec02350070",
+ "binary_libs_preread": {
+  "files": 9,
+  "bytes": 38411291,
+  "read_s": 2.07
+ }
+}

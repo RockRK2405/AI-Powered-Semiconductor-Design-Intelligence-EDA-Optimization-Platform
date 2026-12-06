@@ -1,0 +1,110 @@
+{
+ "experiment": "l4",
+ "protocol": "docs/experiments.md \u00a721",
+ "image": "openroad/orfs@sha256:620c13d94b80290ccaa6d6d7fbaef9632bdb06ba7e6aedb88da845159b840c09",
+ "host": {
+  "cpu_model": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "logical_cpus": 4,
+  "mem_total_gb": 15.7,
+  "kernel": "6.18.44-fc-v1252",
+  "machine": "x86_64",
+  "boot_id": "26ffb169-b842-4341-856d-e0ec02350070"
+ },
+ "boot": {
+  "uptime_s_at_start": 253.5,
+  "boot_id": "26ffb169-b842-4341-856d-e0ec02350070",
+  "binary_libs_preread": {
+   "files": 9,
+   "bytes": 38411291,
+   "read_s": 2.07
+  }
+ },
+ "git_sha": "124a952924477573c15bc929769f5526fbd6a01b",
+ "finished_at": "2026-12-06T09:04:58+00:00",
+ "elapsed_s": 173.8,
+ "result": {
+  "V1_sensitivity": true,
+  "V2_specificity": true,
+  "passed": true,
+  "grey_zone": [
+   "L3 gf180",
+   "L4 nangate45"
+  ],
+  "pairs": [
+   {
+    "name": "L3 asap7",
+    "g": 0.157,
+    "first": {
+     "T": 34.56,
+     "I": 5.83,
+     "r": 0.1848,
+     "flag": true
+    },
+    "second": {
+     "T": 29.54,
+     "I": 0.05,
+     "r": 0.0017,
+     "flag": false
+    }
+   },
+   {
+    "name": "L3 gf180",
+    "g": 0.0675,
+    "first": {
+     "T": 30.63,
+     "I": 1.55,
+     "r": 0.0519,
+     "flag": true
+    },
+    "second": {
+     "T": 28.63,
+     "I": 0.05,
+     "r": 0.0017,
+     "flag": false
+    }
+   },
+   {
+    "name": "L4 asap7",
+    "g": 0.2135,
+    "first": {
+     "T": 33.7,
+     "I": 7.45,
+     "r": 0.2498,
+     "flag": true
+    },
+    "second": {
+     "T": 27.22,
+     "I": 0.02,
+     "r": 0.0007,
+     "flag": false
+    }
+   },
+   {
+    "name": "L4 nangate45",
+    "g": 0.0389,
+    "first": {
+     "T": 33.85,
+     "I": 2.22,
+     "r": 0.0678,
+     "flag": true
+    },
+    "second": {
+     "T": 32.56,
+     "I": 0.06,
+     "r": 0.0018,
+     "flag": false
+    }
+   }
+  ]
+ },
+ "section18_rule_flags": {
+  "gcd_asap7_44136fa3_r21": false,
+  "gcd_asap7_44136fa3_r22": false,
+  "gcd_gf180_44136fa3_r21": false,
+  "gcd_gf180_44136fa3_r22": false,
+  "gcd_asap7_44136fa3_r31": true,
+  "gcd_asap7_44136fa3_r32": false,
+  "gcd_nangate45_44136fa3_r31": false,
+  "gcd_nangate45_44136fa3_r32": false
+ }
+}
