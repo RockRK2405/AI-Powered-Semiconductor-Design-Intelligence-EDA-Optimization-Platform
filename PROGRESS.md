@@ -729,13 +729,15 @@ override conflicts with it. In the image, 20 design configs fix the floorplan (`
     columns are never features, it reproduces that analysis without re-running it (tested).
   - Frozen datasets and every pre-registered record are unchanged.
 - **Deployment on Vercel (ADR-027):**
-  - **Deployed:** a static, read-only site of the documentation (README, `docs/`,
+  - **Built for deployment:** a static, read-only site of the documentation (README, `docs/`,
     architecture, decisions). Built by `scripts/build_site.py` with no JavaScript and a strict
     CSP; uploaded by `scripts/deploy_vercel.py`, which sends only the built files.
   - **Not deployed:** the app. It runs EDA tools on uploads and has no authentication, and
     Vercel can't run the tools anyway. It stays local (ADR-024).
   - Checked: 27 files, 2.6 MB. Playwright on desktop and phone width showed no console errors
     and no horizontal scroll.
+  - **Deploy status:** pending. The Vercel token was saved on the session's environment but had
+    not reached the network proxy yet (Vercel answered "missing token").
 - **Tests:** 444 passed (`-m "not eda"`; 3 Docker tests deselected), 13 of them new: 6 for
   P11-14, 7 for the site and the deploy script. Ruff check and format clean.
 
