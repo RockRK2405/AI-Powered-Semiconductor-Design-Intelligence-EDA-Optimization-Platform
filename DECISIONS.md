@@ -498,3 +498,7 @@ Status values: **Proposed** (awaiting your review) · **Accepted** · **Supersed
     `--rule wbl`, and its outputs are unchanged.
   - **A weakness L2 showed:** the slow-start flag misses runs whose first OpenROAD step was warm
     but whose later tools were cold.
+  - **Sensitivity (exploratory):** removing the 4 runs it flags leaves H1 and H1b not supported
+    and every best baseline unchanged. One secondary E1 target whose interval ended within 0.02
+    of zero flips (`y__floorplan__ln_peak`, a memory label). The published verdicts stand, and
+    per-target verdicts are read with their intervals.

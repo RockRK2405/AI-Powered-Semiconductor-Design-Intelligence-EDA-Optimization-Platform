@@ -42,6 +42,7 @@
 | **L3a:** the same as L2a, on a new boot | **Supported:** +5.11 s (threshold 1.5 s) |
 | **L3b:** are the warmed OpenROAD steps not slow? | **Supported:** +0.30 s (threshold 0.5 s), with the steps fixed in advance |
 | **L4:** does a flag based on idle time (wall − CPU) catch inflated labels that the §18 flag misses? | **Passes validation on unseen runs.** Both first runs inflated by ≥ 10% were flagged, one of which the §18 flag missed, and no repeat run was flagged. Its estimate of the inflation was within 0.04 of the measured value |
+| Does removing the runs it flags in D1 change E1 or E1b? (exploratory) | **No pre-registered verdict changes:** H1 and H1b stay not supported. ΔMAE moves by ≤ 0.029. One secondary E1 target near the boundary flips to supported (`y__floorplan__ln_peak`, a memory label the flag cannot have corrected), and the route-wall interval now excludes zero on the side where HGB is worse |
 
 **As pre-registered:**
 
@@ -358,7 +359,71 @@ ORFS image. Same sequence as L2, with fresh run ids.
 - **`aes_asap7_f1ace752_r0` is no longer flagged.** It has 7.7 s of idle time, but against a
   332 s label that is r = 0.023. Its start was slow, but its label is barely affected.
 
-**Sensitivity of E1 and E1b to the new flagged set:** *running.*
+**Sensitivity of E1** (exploratory; D1 v1 without its 3 flagged rows, 172 of 175):
+
+| Target | Best baseline | HGB − baseline ΔMAE, committed | Without L4-flagged rows | Verdict |
+|---|---|---|---|---|
+| `y__route__ln_wall` (primary) | B1 | +0.189 [−0.003, +0.320] | +0.198 [**+0.018**, +0.327] | not supported, unchanged |
+| `y__total__ln_wall` (primary) | B1 | +0.148 [−0.043, +0.354] | +0.164 [−0.032, +0.369] | not supported, unchanged |
+| `y__floorplan__ln_peak` | B1 | −0.015 [−0.056, +0.015] | −0.022 [−0.052, **−0.002**] | **not supported → supported** |
+| `y__floorplan__ln_wall` | B1 | −0.086 [−0.235, +0.048] | −0.115 [−0.261, +0.011] | not supported, unchanged |
+| `y__cts__ln_wall` | B1 | −0.001 [−0.180, +0.197] | +0.023 [−0.177, +0.212] | not supported, unchanged |
+
+- **H1 stays not supported,** and every best baseline is unchanged (B1 for all 11 targets).
+- **The shifts are small:** ΔMAE moves by at most 0.029 (`y__floorplan__ln_wall`), against
+  intervals 0.03–0.40 wide.
+- **Two intervals cross zero, both by less than 0.02:**
+  - **`y__route__ln_wall`:** the interval now excludes zero on the side where HGB is *worse* than
+    B1. H1 asked whether HGB is better, so its verdict cannot change. The committed record
+    already had HGB worse in its point estimate, with a lower bound of −0.003; the L1
+    sensitivity had −0.002. Whether this interval excludes zero depends on which 2–3 rows are
+    removed, so it is not a new finding.
+  - **`y__floorplan__ln_peak`:** a secondary target becomes supported (4 of 11 instead of 3).
+    A slow start inflates wall time, not peak memory, so this is not a corrected label. It is
+    what removing 3 rows does to a design-group bootstrap at the boundary.
+- **What this shows:** verdicts whose interval ends within about 0.02 of zero are fragile to a
+  few rows. That is true of the committed record as well, and is a reason to read E1's per-target
+  verdicts together with their intervals.
+
+**Sensitivity of E1b** (exploratory; D1 v2 without its 4 flagged rows, with D1 v1 without its 3
+as the seen rows; 178 new runs scored instead of 179):
+
+| Target | Hybrid − B1 ΔMAE on new runs, committed | Without L4-flagged rows | HGB − B1, committed → without |
+|---|---|---|---|
+| `y__total__ln_wall` | −0.136 [−0.311, +0.054] | −0.134 [−0.320, +0.058] | −0.126 → −0.121 |
+| `y__route__ln_wall` | −0.135 [−0.312, +0.062] | −0.129 [−0.315, +0.073] | −0.098 → −0.110 |
+
+- **The verdict holds:** H1b stays not supported, because both intervals still include 0.
+- **The point estimates move by at most 0.012.**
+- **Interval coverage on new runs** moves by at most 0.027: 0.821 → 0.848 for the hybrid on
+  route.
+
+**Reading these together:**
+
+- **No pre-registered conclusion changes** with either flag rule (§3 and here): H1 and H1b stay
+  not supported.
+- **The new rule removes a different set:** one more `gcd` run whose start was cold (gf180) and a
+  `uart` run, and it keeps `aes`, whose label was barely inflated. The results move by about as
+  much as with the §18 set.
+- **Where the effect was real,** it was in individual labels (one by 40%), not in conclusions
+  drawn from 175–354 rows.
+
+**Reproduce:**
+
+```bash
+python scripts/flag_slow_starts.py --rule idle --out /tmp/l4flags.json --filtered-dir /tmp/noslow_l4
+```
+
+```bash
+python scripts/run_experiments.py --data /tmp/noslow_l4/d1_v1_noslow.parquet --only e1 --out-dir /tmp/noslow_l4
+```
+
+```bash
+python scripts/run_experiments.py --data /tmp/noslow_l4/d1_v2_noslow.parquet --only e1b --seen /tmp/noslow_l4/d1_v1_noslow.parquet --out-dir /tmp/noslow_l4
+```
+
+The records are `experiments/exploratory_l4_e1_4759fb035caa2c52.json` and
+`experiments/exploratory_l4_e1b_48352c7b8cce9463.json`.
 
 ## Limits
 
@@ -377,5 +442,5 @@ ORFS image. Same sequence as L2, with fresh run ids.
   seconds, so it matters most for small designs, and L1 was built to see it there.
 - **The flag rule sees only slow starts.** A run that slowed down later, for example during a
   pause in the middle of a run, would not be flagged.
-- **The sensitivity analysis is exploratory.** The pre-registered E1 and E1b results stand as
+- **Both sensitivity analyses are exploratory.** The pre-registered E1 and E1b results stand as
   reported.

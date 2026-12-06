@@ -357,8 +357,10 @@ All from the 16-run pilot on a 4-vCPU cloud VM (`data/pilot_phase1/`). **Quote o
     is waiting for the disk, not computing. I designed the rule on old data and validated it on
     runs it had never seen, from another fresh boot. It caught a run the earlier rule missed and
     flagged no warm repeat.
-  - Meanwhile, I flag such runs by a signature in a step outside every label, and showed that
-    removing them changes none of the published verdicts.
+  - Removing the flagged runs, with either the old rule or the idle-time one, leaves both
+    pre-registered hypotheses unchanged. With the new rule, one secondary verdict flipped: its
+    interval's upper end moved from +0.015 to −0.002. I report that as evidence that verdicts so
+    close to the boundary are fragile, not as a finding.
 
 - *Why does the same flow take a different time on a different day?* Wall time depends on the
   machine's state, not only on the design. Results were bit-identical across days, but runtime

@@ -700,6 +700,13 @@ override conflicts with it. In the image, 20 design configs fix the floorplan (`
   - `scripts/flag_slow_starts.py` uses the idle rule by default (`--rule wbl` for the old one);
   - D1 re-flagged: 4 of 372 runs, 2 of them new; `aes` on asap7 dropped.
   - ADR-026 updated.
-- **Sensitivity of E1/E1b to the new set:** running.
+- **Sensitivity of E1/E1b to the new set (exploratory):**
+  - H1 and H1b stay not supported; every best baseline is unchanged; ΔMAE moves by ≤ 0.029.
+  - One secondary target flips at the boundary: `y__floorplan__ln_peak` becomes supported
+    (upper bound −0.002). It is a memory label, which a slow start does not inflate.
+  - The route-wall interval now excludes zero on the side where HGB is worse (lower bound
+    +0.018; committed −0.003). Not a new finding: it depends on which 2–3 rows are removed.
+  - Records: `experiments/exploratory_l4_e1_4759fb035caa2c52.json`, `..._e1b_48352c7b8cce9463.json`.
 - **Next:** P11-14, the flag inside the dataset at freezing time. P11-12 is still open.
-- **Tests:** 36 label-quality tests pass; the full suite runs with the sensitivity result.
+- **Tests:** 431 passed (`-m "not eda"`; 3 Docker tests deselected), 36 of them label-quality
+  tests. Ruff check and format clean.
