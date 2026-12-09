@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RTL features (Phase 4): definitions · SiliconAI</title>
+<meta name="description" content="SiliconAI: ML for EDA flow cost, PPA and failure diagnosis, tested under pre-registered protocols on real OpenROAD runs.">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top"><a class="brand" href="/index.html">SiliconAI</a><nav><ul><li><a href="/index.html">Overview</a></li><li><a href="/docs/experiments.html">Protocol</a></li><li><a href="/architecture.html">Architecture</a></li><li><a href="/decisions.html">Decisions</a></li><li><a href="https://github.com/RockRK2405/AI-Powered-Semiconductor-Design-Intelligence-EDA-Optimization-Platform" rel="noopener noreferrer">Source</a></li></ul></nav></header>
+<div class="layout">
+<aside class="side"><p class="side-h">Results</p><ul><li><a href="/docs/results_d1_v1.html">Results on dataset D1 v1 (E1–E4)</a></li><li><a href="/docs/results_d1_v2.html">Results on dataset D1 v2 (E1b)</a></li><li><a href="/docs/results_d2.html">Results on dataset D2 v1 (E5: log diagnosis)</a></li><li><a href="/docs/results_rtl.html">Phase 4 results: RTL intelligence (lint gate, AST and Yosys features)</a></li><li><a href="/docs/results_ppa.html">Phase 5 results: E6, PPA from RTL features on unseen designs</a></li><li><a href="/docs/results_verification.html">Phase 6 results: E7, test prioritisation on a simulated RTL regression history (D4)</a></li><li><a href="/docs/results_timing_risk.html">Phase 7 results: E8, signoff timing risk on unseen designs</a></li><li><a href="/docs/results_decision.html">Phase 8 results: E9 (simulated scheduling) and the decision engine</a></li><li><a href="/docs/results_reproduction.html">Phase 11 results: R1 and R2 (reproduction from a fresh clone)</a></li><li><a href="/docs/results_label_quality.html">P11-09 to P11-13 results: first-run overhead in runtime labels (L1–L4)</a></li></ul><p class="side-h">Protocols and guides</p><ul><li><a href="/docs/demo.html">Demo</a></li><li><a href="/docs/deploy.html">Deployment and reproduction (Phase 11)</a></li><li><a href="/docs/experiments.html">Experiment protocols E1–E4 (pre-registered)</a></li><li><a href="/docs/rtl_features.html" aria-current="page">RTL features (Phase 4): definitions</a></li><li><a href="/docs/app.html">The SiliconAI app (Phase 10)</a></li><li><a href="/docs/copilot.html">The SiliconAI copilot (Phase 9)</a></li></ul></aside>
+<main class="doc">
+<h1 id="rtl-features-phase-4-definitions">RTL features (Phase 4): definitions</h1>
+<p>This file defines every RTL feature that SiliconAI extracts. The hand-counted answer key
+(<code>tests/data/rtl/answer_key.yaml</code>) was written from these definitions <strong>before</strong> the extractor
+was run on the toy designs. Any later correction to the key is logged in the key itself, with
+the reason.</p>
+<p>All counts are over the <strong>elaborated</strong> design: parameters are resolved, generate loops are
+unrolled, and every module instance is counted separately. So a module instantiated three times
+contributes three times.</p>
+<h2 id="1-ast-features-pyslang-prefix-ast_">1. AST features (pyslang, prefix <code>ast_</code>)</h2>
+<table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>Definition</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ast_loc</code></td>
+<td>Source lines that are not blank and not only a comment, over all files (not elaborated).</td>
+</tr>
+<tr>
+<td><code>ast_modules_used</code></td>
+<td>Distinct module definitions in the elaborated hierarchy, including the top.</td>
+</tr>
+<tr>
+<td><code>ast_instances</code></td>
+<td>Module instances below the top (elaborated; every instance-array element counts).</td>
+</tr>
+<tr>
+<td><code>ast_hier_depth</code></td>
+<td>Instance depth: 1 when the top has no sub-instances.</td>
+</tr>
+<tr>
+<td><code>ast_in_ports</code> / <code>ast_in_bits</code></td>
+<td>Top-level input ports and their total bit width (inouts are counted as inputs).</td>
+</tr>
+<tr>
+<td><code>ast_out_ports</code> / <code>ast_out_bits</code></td>
+<td>Top-level output ports and their total bit width.</td>
+</tr>
+<tr>
+<td><code>ast_always_ff</code></td>
+<td>Procedural blocks with an edge-triggered event control: <code>always_ff</code>, or <code>always @(posedge/negedge …)</code>.</td>
+</tr>
+<tr>
+<td><code>ast_always_comb</code></td>
+<td><code>always_comb</code>, <code>always_latch</code>, <code>always @*</code> and <code>always @(&lt;level-sensitive list&gt;)</code>.</td>
+</tr>
+<tr>
+<td><code>ast_cont_assigns</code></td>
+<td>Continuous assignments (<code>assign a = …, b = …;</code> counts 2).</td>
+</tr>
+<tr>
+<td><code>ast_ff_bits</code></td>
+<td>Total width of the distinct non-array variables written anywhere inside edge-triggered blocks, per instance. A variable written only through a part-select counts at its full width.</td>
+</tr>
+<tr>
+<td><code>ast_mem_bits</code></td>
+<td>Total bits of unpacked-array variables (elements × element width), per instance.</td>
+</tr>
+<tr>
+<td><code>ast_op_addsub</code> / <code>ast_addsub_bits</code></td>
+<td>Binary <code>+</code> and <code>-</code>, and the sum of their context-determined result widths (IEEE 1800 §11.6).</td>
+</tr>
+<tr>
+<td><code>ast_op_mul</code> / <code>ast_mul_bits</code></td>
+<td>Binary <code>*</code>, and the sum of the products of the operands' self-determined widths.</td>
+</tr>
+<tr>
+<td><code>ast_op_divmod</code></td>
+<td>Binary <code>/</code> and <code>%</code>.</td>
+</tr>
+<tr>
+<td><code>ast_op_shift</code></td>
+<td><code>&lt;&lt;</code>, <code>&gt;&gt;</code>, <code>&lt;&lt;&lt;</code>, <code>&gt;&gt;&gt;</code>.</td>
+</tr>
+<tr>
+<td><code>ast_op_compare</code></td>
+<td><code>==</code>, <code>!=</code>, <code>===</code>, <code>!==</code>, <code>==?</code>, <code>!=?</code>, <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code>, <code>&gt;=</code> (relational, not the non-blocking assignment).</td>
+</tr>
+<tr>
+<td><code>ast_op_logical</code></td>
+<td><code>&amp;&amp;</code>, `</td>
+</tr>
+<tr>
+<td><code>ast_op_bitwise</code></td>
+<td>Binary <code>&amp;</code>, `</td>
+</tr>
+<tr>
+<td><code>ast_op_reduction</code></td>
+<td>Unary <code>&amp;</code>, <code>~&amp;</code>, `</td>
+</tr>
+<tr>
+<td><code>ast_op_mux</code></td>
+<td>The conditional operator <code>?:</code>.</td>
+</tr>
+<tr>
+<td><code>ast_if</code></td>
+<td><code>if</code> statements; an <code>else if</code> is a second <code>if</code>.</td>
+</tr>
+<tr>
+<td><code>ast_case</code></td>
+<td><code>case</code>, <code>casez</code>, <code>casex</code> statements.</td>
+</tr>
+</tbody>
+</table>
+<p>Operators and statements are counted only inside <code>always</code>-family blocks and continuous
+assignments (not <code>initial</code>/<code>final</code>), so parameter and range declarations are not counted.
+Expressions that elaboration folds to a constant (for example the index arithmetic <code>4*i</code> on a
+genvar) are not counted either: they make no hardware. <em>(This sentence was made explicit after
+the first extractor run, which counted <code>4*i</code> in <code>gen_lanes</code> as multipliers; the answer key
+already assumed it. See docs/results_rtl.md.)</em> <code>++</code>/<code>--</code> and compound assignments (<code>+=</code>, …)
+count as the corresponding operator.</p>
+<p>Procedural <code>for</code> loops: the loop control (<code>n = n + 1</code>, <code>n &lt;= W</code>) is not counted, and the body is
+counted <strong>once</strong>, not once per iteration. Yosys unrolls the loop, so for designs with procedural
+loops the AST operator counts are lower than the hardware. <em>(Loop control was counted in the
+first D1 run; it was excluded after the cross-check showed it, docs/results_rtl.md §3.)</em> The bodies of functions and tasks are not
+counted (a known gap; none of the hand-checked designs uses them).</p>
+<h2 id="2-yosys-features-prefix-y_">2. Yosys features (prefix <code>y_</code>)</h2>
+<p>The script is <code>read_verilog -sv</code>, <code>hierarchy -check -top &lt;top&gt;</code>, <code>proc</code>. The hierarchy features
+are read from a JSON netlist written at this point. Then <code>flatten</code>, <code>opt_expr</code>, <code>opt_clean</code>,
+<code>opt -nodffe -nosdff</code>, <code>memory -nomap</code> and <code>opt_clean</code> run, and the cell features are read from
+a second JSON netlist (coarse-grain <code>$</code>-cells). Finally <code>fsm_detect -ignore-self-reset</code> and
+<code>fsm -nomap -nodetect</code> run and the FSM features are read from the <code>$fsm</code> cells.</p>
+<p>All three tools see the <strong>synthesis view</strong>: <code>SYNTHESIS</code> is defined (Yosys does this by default;
+pyslang and Verilator are given <code>-DSYNTHESIS</code>), delays such as <code>#1</code> are ignored (Verilator
+<code>--no-timing</code>), and pyslang parses all files as one compilation unit, as Yosys and Verilator do.</p>
+<p><em>Changes after the first run on the answer-key designs (docs/results_rtl.md §2):</em> <code>opt</code> became
+<code>opt -nodffe -nosdff</code>, as in Yosys's own <code>synth</code> script, because <code>fsm_detect</code> skips enable and
+sync-reset flops; and <code>fsm_detect</code> gets <code>-ignore-self-reset</code>, because its default heuristic
+rejected the 1-0-1 detector, whose transitions return to the reset state.</p>
+<table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>Definition</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>y_instances</code> / <code>y_hier_depth</code></td>
+<td>As <code>ast_instances</code> / <code>ast_hier_depth</code>, from the pre-flatten netlist.</td>
+</tr>
+<tr>
+<td><code>y_ff_bits</code></td>
+<td>Sum of <code>WIDTH</code> over flip-flop cells (<code>$dff</code>, <code>$dffe</code>, <code>$adff</code>, <code>$adffe</code>, <code>$sdff</code>, <code>$sdffe</code>, <code>$sdffce</code>, <code>$dffsr</code>, <code>$dffsre</code>, <code>$aldff</code>, <code>$aldffe</code>).</td>
+</tr>
+<tr>
+<td><code>y_latch_bits</code></td>
+<td>Sum of <code>WIDTH</code> over <code>$dlatch</code>, <code>$adlatch</code>, <code>$dlatchsr</code>.</td>
+</tr>
+<tr>
+<td><code>y_mem_bits</code></td>
+<td>Sum of <code>SIZE × WIDTH</code> over <code>$mem</code> / <code>$mem_v2</code> cells with at least one write port (RAM).</td>
+</tr>
+<tr>
+<td><code>y_rom_bits</code></td>
+<td>The same over memories with no write port: ROMs that Yosys infers from <code>case</code> tables. <em>(Split from <code>y_mem_bits</code> after the first D1 cross-check, where all 7 memory disagreements were inferred ROMs; docs/results_rtl.md §3.)</em></td>
+</tr>
+<tr>
+<td><code>y_addsub</code> / <code>y_mul</code> / <code>y_divmod</code></td>
+<td>Counts of <code>$add</code>+<code>$sub</code>, <code>$mul</code>, <code>$div</code>+<code>$mod</code>+<code>$divfloor</code>+<code>$modfloor</code>.</td>
+</tr>
+<tr>
+<td><code>y_compare</code></td>
+<td>Counts of <code>$eq</code>, <code>$ne</code>, <code>$eqx</code>, <code>$nex</code>, <code>$lt</code>, <code>$le</code>, <code>$gt</code>, <code>$ge</code>.</td>
+</tr>
+<tr>
+<td><code>y_mux</code> / <code>y_pmux</code> / <code>y_shift</code></td>
+<td>Counts of <code>$mux</code>, <code>$pmux</code>, and <code>$shl</code>+<code>$shr</code>+<code>$sshl</code>+<code>$sshr</code>+<code>$shift</code>+<code>$shiftx</code>.</td>
+</tr>
+<tr>
+<td><code>y_cells</code></td>
+<td>All coarse cells after <code>opt</code>.</td>
+</tr>
+<tr>
+<td><code>y_fsm</code> / <code>y_fsm_states</code></td>
+<td>Number of <code>$fsm</code> cells after <code>fsm -nomap</code>, and the sum of their <code>STATE_NUM</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>A second, independent Yosys run does a generic synthesis (<code>synth -flatten -top &lt;top&gt;</code>, Yosys's
+built-in gate library). From it come <code>g_cells</code> (all cells), <code>g_ff_bits</code> (single-bit flip-flop
+cells) and <code>g_logic_cells</code> (<code>g_cells − g_ff_bits</code>). These are technology-independent size
+measures for Phase 5. They cannot be counted by hand, so the answer key does not contain them.</p>
+<p><em>Added in Phase 7 (D3 v2):</em> <code>g_depth</code> is the longest topological path, in cells, of the generic
+netlist, from <code>ltp -noff</code> (flip-flops break paths). It is a technology-independent proxy for
+logic depth: unit cells, not real delays. Its test only checks that it is monotone in chain
+length; it is not hand-counted.</p>
+<h2 id="3-which-ast-and-yosys-features-should-agree">3. Which AST and Yosys features should agree</h2>
+<p>They measure the same hardware only for some features. The cross-check (<code>ast_*</code> vs <code>y_*</code>) is
+expected to agree on:</p>
+<ul>
+<li><code>ff_bits</code> and <code>mem_bits</code>, unless Yosys removes flops whose output is unused or constant;</li>
+<li><code>mul</code>, <code>addsub</code> and <code>divmod</code> counts, before any resource sharing (the script runs no
+<code>share</code> or <code>alumacc</code>);</li>
+<li><code>instances</code> and <code>hier_depth</code>.</li>
+</ul>
+<p>They are <strong>not</strong> expected to agree on <code>compare</code> and <code>mux</code>. <code>proc</code> turns <code>case</code> and <code>if</code> into
+<code>$eq</code>, <code>$mux</code> and <code>$pmux</code> cells, and <code>opt</code> folds constant comparisons and turns reset muxes into
+<code>$sdff</code> flops.</p>
+<h2 id="4-lint-gate-verilator">4. Lint gate (Verilator)</h2>
+<p><code>verilator --lint-only -Wall -Wno-fatal --no-timing -DSYNTHESIS -I. --top-module &lt;top&gt;</code>, i.e. the
+synthesis view (<code>#</code> delays ignored). The verdict is:</p>
+<ul>
+<li><code>fail</code> if there is any <code>%Error</code>, or a non-zero exit that no parsed message explains. On <code>fail</code>
+nothing else runs.</li>
+<li><code>warn</code> if there are only warnings;</li>
+<li><code>pass</code> otherwise.</li>
+</ul>
+<p>Each message is parsed into (severity, code, file, line, message). File paths are reported
+relative to the staged input directory, never as absolute server paths.</p>
+<p>One exception was added after the D1 smoke run (docs/results_rtl.md §4). Verilator 5.020
+makes an unknown <code>/*verilator …*/</code> metacomment a hard error that cannot be waived; ORFS's <code>gcd</code>
+has one. Such comments are directives for other Verilator versions and mean nothing to the
+other tools. So they are reported as warnings with the code <code>SAI_UNKNOWN_METACOMMENT</code>, and the
+result records <code>complete: false</code>, because Verilator stops after parsing.</p>
+<h2 id="5-input-safety-summary-details-in-rtl_intelligenceinputspy">5. Input safety (summary; details in <code>rtl_intelligence/inputs.py</code>)</h2>
+<ul>
+<li>
+<p><strong>File names:</strong> bare names with <code>.v</code>/<code>.sv</code>/<code>.vh</code>/<code>.svh</code> only.</p>
+</li>
+<li>
+<p><strong>Upload limits:</strong> 64 files, 1 MiB each, 8 MiB in all. Trusted ORFS designs may use larger limits.</p>
+</li>
+<li>
+<p><strong>Encoding:</strong> UTF-8 text, no NUL bytes.</p>
+</li>
+<li>
+<p><strong>Includes:</strong> <code>`include &quot;&lt;bare name&gt;&quot;</code> only.</p>
+</li>
+<li>
+<p><strong>System tasks:</strong> file-access and process tasks are refused (<code>$readmem*</code>, <code>$fopen</code>,
+<code>$system</code>, …). They are checked twice:</p>
+<ol>
+<li>lexically, with comments removed, before anything runs;</li>
+<li>on the preprocessed token stream in the AST worker, which also catches names built by
+macro token pasting. Yosys does not run if this second check fails.</li>
+</ol>
+</li>
+<li>
+<p><strong>Tool isolation:</strong> every tool runs through <code>run_tool</code>:</p>
+<ul>
+<li>argument lists, no shell;</li>
+<li>allowlisted environment;</li>
+<li>timeout that kills the process group;</li>
+<li>address-space limit;</li>
+<li>the working directory is a fresh 0700 directory holding only the staged files.</li>
+</ul>
+<p>pyslang also runs out of process (<code>python -I -m …ast_features</code>) under the same limits.</p>
+</li>
+<li>
+<p><strong>Known limitations:</strong></p>
+<ul>
+<li>the lexical check may refuse a forbidden name inside a string literal;</li>
+<li>the tools are not sandboxed at the OS level (no seccomp or container) when called from
+the host. The Phase 10 upload service should run them in a container with no network.</li>
+</ul>
+</li>
+</ul>
+</main>
+</div>
+<footer class="foot">A static, read-only snapshot of the repository's documentation. Every number comes from a committed experiment record. The app itself (RTL upload and EDA tools) runs only locally.</footer>
+</body>
+</html>

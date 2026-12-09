@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phase 8 results: E9 (simulated scheduling) and the decision engine · SiliconAI</title>
+<meta name="description" content="SiliconAI: ML for EDA flow cost, PPA and failure diagnosis, tested under pre-registered protocols on real OpenROAD runs.">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top"><a class="brand" href="/index.html">SiliconAI</a><nav><ul><li><a href="/index.html">Overview</a></li><li><a href="/docs/experiments.html">Protocol</a></li><li><a href="/architecture.html">Architecture</a></li><li><a href="/decisions.html">Decisions</a></li><li><a href="https://github.com/RockRK2405/AI-Powered-Semiconductor-Design-Intelligence-EDA-Optimization-Platform" rel="noopener noreferrer">Source</a></li></ul></nav></header>
+<div class="layout">
+<aside class="side"><p class="side-h">Results</p><ul><li><a href="/docs/results_d1_v1.html">Results on dataset D1 v1 (E1–E4)</a></li><li><a href="/docs/results_d1_v2.html">Results on dataset D1 v2 (E1b)</a></li><li><a href="/docs/results_d2.html">Results on dataset D2 v1 (E5: log diagnosis)</a></li><li><a href="/docs/results_rtl.html">Phase 4 results: RTL intelligence (lint gate, AST and Yosys features)</a></li><li><a href="/docs/results_ppa.html">Phase 5 results: E6, PPA from RTL features on unseen designs</a></li><li><a href="/docs/results_verification.html">Phase 6 results: E7, test prioritisation on a simulated RTL regression history (D4)</a></li><li><a href="/docs/results_timing_risk.html">Phase 7 results: E8, signoff timing risk on unseen designs</a></li><li><a href="/docs/results_decision.html" aria-current="page">Phase 8 results: E9 (simulated scheduling) and the decision engine</a></li><li><a href="/docs/results_reproduction.html">Phase 11 results: R1 and R2 (reproduction from a fresh clone)</a></li><li><a href="/docs/results_label_quality.html">P11-09 to P11-13 results: first-run overhead in runtime labels (L1–L4)</a></li></ul><p class="side-h">Protocols and guides</p><ul><li><a href="/docs/demo.html">Demo</a></li><li><a href="/docs/deploy.html">Deployment and reproduction (Phase 11)</a></li><li><a href="/docs/experiments.html">Experiment protocols E1–E4 (pre-registered)</a></li><li><a href="/docs/rtl_features.html">RTL features (Phase 4): definitions</a></li><li><a href="/docs/app.html">The SiliconAI app (Phase 10)</a></li><li><a href="/docs/copilot.html">The SiliconAI copilot (Phase 9)</a></li></ul></aside>
+<main class="doc">
+<h1 id="phase-8-results-e9-simulated-scheduling-and-the-decision-engine">Phase 8 results: E9 (simulated scheduling) and the decision engine</h1>
+<p><strong>Protocol:</strong> <code>docs/experiments.md</code> §15, committed as <code>f8bd489</code> before any simulation.</p>
+<p><strong>Code:</strong> committed as <code>cfa8530</code> before the run.</p>
+<p><strong>Data:</strong> D1 v2 (<code>3f601a94fdbaf60d</code>), plus D3 v2 (<code>4f335cdcc476bb58</code>) for the pre-run variant.</p>
+<p><strong>Record:</strong> <code>experiments/e9_3f601a94fdbaf60d_4f335cdcc476bb58.json</code> (seed 0). There were no
+deviations from the protocol.</p>
+<p><strong>Everything here is a simulation</strong> of a batch scheduler on recorded runs. No production
+saving is claimed.</p>
+<h2 id="summary">Summary</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>H9</strong> (CONF requests beat STATIC_Q90 on mean log-regret, unseen groups)</td>
+<td><strong>Supported:</strong> ΔMLR = −0.211, 95% CI [−0.329, −0.080], 18 groups</td>
+</tr>
+<tr>
+<td>Cost vs the oracle (geometric mean over runs)</td>
+<td>CONF <strong>1.74×</strong>, STATIC_Q90 2.15×, POINT_1.5 1.92×, STATIC_MAX 3.78×</td>
+</tr>
+<tr>
+<td>Kill rate (runs with ≥ 1 kill)</td>
+<td>CONF 16.1%, STATIC_Q90 15.8%, CONF_95 7.9%, STATIC_MAX 3.7%</td>
+</tr>
+<tr>
+<td><strong>Total</strong> reserved GB·h (oracle 19.4)</td>
+<td>CONF_95 <strong>49.5</strong>, STATIC_MAX 60.3, CONF 62.5, POINT_1.5 64.9, STATIC_Q90 70.6</td>
+</tr>
+<tr>
+<td>Before the run (D3 <code>g_cells</code> instead of synthesis cells)</td>
+<td>CONF_PRE −0.132 [−0.233, −0.013] vs STATIC_Q90 on 336 runs</td>
+</tr>
+<tr>
+<td>Early abort with the floorplan-slack rule (descriptive)</td>
+<td>Would save 7.2 h, <strong>94% of post-floorplan time on violating runs</strong>; 2 runs wrongly stopped, 5 violating runs missed</td>
+</tr>
+</tbody>
+</table>
+<h2 id="1-the-decision-and-the-simulation">1. The decision and the simulation</h2>
+<ul>
+<li><strong>When and what:</strong> after synthesis, request memory M and a time limit L for the remaining
+stages (floorplan → finish).</li>
+<li><strong>Kills:</strong>
+<ul>
+<li>A run is killed when its peak memory exceeds M (halfway through the first stage that does)
+or when its wall time exceeds L.</li>
+<li>It is retried with the exhausted resource set to 2 × max(previous request, per-platform
+training maximum).</li>
+</ul>
+</li>
+<li><strong>Cost:</strong> reserved GB × hours over all attempts. The oracle requests exactly what the run
+needed.</li>
+<li><strong>Scoring:</strong> every run is scored once, when its design group is held out (LOGO, 18 groups,
+354 runs).</li>
+</ul>
+<h2 id="2-primary-and-secondary-results">2. Primary and secondary results</h2>
+<table>
+<thead>
+<tr>
+<th>Policy</th>
+<th>Mean log-regret</th>
+<th>Cost vs oracle</th>
+<th>Kill rate</th>
+<th>Turnaround / W</th>
+<th>Total GB·h</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>STATIC_Q90 (comparator)</td>
+<td>0.766</td>
+<td>2.15×</td>
+<td>15.8%</td>
+<td>1.157</td>
+<td>70.6</td>
+</tr>
+<tr>
+<td>STATIC_MAX</td>
+<td>1.329</td>
+<td>3.78×</td>
+<td>3.7%</td>
+<td>1.042</td>
+<td>60.3</td>
+</tr>
+<tr>
+<td>POINT_1.5</td>
+<td>0.652</td>
+<td>1.92×</td>
+<td>29.7%</td>
+<td>1.241</td>
+<td>64.9</td>
+</tr>
+<tr>
+<td><strong>CONF (90% per resource)</strong></td>
+<td><strong>0.555</strong></td>
+<td><strong>1.74×</strong></td>
+<td>16.1%</td>
+<td>1.126</td>
+<td>62.5</td>
+</tr>
+<tr>
+<td>CONF_80</td>
+<td>0.632</td>
+<td>1.88×</td>
+<td>30.8%</td>
+<td>1.255</td>
+<td>75.6</td>
+</tr>
+<tr>
+<td>CONF_95</td>
+<td>0.567</td>
+<td>1.76×</td>
+<td><strong>7.9%</strong></td>
+<td><strong>1.063</strong></td>
+<td><strong>49.5</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Against STATIC_Q90 (ΔMLR, 95% CI):</strong></p>
+<table>
+<thead>
+<tr>
+<th>Policy</th>
+<th>ΔMLR</th>
+<th>Significant?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CONF</td>
+<td>−0.211 [−0.329, −0.080]</td>
+<td>yes (primary)</td>
+</tr>
+<tr>
+<td>CONF_95</td>
+<td>−0.199 [−0.340, −0.092]</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>POINT_1.5</td>
+<td>−0.114 [−0.224, −0.025]</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>CONF_80</td>
+<td>−0.134 [−0.251, +0.023]</td>
+<td>no</td>
+</tr>
+<tr>
+<td>STATIC_MAX</td>
+<td>+0.563 [+0.351, +0.689]</td>
+<td>yes, worse</td>
+</tr>
+</tbody>
+</table>
+<p><strong>How to read these:</strong></p>
+<ul>
+<li><strong>Mean log-regret gives every run the same weight.</strong>
+<ul>
+<li>Per-run fit, which is what the design-aware policies improve, dominates it.</li>
+<li>In <strong>total</strong> GB·h, the few large runs dominate. There, killing a large run and retrying it
+is what costs most. STATIC_MAX, which almost never kills, beats CONF (60.3 vs 62.5).</li>
+<li>CONF_95 is best on totals (49.5) and turnaround, with about half CONF's kill rate.</li>
+</ul>
+</li>
+<li><strong>Kill rate vs nominal coverage.</strong> A 90% bound on each of two resources targets only about
+81% joint completion, so CONF's 16.1% kill rate is about what the per-resource level
+implies. 95% per resource gives 7.9%.</li>
+<li><strong>By origin (mean log-regret):</strong> CONF 0.487 on generated designs and 0.694 on ORFS designs,
+against STATIC_Q90's 0.669 and 0.966. CONF_95 does best on ORFS designs (0.506).</li>
+<li><strong>By platform:</strong> CONF beats STATIC_Q90 on 4 of 5 platforms. ihp-sg13g2 is the exception
+(0.678 vs 0.562).</li>
+<li><strong>Before the run:</strong> with the RTL generic cell count in place of the synthesis count, the
+policy still beats the static one (−0.132 [−0.233, −0.013]), though by less than after
+synthesis (−0.200 on the same 336 runs). This is the E6 link between <code>g_cells</code> and synthesis
+size, put to use.</li>
+</ul>
+<h2 id="3-early-abort-with-the-timing-rule-descriptive">3. Early abort with the timing rule (descriptive)</h2>
+<ul>
+<li><strong>What the rule flags:</strong> if floorplan WNS &lt; 0, it recommends stopping after floorplan. It
+flags 112 runs.</li>
+<li><strong>Hours saved:</strong> stopping them would have saved 7.17 h of the 7.63 h that violating runs spent
+after floorplan (94%). Across all runs, the post-floorplan total is 12.6 h.</li>
+<li><strong>Errors:</strong> 2 runs that would have closed timing would be stopped, and 5 violating runs are
+missed.</li>
+<li><strong>It is a recommendation, not an automatic action.</strong> Whether a violating run is still worth
+finishing (to inspect paths, say) is the user's call.</li>
+</ul>
+<h2 id="4-the-decision-engine-srcsiliconaidecisionenginepy">4. The decision engine (<code>src/siliconai/decision/engine.py</code>)</h2>
+<p>It assembles recommendations only from components that survived their tests. Each one carries a
+status and its evidence:</p>
+<table>
+<thead>
+<tr>
+<th>Topic</th>
+<th>Status</th>
+<th>Method</th>
+<th>Evidence it cites</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Memory request, time limit</td>
+<td>RECOMMENDED, or ABSTAIN with a safe fallback</td>
+<td>B1 + one-sided group-OOF conformal bound, <strong>95% per resource</strong> by default (ADR-022)</td>
+<td>E9, the D1 v2 hash</td>
+</tr>
+<tr>
+<td>Timing risk after floorplan</td>
+<td>RECOMMENDED (violation expected) or PREDICTED</td>
+<td>floorplan-WNS sign rule</td>
+<td>E8 record (7/354), ADR-021</td>
+</tr>
+<tr>
+<td>Area estimate</td>
+<td>PREDICTED</td>
+<td>BL on <code>g_cells</code></td>
+<td>E6, ADR-019</td>
+</tr>
+<tr>
+<td>Failed-run diagnosis</td>
+<td>OBSERVED (a rule matched) or PREDICTED (novelty)</td>
+<td>keyword rules, then template novelty</td>
+<td>the matching log lines, E5</td>
+</tr>
+<tr>
+<td>Regression test order</td>
+<td>RECOMMENDED</td>
+<td>failure history</td>
+<td>E7, ADR-020</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Abstention:</strong> the engine abstains on resource requests when the platform has no training
+runs, or when the design size is outside [½ ×, 2 ×] the platform's training range. It then
+recommends the per-platform maximum. This support check was <strong>not</strong> evaluated in E9; E4 had
+found a distance-based OOD score unhelpful.</li>
+<li><strong>CLI:</strong> <code>siliconai advise --platform P --synth-cells N [--floorplan-wns W --period T]</code>
+prints the recommendations as JSON.</li>
+</ul>
+<h2 id="5-limitations">5. Limitations</h2>
+<ul>
+<li><strong>A simplified scheduler:</strong>
+<ul>
+<li>kills happen halfway through the failing stage;</li>
+<li>retries double;</li>
+<li>there is no queueing, and no memory/CPU coupling.</li>
+</ul>
+</li>
+<li><strong>Small numbers:</strong> peak memories are small (MB to a few GB) and runs are minutes long. Only
+ratios carry over.</li>
+<li><strong>Metric choice:</strong> the primary metric (mean log-regret) and the total-cost view point to
+different &quot;best&quot; policies (CONF vs CONF_95). The product default of 95% (ADR-022) rests on the
+secondary results, not on a pre-registered comparison.</li>
+<li><strong>Model limits:</strong> B1 is the model that survived E1/E1b, and it misses most on unseen
+platform × size combinations. The intervals inherit that.</li>
+</ul>
+</main>
+</div>
+<footer class="foot">A static, read-only snapshot of the repository's documentation. Every number comes from a committed experiment record. The app itself (RTL upload and EDA tools) runs only locally.</footer>
+</body>
+</html>

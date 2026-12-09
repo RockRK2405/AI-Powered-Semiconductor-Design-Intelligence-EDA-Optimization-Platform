@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SiliconAI — Architecture (proposed) · SiliconAI</title>
+<meta name="description" content="SiliconAI: ML for EDA flow cost, PPA and failure diagnosis, tested under pre-registered protocols on real OpenROAD runs.">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top"><a class="brand" href="/index.html">SiliconAI</a><nav><ul><li><a href="/index.html">Overview</a></li><li><a href="/docs/experiments.html">Protocol</a></li><li><a href="/architecture.html" aria-current="page">Architecture</a></li><li><a href="/decisions.html">Decisions</a></li><li><a href="https://github.com/RockRK2405/AI-Powered-Semiconductor-Design-Intelligence-EDA-Optimization-Platform" rel="noopener noreferrer">Source</a></li></ul></nav></header>
+<div class="layout">
+<aside class="side"><p class="side-h">Results</p><ul><li><a href="/docs/results_d1_v1.html">Results on dataset D1 v1 (E1–E4)</a></li><li><a href="/docs/results_d1_v2.html">Results on dataset D1 v2 (E1b)</a></li><li><a href="/docs/results_d2.html">Results on dataset D2 v1 (E5: log diagnosis)</a></li><li><a href="/docs/results_rtl.html">Phase 4 results: RTL intelligence (lint gate, AST and Yosys features)</a></li><li><a href="/docs/results_ppa.html">Phase 5 results: E6, PPA from RTL features on unseen designs</a></li><li><a href="/docs/results_verification.html">Phase 6 results: E7, test prioritisation on a simulated RTL regression history (D4)</a></li><li><a href="/docs/results_timing_risk.html">Phase 7 results: E8, signoff timing risk on unseen designs</a></li><li><a href="/docs/results_decision.html">Phase 8 results: E9 (simulated scheduling) and the decision engine</a></li><li><a href="/docs/results_reproduction.html">Phase 11 results: R1 and R2 (reproduction from a fresh clone)</a></li><li><a href="/docs/results_label_quality.html">P11-09 to P11-13 results: first-run overhead in runtime labels (L1–L4)</a></li></ul><p class="side-h">Protocols and guides</p><ul><li><a href="/docs/demo.html">Demo</a></li><li><a href="/docs/deploy.html">Deployment and reproduction (Phase 11)</a></li><li><a href="/docs/experiments.html">Experiment protocols E1–E4 (pre-registered)</a></li><li><a href="/docs/rtl_features.html">RTL features (Phase 4): definitions</a></li><li><a href="/docs/app.html">The SiliconAI app (Phase 10)</a></li><li><a href="/docs/copilot.html">The SiliconAI copilot (Phase 9)</a></li></ul></aside>
+<main class="doc">
+<h1 id="siliconai--architecture-proposed">SiliconAI — Architecture (proposed)</h1>
+<p><strong>Status:</strong> implemented through Phase 11; §6 lists the packages and the phase that built each, and §7 the deployment.
+Components are created in the phase that needs them (no empty placeholder folders). Where the
+built system differs from this design, the ADRs record why. In particular, the app (ADR-024) is a
+single service behind FastAPI and the dashboard, built for local use only.</p>
+<h2 id="1-principles">1. Principles</h2>
+<ol>
+<li><strong>Modular monolith.</strong> One Python package, with clear internal boundaries. Split into services
+only for a measured reason.</li>
+<li><strong>Data engine first.</strong> Every model is downstream of a reproducible run registry.</li>
+<li><strong>Leakage-safe by construction.</strong> Every feature is tagged with the stage at which it becomes
+available. Models declare a horizon.</li>
+<li><strong>Predictions carry uncertainty.</strong> Every prediction object includes an interval (or
+a probability) and an <code>abstain</code> flag.</li>
+<li><strong>Evidence is a first-class type.</strong> Diagnostics and recommendations reference run IDs,
+metric rows or log line numbers.</li>
+<li><strong>Untrusted inputs.</strong> RTL and logs are data. We never execute uploaded scripts. Tools run
+through a hardened subprocess wrapper.</li>
+</ol>
+<h2 id="2-system-context">2. System context</h2>
+<pre><code class="language-mermaid">flowchart LR
+    U[Engineer] --&gt;|RTL, configs, logs, test results| APP[SiliconAI]
+    APP --&gt;|scripted runs| EDA[(Open EDA tools&lt;br/&gt;Yosys · OpenROAD/ORFS · OpenSTA&lt;br/&gt;Icarus · Verilator)]
+    EDA --&gt;|metrics JSON, logs, reports| APP
+    APP --&gt;|predictions ± intervals,&lt;br/&gt;diagnoses, rankings, recommendations| U
+</code></pre>
+<h2 id="3-layered-component-view">3. Layered component view</h2>
+<pre><code class="language-mermaid">flowchart TB
+    subgraph Ingest[&quot;1 · Ingestion &amp; validation&quot;]
+        RUN[flow_runner&lt;br/&gt;safe subprocess, timeouts,&lt;br/&gt;time -v, versions]
+        PARSE[parsers&lt;br/&gt;METRICS2.1 JSON · Yosys stat ·&lt;br/&gt;OpenSTA reports · logs]
+        VAL[pydantic schemas]
+    end
+    subgraph Store[&quot;2 · Storage&quot;]
+        DB[(SQLite run registry&lt;br/&gt;designs · runs · stages · artifacts)]
+        PQ[(Parquet datasets&lt;br/&gt;content-hashed + manifest)]
+        RAW[(Raw artifacts&lt;br/&gt;logs · reports · RTL)]
+    end
+    subgraph Feat[&quot;3 · Features&quot;]
+        RTLF[rtl_intelligence&lt;br/&gt;pyslang AST + Yosys stats]
+        STAGEF[stage features&lt;br/&gt;tagged by availability horizon]
+        LOGF[log features&lt;br/&gt;Drain templates · TF-IDF]
+    end
+    subgraph ML[&quot;4 · Model services&quot;]
+        RT[runtime_intelligence&lt;br/&gt;runtime/memory · progressive]
+        UQ[uncertainty&lt;br/&gt;conformal · OOD · abstain]
+        LOG[log_intelligence&lt;br/&gt;classifier · anomaly · evidence]
+        PPA[ppa_prediction]
+        VER[verification_intelligence]
+        PDR[physical_design_risk]
+        REG[(model registry&lt;br/&gt;files + metadata JSON)]
+    end
+    subgraph Dec[&quot;5 · Decision engine&quot;]
+        RISK[risk aggregation]
+        REC[recommendations&lt;br/&gt;with evidence refs]
+    end
+    subgraph UI[&quot;6 · Interfaces&quot;]
+        API[FastAPI]
+        DASH[Streamlit dashboard]
+        COP[copilot&lt;br/&gt;tool-calling over DB]
+    end
+    RUN --&gt; RAW --&gt; PARSE --&gt; VAL --&gt; DB
+    DB --&gt; PQ
+    PQ --&gt; RTLF &amp; STAGEF &amp; LOGF
+    RTLF &amp; STAGEF --&gt; RT &amp; PPA &amp; PDR
+    LOGF --&gt; LOG
+    RT &amp; PPA &amp; PDR &amp; LOG &amp; VER --&gt; UQ
+    UQ --&gt; RISK --&gt; REC
+    ML --- REG
+    REC --&gt; API --&gt; DASH
+    API --&gt; COP
+    COP --&gt;|queries| DB
+</code></pre>
+<h2 id="4-core-data-model-sqlite-implemented-in-phase-1-srcsiliconaidataregistrypy">4. Core data model (SQLite, implemented in Phase 1: <code>src/siliconai/data/registry.py</code>)</h2>
+<table>
+<thead>
+<tr>
+<th>Table</th>
+<th>Key columns</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>designs</code></td>
+<td>design_id, name, platform, origin (<code>orfs</code>/<code>generated</code>/<code>external</code>), source, design_group, license</td>
+</tr>
+<tr>
+<td><code>runs</code></td>
+<td>run_id, design_id, config_json, config_hash, tool_image (digest), host_json, concurrency, repeat_index, injected_fault (nullable), status, exit_code, wall_s, started_at</td>
+</tr>
+<tr>
+<td><code>steps</code></td>
+<td>run_id, step (ORFS step, e.g. <code>3_3_place_gp</code>), stage (<code>synth</code>/<code>floorplan</code>/<code>place</code>/<code>cts</code>/<code>route</code>/<code>finish</code>/<code>other</code>), wall_s, cpu_user_s, cpu_sys_s, peak_rss_mb, metrics_json (METRICS2.1 keys), log_path</td>
+</tr>
+<tr>
+<td><code>log_events</code></td>
+<td>run_id, stage, line_no, template_id, severity, text_hash</td>
+</tr>
+<tr>
+<td><code>predictions</code></td>
+<td>pred_id, model_id, run_id, target, horizon, point, lo, hi, abstain, created_at</td>
+</tr>
+<tr>
+<td><code>models</code></td>
+<td>model_id, task, algo, params_json, dataset_hash, git_sha, metrics_json</td>
+</tr>
+</tbody>
+</table>
+<h2 id="5-ml-workflow">5. ML workflow</h2>
+<pre><code class="language-mermaid">flowchart LR
+    A[Run registry] --&gt; B[Dataset build&lt;br/&gt;horizon-tagged features&lt;br/&gt;content hash]
+    B --&gt; C[Splits&lt;br/&gt;GroupKFold by design_group]
+    C --&gt; D[Baselines]
+    C --&gt; E[Candidate models]
+    D &amp; E --&gt; F[Conformal calibration&lt;br/&gt;on held-out fold]
+    F --&gt; G[Evaluation&lt;br/&gt;error · coverage · width ·&lt;br/&gt;bootstrap CIs · error analysis]
+    G --&gt; H[Experiment record JSON&lt;br/&gt;params · data hash · git SHA]
+    H --&gt; I[Model registry]
+</code></pre>
+<h2 id="6-proposed-package-layout-grows-phase-by-phase">6. Proposed package layout (grows phase by phase)</h2>
+<pre><code>src/siliconai/
+  config.py, logging_utils.py, cli.py          # Phase 1 (built)
+  eda/        runner.py, orfs.py, orfs_parse.py, collect.py, host.py   # Phase 1 (built)
+              warmup.py (W1 page-cache warm-up; P11-09)
+  data/       registry.py, schemas.py, exchange.py (JSONL), dataset.py # Phase 1–2 (built)
+  sweep/      spec.py, preflight.py, runner.py                         # Phase 2 (built)
+  rtlgen/     generators.py, orfs_design.py                            # Phase 2 (built)
+  uncertainty/ conformal.py                    # Phase 2 (built); ood.py folded into experiments
+  runtime_intelligence/ models.py, evaluate.py, experiments.py         # Phase 2 (built)
+  log_intelligence/ faults.py, corpus.py, logs.py, drain.py, rules.py, diagnose.py, triage.py, e5.py  # Phase 3 (built)
+  rtl_intelligence/ inputs.py, lint.py, ast_features.py, yosys_features.py, extract.py  # Phase 4 (built)
+  ppa_prediction/ table.py, models.py, experiment.py   # Phase 5 (built)
+  verification_intelligence/ mutate.py, tbgen.py, sim.py, history.py, rank.py, experiment.py  # Phase 6 (built)
+  physical_design_risk/ clock.py, table.py, experiment.py   # Phase 7 (built)
+  decision/ simulate.py, policies.py, experiment.py, engine.py   # Phase 8 (built)
+  copilot/ tools.py, agent.py, verify.py, evaluate.py   # Phase 9 (built; E10 not run)
+  app/ service.py (validation, analysis, predictions, history), api.py (FastAPI)  # Phase 10 (built)
+  reproduce.py (R1 record comparison, R2 run comparison)                         # Phase 11 (built)
+  label_quality.py (L1 analysis, slow-start flag)                               # P11-09 (built)
+dashboard/app.py (Streamlit; Analyse RTL and History tabs use app/service.py)    # Phases 2–10
+sweeps/ (YAML specs)  data/ (committed results)  experiments/ (JSON records)
+scripts/  tests/  docs/  research/  interview_prep/
+</code></pre>
+<p>This differs from the brainstorm layout in a few places. Those changes are recorded as ADRs: the shared
+<code>eda/</code>, <code>data/</code> and <code>uncertainty/</code> packages replace per-module duplication.</p>
+<h2 id="7-security-model">7. Security model</h2>
+<p>As built (details, tests and limitations: <a href="/docs/app.html"><code>docs/app.md</code></a>):</p>
+<ul>
+<li><strong>Uploads:</strong>
+<ul>
+<li>RTL only (<code>.v</code>, <code>.sv</code>, <code>.vh</code>, <code>.svh</code>): bare names, UTF-8, size caps (64 files, 1 MiB each,
+8 MiB in all);</li>
+<li><code>`include</code> of bare names only; file-access and process system tasks refused twice;</li>
+<li>never executed. Contents are not stored, only a digest. Log, report and CSV uploads were in
+the original design but are not built.</li>
+</ul>
+</li>
+<li><strong>Tool execution:</strong>
+<ul>
+<li><code>subprocess</code> with an argument list, <code>shell=False</code>, a timeout and an address-space limit per
+tool;</li>
+<li>a fresh working directory that holds only the staged files, and an environment allowlist;</li>
+<li>no user-supplied Tcl or Yosys scripts.</li>
+<li>Not yet: an OS-level sandbox (container, no network; P4-13).</li>
+</ul>
+</li>
+<li><strong>Configs:</strong> sweep parameters are validated against an allowlisted schema before they are
+written into ORFS config files.</li>
+<li><strong>Secrets:</strong> environment variables only. <code>.env.example</code> is committed and <code>.env</code> is git-ignored.
+Tools never inherit API keys.</li>
+<li><strong>API:</strong>
+<ul>
+<li>generic error messages, with details in server logs under an error id;</li>
+<li>CSP on HTML reports;</li>
+<li>no CORS; cross-site POSTs refused; Host allowlist; Content-Length required;</li>
+<li>a concurrency cap.</li>
+<li><strong>No authentication: both servers bind to localhost.</strong></li>
+</ul>
+</li>
+<li><strong>Deployment (Phase 11, ADR-025; <code>docs/deploy.md</code>):</strong>
+<ul>
+<li>one image, Ubuntu 24.04 pinned by digest (Yosys 0.33 and Verilator 5.020 asserted at build),
+with packages from <code>requirements.lock</code>;</li>
+<li>a non-root user; under compose, a read-only root, tmpfs scratch, no capabilities,
+no-new-privileges, a PID limit, and ports published on 127.0.0.1 only;</li>
+<li>build-time CA only as a BuildKit secret, so no secret is stored in a layer.</li>
+<li>Not yet: egress control for the tools (P10-09, P11-08).</li>
+</ul>
+</li>
+</ul>
+<h2 id="8-risk-register">8. Risk register</h2>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Risk</th>
+<th>Likelihood</th>
+<th>Impact</th>
+<th>Mitigation</th>
+<th>Owner phase</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>K1</td>
+<td>OpenROAD not installable in cloud container</td>
+<td>Med</td>
+<td>High</td>
+<td>Source build / prebuilt / your machine</td>
+<td>1</td>
+</tr>
+<tr>
+<td>K2</td>
+<td>Compute budget for D1 too large</td>
+<td>Med</td>
+<td>High</td>
+<td>Pilot first; staged sweeps; small designs</td>
+<td>1–2</td>
+</tr>
+<tr>
+<td>K3</td>
+<td>Runtime label noise / contention</td>
+<td>High</td>
+<td>Med</td>
+<td>Fixed concurrency; repeats; noise floor</td>
+<td>2</td>
+</tr>
+<tr>
+<td>K4</td>
+<td>Few unique designs</td>
+<td>High</td>
+<td>Med</td>
+<td>Generators; CIs; explicit scope</td>
+<td>2</td>
+</tr>
+<tr>
+<td>K5</td>
+<td>Leakage via config or near-duplicate designs</td>
+<td>Med</td>
+<td>High</td>
+<td>design_group hashing; leakage tests</td>
+<td>2</td>
+</tr>
+<tr>
+<td>K6</td>
+<td>Hidden prior work weakens novelty</td>
+<td>Med</td>
+<td>Med</td>
+<td>Systematic search (P0-R2)</td>
+<td>0/2</td>
+</tr>
+<tr>
+<td>K7</td>
+<td>Injected faults unrealistic</td>
+<td>High</td>
+<td>Med</td>
+<td>State limitation; diversify variants</td>
+<td>3</td>
+</tr>
+<tr>
+<td>K8</td>
+<td>Python 3.13 wheel gaps (SHAP, pyslang)</td>
+<td>Low</td>
+<td>Low</td>
+<td>Pin 3.12 if needed</td>
+<td>1</td>
+</tr>
+<tr>
+<td>K9</td>
+<td>Scope creep</td>
+<td>High</td>
+<td>High</td>
+<td>Phase gates; portfolio cut after Phase 3</td>
+<td>all</td>
+</tr>
+<tr>
+<td>K10</td>
+<td>LLM cost / hallucination</td>
+<td>Med</td>
+<td>Med</td>
+<td>Last; structured evidence; optional</td>
+<td>9</td>
+</tr>
+</tbody>
+</table>
+</main>
+</div>
+<footer class="foot">A static, read-only snapshot of the repository's documentation. Every number comes from a committed experiment record. The app itself (RTL upload and EDA tools) runs only locally.</footer>
+</body>
+</html>

@@ -1,8 +1,10 @@
 """Deploy the static project site (scripts/build_site.py) to Vercel (DECISIONS.md ADR-027).
 
 Usage:
-  python scripts/build_site.py --out site --repo-url https://github.com/<owner>/<repo>
-  VERCEL_TOKEN=... python scripts/deploy_vercel.py --site site [--project siliconai] [--preview]
+  python scripts/build_site.py
+  VERCEL_TOKEN=... python scripts/deploy_vercel.py [--site public] [--project siliconai] [--preview]
+
+Not needed when Vercel deploys from GitHub: the repository's vercel.json serves public/ as is.
 
 - Uploads only the built site: HTML, CSS, images and vercel.json, never the repository.
   Any other file type in --site is refused.
@@ -112,7 +114,7 @@ def deploy(client: Client, site: Path, project: str, *, production: bool = True)
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--site", type=Path, default=Path("site"))
+    ap.add_argument("--site", type=Path, default=Path("public"))
     ap.add_argument("--project", default="siliconai")
     ap.add_argument("--preview", action="store_true", help="a preview, not production")
     args = ap.parse_args()

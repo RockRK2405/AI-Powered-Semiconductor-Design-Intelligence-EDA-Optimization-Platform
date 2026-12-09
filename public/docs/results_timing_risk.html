@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phase 7 results: E8, signoff timing risk on unseen designs · SiliconAI</title>
+<meta name="description" content="SiliconAI: ML for EDA flow cost, PPA and failure diagnosis, tested under pre-registered protocols on real OpenROAD runs.">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top"><a class="brand" href="/index.html">SiliconAI</a><nav><ul><li><a href="/index.html">Overview</a></li><li><a href="/docs/experiments.html">Protocol</a></li><li><a href="/architecture.html">Architecture</a></li><li><a href="/decisions.html">Decisions</a></li><li><a href="https://github.com/RockRK2405/AI-Powered-Semiconductor-Design-Intelligence-EDA-Optimization-Platform" rel="noopener noreferrer">Source</a></li></ul></nav></header>
+<div class="layout">
+<aside class="side"><p class="side-h">Results</p><ul><li><a href="/docs/results_d1_v1.html">Results on dataset D1 v1 (E1–E4)</a></li><li><a href="/docs/results_d1_v2.html">Results on dataset D1 v2 (E1b)</a></li><li><a href="/docs/results_d2.html">Results on dataset D2 v1 (E5: log diagnosis)</a></li><li><a href="/docs/results_rtl.html">Phase 4 results: RTL intelligence (lint gate, AST and Yosys features)</a></li><li><a href="/docs/results_ppa.html">Phase 5 results: E6, PPA from RTL features on unseen designs</a></li><li><a href="/docs/results_verification.html">Phase 6 results: E7, test prioritisation on a simulated RTL regression history (D4)</a></li><li><a href="/docs/results_timing_risk.html" aria-current="page">Phase 7 results: E8, signoff timing risk on unseen designs</a></li><li><a href="/docs/results_decision.html">Phase 8 results: E9 (simulated scheduling) and the decision engine</a></li><li><a href="/docs/results_reproduction.html">Phase 11 results: R1 and R2 (reproduction from a fresh clone)</a></li><li><a href="/docs/results_label_quality.html">P11-09 to P11-13 results: first-run overhead in runtime labels (L1–L4)</a></li></ul><p class="side-h">Protocols and guides</p><ul><li><a href="/docs/demo.html">Demo</a></li><li><a href="/docs/deploy.html">Deployment and reproduction (Phase 11)</a></li><li><a href="/docs/experiments.html">Experiment protocols E1–E4 (pre-registered)</a></li><li><a href="/docs/rtl_features.html">RTL features (Phase 4): definitions</a></li><li><a href="/docs/app.html">The SiliconAI app (Phase 10)</a></li><li><a href="/docs/copilot.html">The SiliconAI copilot (Phase 9)</a></li></ul></aside>
+<main class="doc">
+<h1 id="phase-7-results-e8-signoff-timing-risk-on-unseen-designs">Phase 7 results: E8, signoff timing risk on unseen designs</h1>
+<p><strong>Protocol:</strong> <code>docs/experiments.md</code> §14, committed as <code>e6020b3</code> before any risk model.</p>
+<p><strong>Code and inputs:</strong> committed in <code>72e725e</code> and <code>cb0e6c1</code>. That covers D3 v2, the clock-period
+table and two logged deviations, all before any number existed.</p>
+<p><strong>Data:</strong> D1 v2 (<code>3f601a94fdbaf60d</code>) × D3 v2 (<code>4f335cdcc476bb58</code>, adds <code>g_depth</code>).</p>
+<p><strong>Record:</strong> <code>experiments/e8_3f601a94fdbaf60d_4f335cdcc476bb58.json</code> (seed 0).</p>
+<p><strong>Exploratory follow-up:</strong> <code>scripts/exploratory_e8.py</code> →
+<code>experiments/exploratory_e8_*.json</code>.</p>
+<h2 id="summary">Summary</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Which risks D1 can support</strong></td>
+<td><strong>Only signoff setup violation:</strong> 115 of 354 runs. Hold violations: 0. DRC errors: 1. Run failures: 18, mostly config errors that the preflight now blocks. Hold, DRC and run-failure risk models are not possible on this data</td>
+</tr>
+<tr>
+<td><strong>H8a</strong> (before the run: depth, period, size + platform vs the platform base rate)</td>
+<td><strong>Supported as pre-registered:</strong> Brier 0.113 vs 0.255, Δ −0.142 [−0.225, −0.076]; PR-AUC 0.85. <strong>But confounded (exploratory, §3):</strong> every ORFS group always fails and every generated group passes, so origin alone predicts the label. An origin-only predictor reaches Brier 0.003 and beats LRa significantly. This is <strong>not evidence</strong> that RTL features predict timing closure</td>
+</tr>
+<tr>
+<td><strong>H8b</strong> (after floorplan: calibrated LR on normalised slack vs the rule &quot;floorplan WNS &lt; 0&quot;)</td>
+<td><strong>Not supported:</strong> the rule is already almost perfect, with 7 errors in 354 runs (Brier 0.020). LR: Δ +0.009 [−0.002, +0.020]. HGB is slightly but significantly worse (+0.003 [+0.0001, +0.008])</td>
+</tr>
+<tr>
+<td>Later stages (secondary)</td>
+<td>After detailed placement, CTS and global route, LR on normalised slack has lower Brier than the sign rule (CTS 0.018 vs 0.031). Descriptive only</td>
+</tr>
+</tbody>
+</table>
+<h2 id="1-data-and-the-two-logged-deviations">1. Data and the two logged deviations</h2>
+<ul>
+<li><strong>Runs:</strong> 354 successful D1 v2 runs, 18 design groups. 336 runs (16 groups) have complete
+pre-run features. Excluded from the before-the-run question: ibex, mock-alu, and riscv32i on
+asap7 (its ORFS top includes memory macros).</li>
+<li><strong>Clock periods:</strong> from each config's SDC in the pinned image, or from the generator code
+that wrote the generated designs' SDCs. They are committed in <code>data/d1/clock_periods.json</code>.</li>
+<li><strong>Deviation 1: the period cross-check.</strong> The pre-registered equality T = 1/fmax + WNS failed
+on 137 runs.
+<ul>
+<li>The cause is my wrong assumption, not wrong periods. ORFS's fmax comes from
+register-to-register paths, while WNS also covers I/O paths constrained by input/output
+delays. dynamic_node, for example, sets input delays of up to 2.1 ns against a 2.0 ns clock.</li>
+<li>The valid check is 1/fmax + WNS ≤ T(1 + 1%). Every run passes it, and equality holds on 217.</li>
+<li>The change was logged before any model was fitted. No run was excluded.</li>
+</ul>
+</li>
+<li><strong>Deviation 2:</strong> the first run crashed in scikit-learn's HGB on an all-missing <code>cfg__*</code>
+column. HGB now drops such columns, as E1 does. It was logged before any number existed and
+does not affect the primary logistic models.</li>
+<li><strong>New feature, <code>g_depth</code>:</strong> Yosys's longest topological path in the generic netlist. D3 v2
+reproduces every D3 v1 feature exactly, which I checked before freezing.</li>
+</ul>
+<h2 id="2-results-as-pre-registered">2. Results as pre-registered</h2>
+<p><strong>H8a: before the run</strong> (336 runs, 16 groups, LOGO)</p>
+<table>
+<thead>
+<tr>
+<th>Model</th>
+<th>Brier</th>
+<th>PR-AUC</th>
+<th>ECE</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>B0 (platform prevalence)</td>
+<td>0.255</td>
+<td>0.18</td>
+<td>0.32</td>
+</tr>
+<tr>
+<td><strong>LRa</strong> (ln depth, ln T, ln cells, platform)</td>
+<td><strong>0.113</strong></td>
+<td>0.85</td>
+<td>0.11</td>
+</tr>
+<tr>
+<td>HGBa (all D3 + ln T + platform + knobs; secondary)</td>
+<td>0.057</td>
+<td>0.92</td>
+<td>0.06</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>LRa − B0:</strong> −0.142 [−0.225, −0.076], so the criterion is met.</li>
+<li><strong>HGBa − B0:</strong> −0.198 [−0.356, −0.081].</li>
+<li><strong>Reliability of LRa:</strong> it is under-confident in the middle range. Predictions near 0.46
+correspond to an observed rate of 0.82.</li>
+</ul>
+<p><strong>H8b: after floorplan</strong> (354 runs, 18 groups)</p>
+<table>
+<thead>
+<tr>
+<th>Model</th>
+<th>Brier</th>
+<th>PR-AUC</th>
+<th>ECE</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Rule: floorplan WNS &lt; 0</strong></td>
+<td><strong>0.020</strong></td>
+<td>0.95</td>
+<td>0.02</td>
+</tr>
+<tr>
+<td>LRb (normalised WNS, TNS, platform)</td>
+<td>0.028</td>
+<td>0.96</td>
+<td>0.07</td>
+</tr>
+<tr>
+<td>HGBb (secondary)</td>
+<td>0.023</td>
+<td>0.93</td>
+<td>0.03</td>
+</tr>
+<tr>
+<td>B0</td>
+<td>0.261</td>
+<td>0.22</td>
+<td>0.28</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>The rule's confusion matrix:</strong> 110 true positives, 237 true negatives, 2 false positives,
+5 false negatives.</li>
+<li><strong>LRb − rule:</strong> +0.009 [−0.002, +0.020], so H8b is not supported.</li>
+<li><strong>HGBb − rule:</strong> +0.003 [+0.0001, +0.008].</li>
+</ul>
+<p><strong>Progressive risk</strong> (secondary; LR on that stage's normalised slack vs the sign rule)</p>
+<table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>LR Brier</th>
+<th>Rule Brier</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>floorplan</td>
+<td>0.028</td>
+<td>0.020</td>
+</tr>
+<tr>
+<td>global place</td>
+<td>0.019</td>
+<td>0.017</td>
+</tr>
+<tr>
+<td>detailed place</td>
+<td>0.017</td>
+<td>0.020</td>
+</tr>
+<tr>
+<td>CTS</td>
+<td>0.018</td>
+<td>0.031</td>
+</tr>
+<tr>
+<td>global route</td>
+<td>0.018</td>
+<td>0.025</td>
+</tr>
+</tbody>
+</table>
+<p>From detailed placement on, the slack <em>magnitude</em> starts to matter: timing repair later flips
+some signs, and the rule misses those. This was not judged.</p>
+<h2 id="3-exploratory-why-h8as-support-is-not-what-it-seems">3. Exploratory: why H8a's &quot;support&quot; is not what it seems</h2>
+<ul>
+<li>
+<p><strong>The label follows origin almost exactly:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Origin</th>
+<th>Failure rate</th>
+<th>Groups</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ORFS</td>
+<td>100%</td>
+<td>all 9</td>
+</tr>
+<tr>
+<td>Generated</td>
+<td>0.4%</td>
+<td>7 (1 failing run, in gen_alu)</td>
+</tr>
+</tbody>
+</table>
+</li>
+<li>
+<p><strong>The reason:</strong> ORFS ships its reference designs with deliberately aggressive clocks, while
+my generators use generous ones.</p>
+</li>
+<li>
+<p><strong>Consequence:</strong> inside either origin there is essentially no variation to learn from.</p>
+</li>
+<li>
+<p><strong>An origin-only predictor</strong> (training-fold failure rate per origin) reaches <strong>Brier 0.003</strong>.
+LRa is significantly worse than it: +0.110 [+0.044, +0.198].</p>
+</li>
+<li>
+<p><strong>LRa's coefficients:</strong></p>
+<ul>
+<li>standardised <code>ln T</code> −6.1, <code>ln g_cells</code> +0.70, <code>ln g_depth</code> +0.29;</li>
+<li>large platform terms, which absorb asap7's picosecond unit.</li>
+</ul>
+<p>The period term dominates. Periods do overlap between origins (on nangate45 both have 1.0
+and 2.0 ns), so the model is not reading origin from the period alone. But it has no
+within-origin variation to learn depth effects from.</p>
+</li>
+<li>
+<p><strong>What H8a can and cannot claim:</strong> in E8, B0 knew the platform but not the origin, so beating
+it shows little. The protocol listed &quot;periods carry the designers' expectations&quot; as a threat.
+It turned out to be the dominant effect.</p>
+</li>
+<li>
+<p><strong>What a real test needs:</strong> the <em>same</em> designs run at several clock periods, so that each
+design both passes and fails (TODO P7-06).</p>
+</li>
+</ul>
+<h2 id="4-decision-for-the-product-adr-021">4. Decision for the product (ADR-021)</h2>
+<ul>
+<li><strong>No timing risk before the run.</strong> A pre-run timing-risk estimate is not offered: E8 cannot
+tell whether it would work.</li>
+<li><strong>After floorplan,</strong> the report shows the floorplan slack sign as the signoff-timing
+prediction, with its measured record: 7 errors in 354 runs on unseen designs (2 false alarms,
+5 misses). Floorplan is a few percent of the run time, so this is an early, cheap warning.</li>
+<li><strong>Later stages:</strong> normalised-slack probabilities after detailed placement are a candidate for
+a pre-registered test (P7-07), not a feature yet.</li>
+</ul>
+<h2 id="5-limitations">5. Limitations</h2>
+<ul>
+<li><strong>Labels:</strong> one risk label only. Hold, DRC and run-failure risk need data with positives.</li>
+<li><strong>Effective sample:</strong> labels are nearly constant within groups, so the effective sample is
+the 16–18 groups, and those are split perfectly by origin.</li>
+<li><strong>Depth:</strong> <code>g_depth</code> counts generic unit cells, not real delays.</li>
+<li><strong>Floorplan STA:</strong> it has no wire delay. Its sign was nonetheless right in 98% of runs, but
+only on these designs and clocks.</li>
+</ul>
+</main>
+</div>
+<footer class="foot">A static, read-only snapshot of the repository's documentation. Every number comes from a committed experiment record. The app itself (RTL upload and EDA tools) runs only locally.</footer>
+</body>
+</html>

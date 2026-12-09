@@ -16,3 +16,5 @@ docs/img
 *.sqlite3
 site
 .vercel
+public
+vercel.json

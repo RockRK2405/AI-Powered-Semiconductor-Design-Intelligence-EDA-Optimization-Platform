@@ -2,19 +2,22 @@
 
 Usage:
   pip install -e ".[site]"
-  python scripts/build_site.py --out site [--repo-url URL] [--ref COMMIT]
+  python scripts/build_site.py                # writes public/, which Vercel serves as is
+
+``public/`` is committed: Vercel serves it without building anything (``vercel.json``), and a
+test fails if it is older than the Markdown. After editing the docs, run this script again.
 
 The site is read-only by design (DECISIONS.md ADR-027):
 - HTML and one stylesheet; no JavaScript, forms or API. The app itself (RTL upload, EDA tools)
   is not deployed: it has no authentication and runs tools on uploads (docs/deploy.md).
 - Raw HTML in the Markdown is escaped, not passed through.
 - Links to pages in the site become .html links. Links to other repository files go to
-  ``--repo-url`` at ``--ref`` (default: the current commit); without ``--repo-url`` they become
-  plain text.
+  ``--repo-url`` at ``--ref`` (default: this repository's ``main`` branch).
 - Only image files that a page shows are copied.
-- ``vercel.json`` sets a strict Content-Security-Policy and other headers.
+- A strict Content-Security-Policy and other headers: in the repository's ``vercel.json``, and in
+  the output's own ``vercel.json`` for ``scripts/deploy_vercel.py``.
 
-The output depends only on the Markdown, the images and ``--ref``, so a rebuild is identical.
+The output depends only on the Markdown, the images and the arguments, so a rebuild is identical.
 """
 
 from __future__ import annotations
@@ -22,17 +25,17 @@ from __future__ import annotations
 import argparse
 import html
 import json
-import os
 import posixpath
 import re
 import shutil
-import subprocess
 from pathlib import Path
 
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
 
 ROOT = Path(__file__).resolve().parents[1]
+REPO_URL = "https://github.com/RockRK2405/AI-Powered-Semiconductor-Design-Intelligence-EDA-Optimization-Platform"
+REF = "main"
 TOP_PAGES = {"README.md": "index.html", "ARCHITECTURE.md": "architecture.html",
              "DECISIONS.md": "decisions.html"}  # fmt: skip
 RESULTS_ORDER = ("d1_v1", "d1_v2", "d2", "rtl", "ppa", "verification", "timing_risk", "decision",
@@ -188,7 +191,6 @@ class Site:
             + "".join(link(t, d) for t, d in other)
             + "</ul>"
         )
-        commit = html.escape(self.ref[:12])
         return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -205,7 +207,7 @@ class Site:
 <main class="doc">
 {body}</main>
 </div>
-<footer class="foot">A static, read-only snapshot of the repository's documentation at commit <code>{commit}</code>. Every number comes from a committed experiment record. The app itself (RTL upload and EDA tools) runs only locally.</footer>
+<footer class="foot">A static, read-only snapshot of the repository's documentation. Every number comes from a committed experiment record. The app itself (RTL upload and EDA tools) runs only locally.</footer>
 </body>
 </html>
 """  # noqa: E501
@@ -233,24 +235,15 @@ class Site:
         return written + ["404.html", *sorted(self.images), "style.css", "vercel.json"]
 
 
-def current_commit(root: Path) -> str:
-    """HEAD, or the commit Vercel is building (its builds may have no .git directory)."""
-    if sha := os.environ.get("VERCEL_GIT_COMMIT_SHA"):
-        return sha
-    out = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True,
-                         check=True, timeout=30)  # fmt: skip
-    return out.stdout.strip()
-
-
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", type=Path, default=ROOT / "site")
-    ap.add_argument("--repo-url", help="links to repository files point here (https://...)")
-    ap.add_argument("--ref", help="commit the repository links point to (default: HEAD)")
+    ap.add_argument("--out", type=Path, default=ROOT / "public")
+    ap.add_argument("--repo-url", default=REPO_URL, help="repository links point here")
+    ap.add_argument("--ref", default=REF, help="branch or commit the repository links point to")
     args = ap.parse_args()
     if args.repo_url and not args.repo_url.startswith("https://"):
         raise SystemExit("--repo-url must be an https:// URL")
-    files = Site(ROOT, args.out, args.repo_url, args.ref or current_commit(ROOT)).build()
+    files = Site(ROOT, args.out, args.repo_url, args.ref).build()
     print(f"wrote {len(files)} files to {args.out}")
 
 

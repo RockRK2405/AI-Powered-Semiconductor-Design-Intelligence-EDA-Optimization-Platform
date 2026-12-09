@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo · SiliconAI</title>
+<meta name="description" content="SiliconAI: ML for EDA flow cost, PPA and failure diagnosis, tested under pre-registered protocols on real OpenROAD runs.">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top"><a class="brand" href="/index.html">SiliconAI</a><nav><ul><li><a href="/index.html">Overview</a></li><li><a href="/docs/experiments.html">Protocol</a></li><li><a href="/architecture.html">Architecture</a></li><li><a href="/decisions.html">Decisions</a></li><li><a href="https://github.com/RockRK2405/AI-Powered-Semiconductor-Design-Intelligence-EDA-Optimization-Platform" rel="noopener noreferrer">Source</a></li></ul></nav></header>
+<div class="layout">
+<aside class="side"><p class="side-h">Results</p><ul><li><a href="/docs/results_d1_v1.html">Results on dataset D1 v1 (E1–E4)</a></li><li><a href="/docs/results_d1_v2.html">Results on dataset D1 v2 (E1b)</a></li><li><a href="/docs/results_d2.html">Results on dataset D2 v1 (E5: log diagnosis)</a></li><li><a href="/docs/results_rtl.html">Phase 4 results: RTL intelligence (lint gate, AST and Yosys features)</a></li><li><a href="/docs/results_ppa.html">Phase 5 results: E6, PPA from RTL features on unseen designs</a></li><li><a href="/docs/results_verification.html">Phase 6 results: E7, test prioritisation on a simulated RTL regression history (D4)</a></li><li><a href="/docs/results_timing_risk.html">Phase 7 results: E8, signoff timing risk on unseen designs</a></li><li><a href="/docs/results_decision.html">Phase 8 results: E9 (simulated scheduling) and the decision engine</a></li><li><a href="/docs/results_reproduction.html">Phase 11 results: R1 and R2 (reproduction from a fresh clone)</a></li><li><a href="/docs/results_label_quality.html">P11-09 to P11-13 results: first-run overhead in runtime labels (L1–L4)</a></li></ul><p class="side-h">Protocols and guides</p><ul><li><a href="/docs/demo.html" aria-current="page">Demo</a></li><li><a href="/docs/deploy.html">Deployment and reproduction (Phase 11)</a></li><li><a href="/docs/experiments.html">Experiment protocols E1–E4 (pre-registered)</a></li><li><a href="/docs/rtl_features.html">RTL features (Phase 4): definitions</a></li><li><a href="/docs/app.html">The SiliconAI app (Phase 10)</a></li><li><a href="/docs/copilot.html">The SiliconAI copilot (Phase 9)</a></li></ul></aside>
+<main class="doc">
+<h1 id="demo">Demo</h1>
+<p><code>scripts/demo.sh</code> shows the app working, in about ten seconds once the image exists:</p>
+<ul>
+<li>an analysis with predictions;</li>
+<li>an abstention;</li>
+<li>two refused attacks.</li>
+</ul>
+<p>It needs only Docker with compose. Both servers listen on 127.0.0.1.</p>
+<pre><code class="language-bash">scripts/demo.sh
+</code></pre>
+<p>It builds the image if it is missing (<code>docker compose build</code>), starts the hardened stack
+(<code>compose.yaml</code>, <code>docs/deploy.md</code>) and waits until both containers are healthy. Then it runs the
+four steps below. The reports are saved in <code>demo_out/</code>, and the stack keeps running.</p>
+<p>The output below is from a run on 2026-11-30, with the image built from this repository.</p>
+<h2 id="1-an-analysis-inside-the-evidence">1. An analysis inside the evidence</h2>
+<pre><code>1) An 8-bit ALU on nangate45 (inside the training range):
+alu_case on nangate45: status ok; memory_request RECOMMENDED 0.7487 GB; time_limit RECOMMENDED 0.009843 h; area_estimate PREDICTED 289.7 um^2
+</code></pre>
+<p>The script uploads <code>tests/data/rtl/alu_case.sv</code> to <code>POST /analyses</code>. The service then:</p>
+<ol>
+<li><strong>Checks the upload:</strong> type, name, size, includes and file-access system tasks.</li>
+<li><strong>Lints it</strong> with Verilator 5.020: pass, with 0 errors and 0 warnings.</li>
+<li><strong>Extracts 46 RTL features</strong> with pyslang and Yosys 0.33. A generic Yosys synthesis gives 160
+generic cells.</li>
+<li><strong>Answers from the models that survived the experiments:</strong></li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>Topic</th>
+<th>Status</th>
+<th>Value</th>
+<th>What the report says</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Memory request</td>
+<td>RECOMMENDED</td>
+<td>0.749 GB</td>
+<td>&quot;B1 point 0.439 GB; one-sided 95% upper bound for unseen designs&quot;</td>
+</tr>
+<tr>
+<td>Time limit</td>
+<td>RECOMMENDED</td>
+<td>0.00984 h</td>
+<td>&quot;B1 point 0.00285 h; one-sided 95% upper bound for unseen designs&quot;</td>
+</tr>
+<tr>
+<td>Area</td>
+<td>PREDICTED</td>
+<td>289.7 µm²</td>
+<td>&quot;median error about 25% on unseen designs, larger for memory-heavy designs&quot;</td>
+</tr>
+</tbody>
+</table>
+<p>Each recommendation lists its evidence:</p>
+<ul>
+<li>the model (B1, conformal at α = 0.05; BL for area);</li>
+<li>the training data (<code>D1 v2 3f601a94fdbaf60d x D3 v2 4f335cdcc476bb58</code>, 336 runs);</li>
+<li>the experiment (E9 for memory and time, E6 for area);</li>
+<li>for area, the decision record (ADR-019).</li>
+</ul>
+<p>The report's notes add one caveat: E9 tested 90% upper bounds from RTL and 95% after synthesis,
+but not this exact combination.</p>
+<p><code>scripts/check_analysis.py</code> checks the result: status ok, intervals ending at the requested
+value, and a positive area. CI runs the same check on every push.</p>
+<p>The script also saves the HTML report, <code>demo_out/alu_report.html</code>. It is served with a strict
+Content-Security-Policy and contains no scripts.</p>
+<p><img src="/docs/img/report_html.png" alt="The HTML report for alu_case on nangate45: the lint gate, the three recommendations with intervals, the generic synthesis counts and the notes" loading="lazy" /></p>
+<h2 id="2-an-abstention-outside-the-evidence">2. An abstention outside the evidence</h2>
+<pre><code>2) A 28-cell counter on sky130hd (smaller than any sky130hd training design):
+counter on sky130hd: status ok; memory_request ABSTAIN 2.831 GB; time_limit ABSTAIN 0.426 h; area_estimate ABSTAIN
+</code></pre>
+<p><code>counter.sv</code> has 28 generic cells. The smallest sky130hd training design has 181, and the
+models allow a margin of ×2. So all three answers abstain, with the same reason: &quot;28 generic cells
+is outside the sky130hd training range (181-10453, x2 margin)&quot;.</p>
+<ul>
+<li><strong>Memory and time:</strong> the safe fallback is to request the platform's training maximum,
+2.83 GB and 0.426 h, and the report says so.</li>
+<li><strong>Area:</strong> there is no safe fallback value, so the report gives no number rather than
+extrapolate.</li>
+</ul>
+<h2 id="3-hostile-rtl-is-refused-before-any-tool-runs">3. Hostile RTL is refused before any tool runs</h2>
+<pre><code>3) RTL that tries to read a host file is refused before any tool runs:
+{&quot;detail&quot;:&quot;evil.v:2: system task $readmem is not accepted&quot;}
+</code></pre>
+<p>The upload contains <code>$readmemh(&quot;/etc/passwd&quot;, x)</code>. File-access system tasks are refused twice:
+lexically, and again after preprocessing, so a macro cannot hide them. The response names the
+line, not the file it tried to read, and nothing is stored.</p>
+<h2 id="4-a-cross-site-request-is-refused">4. A cross-site request is refused</h2>
+<pre><code>4) An upload sent by another website's page is refused:
+{&quot;detail&quot;:&quot;cross-origin request refused&quot;}
+</code></pre>
+<p>The API has no authentication, so a web page in the user's browser could try to POST to
+<code>127.0.0.1:8000</code>. Requests whose <code>Origin</code> is not the server's own are refused with 403. The
+API also refuses:</p>
+<ul>
+<li>unknown <code>Host</code> headers (DNS rebinding);</li>
+<li>uploads without a declared length.</li>
+</ul>
+<p>See <code>docs/app.md</code>.</p>
+<h2 id="the-dashboard">The dashboard</h2>
+<p><code>http://127.0.0.1:8501</code> serves the same service. The <strong>History</strong> tab lists both analyses from
+the API, because the two containers share the history volume.</p>
+<p><img src="/docs/img/dashboard_history.png" alt="The dashboard's History tab: both demo analyses listed, the counter's abstentions open" loading="lazy" /></p>
+<p>The dashboard's first page load fits the Predict tab's models.</p>
+<ul>
+<li>On the idle 4-vCPU machine, the History tab was ready after 22 s.</li>
+<li>While the machine was busy with another experiment, it took several minutes.</li>
+</ul>
+<h2 id="stopping">Stopping</h2>
+<p>Stop the stack and keep the history:</p>
+<pre><code class="language-bash">docker compose down
+</code></pre>
+<p>Stop it and delete the history:</p>
+<pre><code class="language-bash">docker compose down -v
+</code></pre>
+<h2 id="what-the-demo-does-not-show">What the demo does not show</h2>
+<ul>
+<li><strong>Running a flow.</strong> The app predicts before any run. Generating data needs the ORFS image
+and <code>siliconai sweep</code>.</li>
+<li><strong>The copilot.</strong> It calls a paid API and has not been evaluated (E10).</li>
+<li><strong>Deployment beyond one machine.</strong> There is no authentication, TLS or rate limiting
+(<code>docs/deploy.md</code>).</li>
+</ul>
+</main>
+</div>
+<footer class="foot">A static, read-only snapshot of the repository's documentation. Every number comes from a committed experiment record. The app itself (RTL upload and EDA tools) runs only locally.</footer>
+</body>
+</html>

@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phase 6 results: E7, test prioritisation on a simulated RTL regression history (D4) · SiliconAI</title>
+<meta name="description" content="SiliconAI: ML for EDA flow cost, PPA and failure diagnosis, tested under pre-registered protocols on real OpenROAD runs.">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top"><a class="brand" href="/index.html">SiliconAI</a><nav><ul><li><a href="/index.html">Overview</a></li><li><a href="/docs/experiments.html">Protocol</a></li><li><a href="/architecture.html">Architecture</a></li><li><a href="/decisions.html">Decisions</a></li><li><a href="https://github.com/RockRK2405/AI-Powered-Semiconductor-Design-Intelligence-EDA-Optimization-Platform" rel="noopener noreferrer">Source</a></li></ul></nav></header>
+<div class="layout">
+<aside class="side"><p class="side-h">Results</p><ul><li><a href="/docs/results_d1_v1.html">Results on dataset D1 v1 (E1–E4)</a></li><li><a href="/docs/results_d1_v2.html">Results on dataset D1 v2 (E1b)</a></li><li><a href="/docs/results_d2.html">Results on dataset D2 v1 (E5: log diagnosis)</a></li><li><a href="/docs/results_rtl.html">Phase 4 results: RTL intelligence (lint gate, AST and Yosys features)</a></li><li><a href="/docs/results_ppa.html">Phase 5 results: E6, PPA from RTL features on unseen designs</a></li><li><a href="/docs/results_verification.html" aria-current="page">Phase 6 results: E7, test prioritisation on a simulated RTL regression history (D4)</a></li><li><a href="/docs/results_timing_risk.html">Phase 7 results: E8, signoff timing risk on unseen designs</a></li><li><a href="/docs/results_decision.html">Phase 8 results: E9 (simulated scheduling) and the decision engine</a></li><li><a href="/docs/results_reproduction.html">Phase 11 results: R1 and R2 (reproduction from a fresh clone)</a></li><li><a href="/docs/results_label_quality.html">P11-09 to P11-13 results: first-run overhead in runtime labels (L1–L4)</a></li></ul><p class="side-h">Protocols and guides</p><ul><li><a href="/docs/demo.html">Demo</a></li><li><a href="/docs/deploy.html">Deployment and reproduction (Phase 11)</a></li><li><a href="/docs/experiments.html">Experiment protocols E1–E4 (pre-registered)</a></li><li><a href="/docs/rtl_features.html">RTL features (Phase 4): definitions</a></li><li><a href="/docs/app.html">The SiliconAI app (Phase 10)</a></li><li><a href="/docs/copilot.html">The SiliconAI copilot (Phase 9)</a></li></ul></aside>
+<main class="doc">
+<h1 id="phase-6-results-e7-test-prioritisation-on-a-simulated-rtl-regression-history-d4">Phase 6 results: E7, test prioritisation on a simulated RTL regression history (D4)</h1>
+<p><strong>Protocol:</strong> <code>docs/experiments.md</code> §13. It was committed as <code>ccf5bcf</code> before D4 existed, and
+one clarification was logged before collection.</p>
+<p><strong>Code:</strong> the harness (<code>83198c2</code>) and the E7 code (<code>169026f</code>) were both committed before the
+run.</p>
+<p><strong>Data:</strong> D4 v1, frozen as <code>5ea1a470fdf65ac2</code> (<code>data/d4/d4_v1.manifest.json</code>).</p>
+<p><strong>Record:</strong> <code>experiments/e7_5ea1a470fdf65ac2.json</code> (seed 0, 29 s). There were no deviations
+from the protocol.</p>
+<p><strong>All of D4 is simulated:</strong> <code>history_origin = simulated_mutation</code>. The labels come from real
+Icarus simulations of real mutants, but the commits are not real engineering changes.</p>
+<h2 id="summary">Summary</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>H7</strong> (the learned ranker HGB beats the coverage+history heuristic CH on APFD, unseen designs)</td>
+<td><strong>Not supported, and CH is significantly better:</strong> ΔAPFD = −0.013, 95% CI [−0.024, −0.001], 16 designs</td>
+</tr>
+<tr>
+<td>Any history-based ordering vs random</td>
+<td><strong>+0.10 to +0.12 APFD</strong>, all CIs above 0 (CH +0.107 [+0.077, +0.141])</td>
+</tr>
+<tr>
+<td>Coverage on top of history</td>
+<td>Adds nothing measurable: CH 0.607 vs history-only H 0.606</td>
+</tr>
+<tr>
+<td>Logistic regression (secondary)</td>
+<td>0.617, vs CH +0.010 [−0.003, +0.022]. Not significant</td>
+</tr>
+<tr>
+<td>Cost-aware APFDc</td>
+<td>Shortest-first wins (0.697). The learned rankers are worst (HGB 0.477, LR 0.374), because they put the long, failure-prone tests first</td>
+</tr>
+<tr>
+<td>Temporal split (train on the first half of each history)</td>
+<td>HGB is again worse than CH: −0.031 [−0.053, −0.014]</td>
+</tr>
+<tr>
+<td>Why the gaps are small (exploratory)</td>
+<td>Failures are dense. On the median buggy commit <strong>80%</strong> of the tests fail, and on 53 of the 276 scored commits <strong>every</strong> test fails, where APFD is 0.5 for any ordering</td>
+</tr>
+</tbody>
+</table>
+<h2 id="1-d4-v1">1. D4 v1</h2>
+<p><strong>Designs:</strong> 16 single-clock designs.</p>
+<ul>
+<li>6 generated: addtree, mac, fifo, fsm, crc, alu.</li>
+<li>2 hand-written: alu_case, gen_lanes. gen_lanes is hand-written despite its name.</li>
+<li>8 ORFS: gcd, spi, uart, aes, picorv32, riscv32i, jpeg, dynamic_node.</li>
+</ul>
+<p><strong>Excluded by the pre-registered rule</strong> (fewer than 8 valid mutation sites): gen_mult, counter,
+mac_pipe, fsm_seq, regfile, tree_top.</p>
+<p><strong>Suites and commits:</strong></p>
+<ul>
+<li>10–12 generic tests per design.</li>
+<li>528 commits: 400 buggy and 128 clean. No build breaks.</li>
+<li>6,161 test runs: 3,892 pass, 2,247 fail, 22 time out.</li>
+</ul>
+<p><strong>Mutation score:</strong> 276 of the 400 buggy commits (69%) are detected by at least one test. The
+rest are equivalent mutants, or mutants that the generic random stimulus never exercises.</p>
+<table>
+<thead>
+<tr>
+<th>Design</th>
+<th>Detected</th>
+<th>Design</th>
+<th>Detected</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>gen_crc</td>
+<td>30/30</td>
+<td>aes</td>
+<td>20/30</td>
+</tr>
+<tr>
+<td>gen_fifo</td>
+<td>25/25</td>
+<td>riscv32i</td>
+<td>20/30</td>
+</tr>
+<tr>
+<td>gen_alu</td>
+<td>19/19</td>
+<td>picorv32</td>
+<td>14/30</td>
+</tr>
+<tr>
+<td>spi</td>
+<td>23/23</td>
+<td>gen_mac</td>
+<td>12/15</td>
+</tr>
+<tr>
+<td>alu_case</td>
+<td>11/11</td>
+<td>uart</td>
+<td>11/30</td>
+</tr>
+<tr>
+<td>gen_fsm</td>
+<td>28/30</td>
+<td>gen_lanes</td>
+<td>5/7</td>
+</tr>
+<tr>
+<td>gcd</td>
+<td>26/30</td>
+<td>dynamic_node</td>
+<td>5/30</td>
+</tr>
+<tr>
+<td>gen_addtree</td>
+<td>25/30</td>
+<td><strong>jpeg</strong></td>
+<td><strong>2/30</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Random stimulus reaches very little of jpeg and dynamic_node: their interesting behaviour needs
+protocol-correct inputs. By operator class, among single-site commits: logical/bitwise 87% are
+detected, literal changes 65%, unary deletions 45%.</p>
+<p><strong>Harness defect found during collection:</strong> gcd's first collection attempt was excluded because
+my metacomment filter missed <code>// verilator …</code> <em>line</em> comments. Verilator 5.020 rejects these. I
+fixed the filter and re-collected gcd before the freeze. The other designs were unaffected: any
+design the defect touched would have failed its coverage build, not passed with bad data.</p>
+<h2 id="2-primary-result-leave-one-design-out-276-scored-commits">2. Primary result (leave-one-design-out, 276 scored commits)</h2>
+<table>
+<thead>
+<tr>
+<th>Ordering</th>
+<th>APFD</th>
+<th>APFDc (cost = cycles)</th>
+<th>First-failure position (fraction of suite)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>R (random, expected)</td>
+<td>0.500</td>
+<td>0.499</td>
+<td>0.152</td>
+</tr>
+<tr>
+<td>S (shortest first)</td>
+<td>0.465</td>
+<td><strong>0.697</strong></td>
+<td>0.182</td>
+</tr>
+<tr>
+<td>H (history)</td>
+<td>0.606</td>
+<td>0.605</td>
+<td>0.100</td>
+</tr>
+<tr>
+<td><strong>CH (coverage, then history)</strong></td>
+<td><strong>0.607</strong></td>
+<td>0.602</td>
+<td>0.100</td>
+</tr>
+<tr>
+<td><strong>HGB (primary candidate)</strong></td>
+<td>0.595</td>
+<td>0.477</td>
+<td>0.113</td>
+</tr>
+<tr>
+<td>LR (secondary)</td>
+<td>0.617</td>
+<td>0.374</td>
+<td>0.100</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>HGB − CH:</strong> −0.013 [−0.024, −0.001] on APFD, −0.125 [−0.210, −0.044] on APFDc.</li>
+<li><strong>Per design:</strong>
+<ul>
+<li>HGB beats CH most on dynamic_node (0.892 vs 0.825) and picorv32 (0.738 vs 0.715).</li>
+<li>It loses on gen_addtree (0.506 vs 0.560), spi (0.614 vs 0.660), gen_alu and gen_crc.</li>
+</ul>
+</li>
+<li><strong>The designs with sparse failures gain most from any history-based ordering:</strong>
+<ul>
+<li>dynamic_node: 0.82–0.89 vs 0.49 random;</li>
+<li>riscv32i: 0.74–0.78 vs 0.50 random;</li>
+<li>picorv32: 0.71–0.76 vs 0.50 random.</li>
+</ul>
+</li>
+</ul>
+<h2 id="3-secondary-analyses">3. Secondary analyses</h2>
+<ul>
+<li>
+<p><strong>Temporal split</strong> (train on every design's first half, score the second halves; 135
+commits): CH 0.631, H 0.632, LR 0.621, HGB 0.600. HGB − CH = −0.031 [−0.053, −0.014].</p>
+</li>
+<li>
+<p><strong>HGB ablations:</strong></p>
+<ul>
+<li>without coverage features: 0.593 (vs CH −0.014 [−0.025, −0.002]);</li>
+<li>without history features: 0.599 (vs CH −0.009 [−0.032, +0.008]).</li>
+</ul>
+<p>Neither feature family rescues the learned model.</p>
+</li>
+<li>
+<p><strong>APFDc:</strong> cost matters because test lengths range from 16 to 2,000 cycles.</p>
+<ul>
+<li>When most tests fail, running cheap tests first finds a failure for little cost, so
+shortest-first wins APFDc while losing APFD.</li>
+<li>The learned models rank by P(fail). That prefers long tests, which fail most often (fail
+rate 0.65 for <code>long</code> vs 0.49 for <code>smoke</code>), so they are the worst on cost.</li>
+<li>A cost-aware learned ordering (P(fail)/cost) was not pre-registered and is not tested
+here.</li>
+</ul>
+</li>
+</ul>
+<h2 id="4-exploratory-why-the-differences-are-small-scriptsexploratory_e7py">4. Exploratory: why the differences are small (<code>scripts/exploratory_e7.py</code>)</h2>
+<p>Not pre-registered; it describes the data and makes no claim.</p>
+<ul>
+<li><strong>Failure density:</strong>
+<ul>
+<li>Median failing fraction per scored commit: 0.80. Mean: 0.71.</li>
+<li>53 commits fail every test; 89 fail 75–99%.</li>
+<li>By design: uart and gen_lanes have a median of 1.0, while dynamic_node (0.08), riscv32i
+(0.21) and picorv32 (0.42) are the only designs with sparse failures.</li>
+<li>This is a property of the benchmark: golden-trace tests compare every output on every
+cycle, so almost any visible change fails almost every test. The protocol listed it as a
+threat.</li>
+</ul>
+</li>
+<li><strong>On the 53 commits where at most half the tests fail</strong> (9 designs):
+<ul>
+<li>H 0.746, CH 0.753, HGB 0.746, LR 0.763, random 0.500.</li>
+<li>HGB − CH −0.007 [−0.062, +0.039].</li>
+<li>History ordering is worth about +0.25 APFD here, and the learned model still only ties it.</li>
+</ul>
+</li>
+<li><strong>Coverage:</strong> failing rows have a higher covered-change fraction (0.85 vs 0.53 for passing
+rows). But 66% of all rows have a fraction of 1, because the generic suites cover nearly the
+same lines. So coverage separates tests too little to change the ordering.</li>
+</ul>
+<h2 id="5-decision-for-the-product">5. Decision for the product</h2>
+<ul>
+<li>The regression-ordering feature uses the <strong>history heuristic</strong> (H, or CH where coverage is
+available), not a learned ranker. It is the simplest ordering that is never significantly
+beaten here.</li>
+<li>When test costs differ a lot and most tests fail together, the report should also show the
+<strong>shortest-first</strong> order.</li>
+<li>See ADR-020.</li>
+</ul>
+<h2 id="6-limitations">6. Limitations</h2>
+<ul>
+<li><strong>Simulated history.</strong> Mutants are not real bugs, and mutant-based TCP results tend to be
+optimistic (R74).</li>
+<li><strong>Generic suites.</strong>
+<ul>
+<li>The golden-trace tests are much stricter than real assertion-based tests, which makes
+failures unrealistically dense.</li>
+<li>Random stimulus barely exercises protocol-driven designs (jpeg 2/30 detected).</li>
+</ul>
+</li>
+<li><strong>Scale.</strong> 16 designs and 276 scored commits; per-design results rest on 2–30 commits each.</li>
+<li><strong>No prior-work comparison.</strong> The two hardware TCP papers (R72, R73) were found at search
+level only and were not read or reproduced.</li>
+<li><strong>Next benchmark.</strong> A D4 v2 should use per-output or assertion-style checks, so that
+failures are sparse, plus a cost-aware learned ordering. Both would need a new pre-registered
+protocol (TODO P6-06, P6-07).</li>
+</ul>
+</main>
+</div>
+<footer class="foot">A static, read-only snapshot of the repository's documentation. Every number comes from a committed experiment record. The app itself (RTL upload and EDA tools) runs only locally.</footer>
+</body>
+</html>

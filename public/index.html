@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SiliconAI · SiliconAI</title>
+<meta name="description" content="SiliconAI: ML for EDA flow cost, PPA and failure diagnosis, tested under pre-registered protocols on real OpenROAD runs.">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top"><a class="brand" href="/index.html">SiliconAI</a><nav><ul><li><a href="/index.html" aria-current="page">Overview</a></li><li><a href="/docs/experiments.html">Protocol</a></li><li><a href="/architecture.html">Architecture</a></li><li><a href="/decisions.html">Decisions</a></li><li><a href="https://github.com/RockRK2405/AI-Powered-Semiconductor-Design-Intelligence-EDA-Optimization-Platform" rel="noopener noreferrer">Source</a></li></ul></nav></header>
+<div class="layout">
+<aside class="side"><p class="side-h">Results</p><ul><li><a href="/docs/results_d1_v1.html">Results on dataset D1 v1 (E1–E4)</a></li><li><a href="/docs/results_d1_v2.html">Results on dataset D1 v2 (E1b)</a></li><li><a href="/docs/results_d2.html">Results on dataset D2 v1 (E5: log diagnosis)</a></li><li><a href="/docs/results_rtl.html">Phase 4 results: RTL intelligence (lint gate, AST and Yosys features)</a></li><li><a href="/docs/results_ppa.html">Phase 5 results: E6, PPA from RTL features on unseen designs</a></li><li><a href="/docs/results_verification.html">Phase 6 results: E7, test prioritisation on a simulated RTL regression history (D4)</a></li><li><a href="/docs/results_timing_risk.html">Phase 7 results: E8, signoff timing risk on unseen designs</a></li><li><a href="/docs/results_decision.html">Phase 8 results: E9 (simulated scheduling) and the decision engine</a></li><li><a href="/docs/results_reproduction.html">Phase 11 results: R1 and R2 (reproduction from a fresh clone)</a></li><li><a href="/docs/results_label_quality.html">P11-09 to P11-13 results: first-run overhead in runtime labels (L1–L4)</a></li></ul><p class="side-h">Protocols and guides</p><ul><li><a href="/docs/demo.html">Demo</a></li><li><a href="/docs/deploy.html">Deployment and reproduction (Phase 11)</a></li><li><a href="/docs/experiments.html">Experiment protocols E1–E4 (pre-registered)</a></li><li><a href="/docs/rtl_features.html">RTL features (Phase 4): definitions</a></li><li><a href="/docs/app.html">The SiliconAI app (Phase 10)</a></li><li><a href="/docs/copilot.html">The SiliconAI copilot (Phase 9)</a></li></ul></aside>
+<main class="doc">
+<h1 id="siliconai">SiliconAI</h1>
+<p><strong>AI-Powered Semiconductor Design Intelligence &amp; EDA Optimization Platform</strong></p>
+<p>SiliconAI is a machine-learning layer on top of an open-source RTL-to-GDS flow
+(<a href="https://github.com/The-OpenROAD-Project/OpenROAD-flow-scripts" rel="noopener noreferrer">OpenROAD-flow-scripts</a>, Yosys,
+Verilator, Icarus). Before a run, it predicts how much memory and time the run will need and what
+area the design will take, with calibrated intervals and with abstention outside its evidence.
+After a run, it diagnoses failures from the logs and points to the lines that support each
+diagnosis. Every model was tested on design families it had never seen, against a simple baseline,
+under a protocol written before the data existed.</p>
+<blockquote>
+<p><strong>Status: complete through Phase 11 (deployment and validation).</strong></p>
+<ul>
+<li>
+<p>The app runs locally in a hardened container.</p>
+</li>
+<li>
+<p>Reproduction from a fresh clone passed:</p>
+<ul>
+<li>R1: all 10 experiment records regenerated with every value identical.</li>
+<li>R2: six real flow runs regenerated with identical results.</li>
+</ul>
+<p>See <a href="/docs/results_reproduction.html"><code>docs/results_reproduction.md</code></a>.</p>
+</li>
+<li>
+<p>The copilot's evaluation (E10) is pre-registered but not run, because no API budget has been
+approved.</p>
+</li>
+</ul>
+</blockquote>
+<p><img src="/docs/img/dashboard_analyse.png" alt="Analyse RTL: lint pass, memory and time requests with intervals, area estimate, notes and an HTML report download" loading="lazy" /></p>
+<h2 id="results-at-a-glance">Results at a glance</h2>
+<p>All data comes from real tool runs on one 4-vCPU VM type, with the ORFS image pinned by digest.
+&quot;Unseen designs&quot; means leave-one-design-group-out: no variant of a test design was seen in
+training. Negative results are reported as such.</p>
+<table>
+<thead>
+<tr>
+<th>Experiment (protocol)</th>
+<th>Question</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>E1</strong> / H1 (<a href="/docs/results_d1_v1.html">results</a>)</td>
+<td>Does gradient boosting beat a log-linear baseline at predicting stage runtime on unseen designs? (D1 v1: 175 runs, 16 groups, 5 platforms)</td>
+<td><strong>No.</strong> The two-term baseline is better for route and total time</td>
+</tr>
+<tr>
+<td><strong>E2</strong> / H2</td>
+<td>Does observing more flow stages improve the prediction of the rest?</td>
+<td><strong>No</strong></td>
+</tr>
+<tr>
+<td><strong>E3</strong> / H3</td>
+<td>Are conformal intervals valid on unseen designs?</td>
+<td><strong>Yes.</strong> Group-aware calibration gives 92–94% coverage for a 90% target, where naive conformal gives 53–57%</td>
+</tr>
+<tr>
+<td><strong>E4</strong> / H4</td>
+<td>Does abstaining on out-of-distribution inputs avoid large errors?</td>
+<td><strong>No</strong></td>
+</tr>
+<tr>
+<td><strong>E1b</strong> / H1b (<a href="/docs/results_d1_v2.html">results</a>)</td>
+<td>Does a residual hybrid beat the baseline on 179 new runs?</td>
+<td><strong>Not significant:</strong> lowest error (ΔMAE −0.135), but the CI includes 0</td>
+</tr>
+<tr>
+<td><strong>E5</strong> / H5 (<a href="/docs/results_d2.html">results</a>)</td>
+<td>Does a learned log classifier beat keyword rules? (D2: 295 injected failures, 8 classes)</td>
+<td><strong>No, reversed:</strong> rules 0.970 vs 0.869 macro-F1. Template novelty flags failed runs with AUROC 0.81</td>
+</tr>
+<tr>
+<td>RTL features (<a href="/docs/results_rtl.html">results</a>)</td>
+<td>Is the pyslang + Yosys feature extractor right?</td>
+<td>All <strong>245/245</strong> hand-counted values match. The answer key was committed before the code</td>
+</tr>
+<tr>
+<td><strong>E6</strong> / H6 (<a href="/docs/results_ppa.html">results</a>)</td>
+<td>Do RTL features beat a cell-count baseline for post-synthesis area?</td>
+<td><strong>No:</strong> ΔMAE −0.022 [−0.167, +0.101]. The baseline's median error is 25.5%</td>
+</tr>
+<tr>
+<td><strong>E7</strong> / H7 (<a href="/docs/results_verification.html">results</a>)</td>
+<td>Does a learned test ranker beat coverage + history? (D4, simulated)</td>
+<td><strong>No:</strong> the heuristic is better, ΔAPFD −0.013 [−0.024, −0.001]</td>
+</tr>
+<tr>
+<td><strong>E8</strong> / H8 (<a href="/docs/results_timing_risk.html">results</a>)</td>
+<td>Can signoff timing failure be predicted before the run, or after floorplan?</td>
+<td><strong>Before the run:</strong> passes, but the label follows design origin, so it is not evidence. <strong>After floorplan:</strong> the slack sign alone is right 98% of the time; models don't beat it</td>
+</tr>
+<tr>
+<td><strong>E9</strong> / H9 (<a href="/docs/results_decision.html">results</a>)</td>
+<td>Do calibrated resource requests beat a static policy in a simulated scheduler?</td>
+<td><strong>Yes:</strong> 1.74× the oracle's cost vs 2.15×, on 18 held-out groups</td>
+</tr>
+<tr>
+<td><strong>E10</strong> / H10 (<a href="/docs/copilot.html">protocol</a>)</td>
+<td>Does the evidence-tagged copilot answer a 44-question gold set accurately and with grounding?</td>
+<td><strong>Not run</strong> (needs an approved API budget)</td>
+</tr>
+<tr>
+<td><strong>R1, R2</strong> (<a href="/docs/results_reproduction.html">results</a>)</td>
+<td>Do the records regenerate from a fresh clone? Do D1 runs regenerate?</td>
+<td><strong>R2 passes:</strong> 6 regenerated flow runs have identical results (0 differences in 5,302 values), with runtime labels 6% off (median). <strong>R1 passes:</strong> all 10 records regenerate with every value identical (19,057 values). On CPUs without AVX-512, one secondary E8 value differs in the 5th decimal</td>
+</tr>
+<tr>
+<td><strong>L1–L4</strong> (<a href="/docs/results_label_quality.html">results</a>)</td>
+<td>Why were a few runtime labels up to 2× too large, and does it change any result?</td>
+<td><strong>Not a cold page cache</strong> (L1, not supported). <strong>A slow first read after a VM boot:</strong> the first run's unwarmed steps took +5.5 s and +5.1 s on two boots (L2a, L3a). <strong>A warm-up removes it</strong> for the tools it reads, +0.3 s (L3b), so sweeps now warm up by default. <strong>A flag based on idle time</strong> (wall − CPU) finds affected runs at any step, validated on unseen runs (L4): 4 of 372 D1 runs. Removing them changes neither pre-registered hypothesis (H1, H1b); one secondary target at the boundary flips, which shows how fragile such verdicts are</td>
+</tr>
+</tbody>
+</table>
+<p>Protocols for all of these: <a href="/docs/experiments.html"><code>docs/experiments.md</code></a>.</p>
+<h2 id="try-it">Try it</h2>
+<p>The only requirement is Docker with compose. Both servers listen on 127.0.0.1 only.</p>
+<pre><code class="language-bash">docker compose up -d --build
+</code></pre>
+<ul>
+<li>Dashboard: <a href="http://127.0.0.1:8501" rel="noopener noreferrer">http://127.0.0.1:8501</a>.</li>
+<li>API: <a href="http://127.0.0.1:8000/docs" rel="noopener noreferrer">http://127.0.0.1:8000/docs</a>.</li>
+</ul>
+<p><code>scripts/demo.sh</code> starts the same stack and runs a short demo: an analysis, an abstention and two
+refused attacks. It is walked through in <a href="/docs/demo.html"><code>docs/demo.md</code></a>.</p>
+<pre><code class="language-bash">scripts/demo.sh
+</code></pre>
+<p>The image is described in <a href="/docs/deploy.html"><code>docs/deploy.md</code></a>: the pinned toolchain, the hardening
+and the remaining limitations.</p>
+<table>
+<thead>
+<tr>
+<th>Predict an unseen design</th>
+<th>Diagnose a failed run</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img src="/docs/img/dashboard_predict.png" alt="Runtime prediction: B1 reference with a 90% interval, hybrid as experimental" loading="lazy" /></td>
+<td><img src="/docs/img/dashboard_diagnose.png" alt="Diagnosis of an injected syntax error on the SYN frontend: no rule matched, flagged unfamiliar, with the compiler error line as evidence" loading="lazy" /></td>
+</tr>
+</tbody>
+</table>
+<h3 id="without-docker">Without Docker</h3>
+<p>You need Python ≥ 3.11, plus Yosys and Verilator on <code>PATH</code> (Ubuntu 24.04:
+<code>apt-get install yosys verilator</code>).</p>
+<pre><code class="language-bash">pip install -e &quot;.[rtl,app,dashboard]&quot;
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>siliconai serve</code></td>
+<td>HTTP API on 127.0.0.1:8000 (<a href="/docs/app.html"><code>docs/app.md</code></a>)</td>
+</tr>
+<tr>
+<td><code>streamlit run dashboard/app.py</code></td>
+<td>the dashboard on 127.0.0.1:8501</td>
+</tr>
+<tr>
+<td><code>siliconai rtl design.sv --top top</code></td>
+<td>lint gate and RTL features as JSON (<a href="/docs/rtl_features.html"><code>docs/rtl_features.md</code></a>)</td>
+</tr>
+<tr>
+<td><code>siliconai advise --platform sky130hd --synth-cells 20000 --floorplan-wns -0.2 --period 4.0</code></td>
+<td>evidence-tagged resource and timing recommendations</td>
+</tr>
+<tr>
+<td><code>siliconai ask &quot;…&quot;</code></td>
+<td>the copilot. <strong>It calls a paid API</strong> (<a href="/docs/copilot.html"><code>docs/copilot.md</code></a>)</td>
+</tr>
+</tbody>
+</table>
+<p>Generating new data needs Docker and the ORFS image <code>openroad/orfs@sha256:620c13d9…</code>
+(<code>siliconai doctor</code>, <code>siliconai sweep</code>; see <a href="https://github.com/RockRK2405/AI-Powered-Semiconductor-Design-Intelligence-EDA-Optimization-Platform/tree/main/sweeps" rel="noopener noreferrer"><code>sweeps/</code></a>). Before each platform's first
+run, <code>siliconai sweep</code> reads that platform's tool and platform files. This keeps the first run
+after a reboot from inflating its runtime labels
+(<a href="/docs/results_label_quality.html"><code>docs/results_label_quality.md</code></a>).</p>
+<h2 id="reproduce-the-results">Reproduce the results</h2>
+<p>Every number above comes from a JSON record in <a href="https://github.com/RockRK2405/AI-Powered-Semiconductor-Design-Intelligence-EDA-Optimization-Platform/tree/main/experiments" rel="noopener noreferrer"><code>experiments/</code></a>, written by a script
+from a frozen, hash-checked dataset in <a href="https://github.com/RockRK2405/AI-Powered-Semiconductor-Design-Intelligence-EDA-Optimization-Platform/tree/main/data" rel="noopener noreferrer"><code>data/</code></a>. <code>scripts/reproduce.py</code> re-runs each
+experiment and compares its new record with the committed one, leaf by leaf.</p>
+<p>E7, E8 and E9 take under a minute, and CI runs them on every push:</p>
+<pre><code class="language-bash">docker run --rm -v &quot;$PWD:/work&quot; -w /work -e PYTHONPATH=/work/src -e HOME=/tmp --user &quot;$(id -u):$(id -g)&quot; siliconai:local python scripts/reproduce.py --only e7,e8,e9
+</code></pre>
+<p>The full set takes 3–4 hours on 4 vCPUs (3.7 h in R1): leave out <code>--only</code>. On a CPU without AVX-512, one E8 value
+differs in the 5th decimal because of CPU-dependent floating-point code paths. To accept the
+documented values, add <code>--known-differences experiments/reproduction/known_differences.json</code>.</p>
+<p>Regenerating six real D1 runs with the pinned ORFS image and re-running E1 on them takes one
+command:</p>
+<pre><code class="language-bash">scripts/reproduce_mini_d1.sh
+</code></pre>
+<p>Procedure and results: <a href="/docs/deploy.html"><code>docs/deploy.md</code></a> and
+<a href="/docs/results_reproduction.html"><code>docs/results_reproduction.md</code></a>.</p>
+<h2 id="how-it-is-built">How it is built</h2>
+<ul>
+<li><strong>Data engine:</strong>
+<ul>
+<li>a hardened subprocess runner (no shell, timeouts, rlimits);</li>
+<li>a digest-pinned ORFS Docker wrapper, METRICS2.1 parsers and a SQLite run registry;</li>
+<li>resumable sweeps and RTL generators.</li>
+<li>Datasets: D1 (354 runs, 18 design groups, 5 platforms), D2 (fault-injected failure logs),
+D3 (RTL features) and D4 (simulated regressions). Each is frozen with a content hash.</li>
+</ul>
+</li>
+<li><strong>Models:</strong>
+<ul>
+<li>log-linear baselines, gradient boosting and residual hybrids;</li>
+<li>group-aware split-conformal intervals;</li>
+<li>Drain log templates, keyword rules and a novelty score;</li>
+<li>each evaluated with leave-one-design-group-out and group bootstrap CIs.</li>
+</ul>
+</li>
+<li><strong>Decision engine:</strong> only validated components become recommendations. Each is tagged
+OBSERVED, PREDICTED, RECOMMENDED or ABSTAIN, and cites its model, dataset hash, experiment and
+ADR.</li>
+<li><strong>App:</strong> one service behind a FastAPI API and a Streamlit dashboard. It takes untrusted RTL and
+returns lint, features and predictions. <a href="/docs/app.html"><code>docs/app.md</code></a> lists its security
+measures and limitations.</li>
+<li><strong>Copilot:</strong> a Claude tool-use loop over read-only tools. Its citations and numbers are checked
+by code.</li>
+</ul>
+<p>Details: <a href="/architecture.html"><code>ARCHITECTURE.md</code></a> and the decision records in
+<a href="/decisions.html"><code>DECISIONS.md</code></a> (ADR-001…026).</p>
+<h2 id="security-in-one-paragraph">Security in one paragraph</h2>
+<p><strong>Uploaded RTL is treated as hostile.</strong> The checks run before any tool:</p>
+<ul>
+<li>types, names and sizes are restricted;</li>
+<li><code>`include</code> is limited to bare file names;</li>
+<li>file-access system tasks are refused twice, lexically and after preprocessing.</li>
+</ul>
+<p>Nothing uploaded is executed. Each tool runs without a shell, in a private directory, with a
+timeout, a memory cap and an allowlisted environment.</p>
+<p>The API:</p>
+<ul>
+<li>returns generic errors;</li>
+<li>serves HTML reports under a strict CSP;</li>
+<li>refuses cross-site POSTs, unknown Host headers (DNS rebinding) and uploads without a declared
+length;</li>
+<li>caps concurrent analyses.</li>
+</ul>
+<p>The container runs as a non-root user, on a read-only root filesystem, without capabilities.</p>
+<p><strong>There is no authentication, TLS, rate limiting or network sandbox for the tools.</strong> So
+everything binds to 127.0.0.1. See the limitations in <a href="/docs/app.html"><code>docs/app.md</code></a> and
+<a href="/docs/deploy.html"><code>docs/deploy.md</code></a>.</p>
+<h2 id="repository-map">Repository map</h2>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/RockRK2405/AI-Powered-Semiconductor-Design-Intelligence-EDA-Optimization-Platform/blob/main/PLAN.md" rel="noopener noreferrer"><code>PLAN.md</code></a>, <a href="/architecture.html"><code>ARCHITECTURE.md</code></a>, <a href="/decisions.html"><code>DECISIONS.md</code></a></td>
+<td>Plan, architecture, decision records</td>
+</tr>
+<tr>
+<td><a href="https://github.com/RockRK2405/AI-Powered-Semiconductor-Design-Intelligence-EDA-Optimization-Platform/blob/main/PROGRESS.md" rel="noopener noreferrer"><code>PROGRESS.md</code></a>, <a href="https://github.com/RockRK2405/AI-Powered-Semiconductor-Design-Intelligence-EDA-Optimization-Platform/blob/main/TODO.md" rel="noopener noreferrer"><code>TODO.md</code></a></td>
+<td>Progress log per phase; backlog with stable IDs</td>
+</tr>
+<tr>
+<td><a href="https://github.com/RockRK2405/AI-Powered-Semiconductor-Design-Intelligence-EDA-Optimization-Platform/tree/main/research" rel="noopener noreferrer"><code>research/</code></a></td>
+<td>Literature review, gaps, novelty, datasets, toolchain, references</td>
+</tr>
+<tr>
+<td><a href="https://github.com/RockRK2405/AI-Powered-Semiconductor-Design-Intelligence-EDA-Optimization-Platform/tree/main/src/siliconai" rel="noopener noreferrer"><code>src/siliconai/</code></a></td>
+<td><code>eda/</code>, <code>data/</code>, <code>sweep/</code>, <code>rtlgen/</code>, <code>uncertainty/</code>, <code>runtime_intelligence/</code>, <code>log_intelligence/</code>, <code>rtl_intelligence/</code>, <code>ppa_prediction/</code>, <code>verification_intelligence/</code>, <code>physical_design_risk/</code>, <code>decision/</code>, <code>copilot/</code>, <code>app/</code>, <code>reproduce.py</code>, <code>label_quality.py</code>, <code>cli.py</code></td>
+</tr>
+<tr>
+<td><a href="https://github.com/RockRK2405/AI-Powered-Semiconductor-Design-Intelligence-EDA-Optimization-Platform/tree/main/dashboard" rel="noopener noreferrer"><code>dashboard/</code></a>, <a href="https://github.com/RockRK2405/AI-Powered-Semiconductor-Design-Intelligence-EDA-Optimization-Platform/tree/main/.streamlit" rel="noopener noreferrer"><code>.streamlit/</code></a></td>
+<td>Streamlit dashboard and its secure defaults</td>
+</tr>
+<tr>
+<td><a href="https://github.com/RockRK2405/AI-Powered-Semiconductor-Design-Intelligence-EDA-Optimization-Platform/tree/main/docs" rel="noopener noreferrer"><code>docs/</code></a></td>
+<td>Protocols (<code>experiments.md</code>), one results file per experiment, <code>app.md</code>, <code>deploy.md</code>, <code>demo.md</code>, <code>copilot.md</code>, <code>rtl_features.md</code></td>
+</tr>
+<tr>
+<td><a href="https://github.com/RockRK2405/AI-Powered-Semiconductor-Design-Intelligence-EDA-Optimization-Platform/tree/main/experiments" rel="noopener noreferrer"><code>experiments/</code></a></td>
+<td>The JSON record behind every reported number</td>
+</tr>
+<tr>
+<td><a href="https://github.com/RockRK2405/AI-Powered-Semiconductor-Design-Intelligence-EDA-Optimization-Platform/tree/main/data" rel="noopener noreferrer"><code>data/</code></a></td>
+<td>D1 registry snapshot and frozen tables, D2 corpus, D3 features, D4 histories, the copilot gold set</td>
+</tr>
+<tr>
+<td><a href="https://github.com/RockRK2405/AI-Powered-Semiconductor-Design-Intelligence-EDA-Optimization-Platform/tree/main/sweeps" rel="noopener noreferrer"><code>sweeps/</code></a>, <a href="https://github.com/RockRK2405/AI-Powered-Semiconductor-Design-Intelligence-EDA-Optimization-Platform/tree/main/scripts" rel="noopener noreferrer"><code>scripts/</code></a></td>
+<td>Sweep specs; collection, freezing, experiment, reproduction and demo scripts</td>
+</tr>
+<tr>
+<td><a href="https://github.com/RockRK2405/AI-Powered-Semiconductor-Design-Intelligence-EDA-Optimization-Platform/tree/main/tests" rel="noopener noreferrer"><code>tests/</code></a></td>
+<td>Unit, integration (<code>eda</code> marker) and security tests; hand-checked RTL with its answer key</td>
+</tr>
+<tr>
+<td><code>Dockerfile</code>, <code>compose.yaml</code>, <code>requirements.lock</code></td>
+<td>The pinned image and its hardened local deployment</td>
+</tr>
+<tr>
+<td><a href="https://github.com/RockRK2405/AI-Powered-Semiconductor-Design-Intelligence-EDA-Optimization-Platform/tree/main/interview_prep" rel="noopener noreferrer"><code>interview_prep/</code></a></td>
+<td>Explanations grounded in what is actually built</td>
+</tr>
+</tbody>
+</table>
+<h2 id="principles">Principles</h2>
+<p>Real tool outputs over synthetic labels · baselines and group-aware splits · pre-registered
+protocols · calibrated uncertainty and abstention · evidence-linked outputs · honest limitations.</p>
+<h2 id="license">License</h2>
+<p>MIT. See <a href="https://github.com/RockRK2405/AI-Powered-Semiconductor-Design-Intelligence-EDA-Optimization-Platform/blob/main/LICENSE" rel="noopener noreferrer"><code>LICENSE</code></a>. ORFS designs and PDKs used in experiments keep their own licenses
+(tracked per design, TODO P0-R4).</p>
+</main>
+</div>
+<footer class="foot">A static, read-only snapshot of the repository's documentation. Every number comes from a committed experiment record. The app itself (RTL upload and EDA tools) runs only locally.</footer>
+</body>
+</html>

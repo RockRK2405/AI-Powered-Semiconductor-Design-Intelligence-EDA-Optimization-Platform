@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The SiliconAI app (Phase 10) · SiliconAI</title>
+<meta name="description" content="SiliconAI: ML for EDA flow cost, PPA and failure diagnosis, tested under pre-registered protocols on real OpenROAD runs.">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top"><a class="brand" href="/index.html">SiliconAI</a><nav><ul><li><a href="/index.html">Overview</a></li><li><a href="/docs/experiments.html">Protocol</a></li><li><a href="/architecture.html">Architecture</a></li><li><a href="/decisions.html">Decisions</a></li><li><a href="https://github.com/RockRK2405/AI-Powered-Semiconductor-Design-Intelligence-EDA-Optimization-Platform" rel="noopener noreferrer">Source</a></li></ul></nav></header>
+<div class="layout">
+<aside class="side"><p class="side-h">Results</p><ul><li><a href="/docs/results_d1_v1.html">Results on dataset D1 v1 (E1–E4)</a></li><li><a href="/docs/results_d1_v2.html">Results on dataset D1 v2 (E1b)</a></li><li><a href="/docs/results_d2.html">Results on dataset D2 v1 (E5: log diagnosis)</a></li><li><a href="/docs/results_rtl.html">Phase 4 results: RTL intelligence (lint gate, AST and Yosys features)</a></li><li><a href="/docs/results_ppa.html">Phase 5 results: E6, PPA from RTL features on unseen designs</a></li><li><a href="/docs/results_verification.html">Phase 6 results: E7, test prioritisation on a simulated RTL regression history (D4)</a></li><li><a href="/docs/results_timing_risk.html">Phase 7 results: E8, signoff timing risk on unseen designs</a></li><li><a href="/docs/results_decision.html">Phase 8 results: E9 (simulated scheduling) and the decision engine</a></li><li><a href="/docs/results_reproduction.html">Phase 11 results: R1 and R2 (reproduction from a fresh clone)</a></li><li><a href="/docs/results_label_quality.html">P11-09 to P11-13 results: first-run overhead in runtime labels (L1–L4)</a></li></ul><p class="side-h">Protocols and guides</p><ul><li><a href="/docs/demo.html">Demo</a></li><li><a href="/docs/deploy.html">Deployment and reproduction (Phase 11)</a></li><li><a href="/docs/experiments.html">Experiment protocols E1–E4 (pre-registered)</a></li><li><a href="/docs/rtl_features.html">RTL features (Phase 4): definitions</a></li><li><a href="/docs/app.html" aria-current="page">The SiliconAI app (Phase 10)</a></li><li><a href="/docs/copilot.html">The SiliconAI copilot (Phase 9)</a></li></ul></aside>
+<main class="doc">
+<h1 id="the-siliconai-app-phase-10">The SiliconAI app (Phase 10)</h1>
+<p>One service behind two front ends:</p>
+<ul>
+<li><strong>HTTP API</strong> (FastAPI): <code>siliconai serve</code>.</li>
+<li><strong>Dashboard</strong> (Streamlit): <code>streamlit run dashboard/app.py</code>. The <em>Analyse RTL</em> and <em>History</em>
+tabs use the same service as the API.</li>
+</ul>
+<p>You upload synthesizable Verilog or SystemVerilog and pick a platform. SiliconAI then does four
+things, <strong>before any flow runs</strong>:</p>
+<ol>
+<li>lints the RTL (Verilator);</li>
+<li>extracts its features (pyslang, Yosys);</li>
+<li>predicts the post-synthesis memory request, time limit and area, each with its evidence;</li>
+<li>stores a report you can reopen as JSON or HTML.</li>
+</ol>
+<p><img src="/docs/img/dashboard_analyse.png" alt="Analyse RTL tab" loading="lazy" /></p>
+<p><strong>Status:</strong> built and tested for <strong>local, single-user use</strong>. It is not hardened for a shared or
+public deployment; see <a href="#security-limitations">Security limitations</a>.</p>
+<h2 id="running-it">Running it</h2>
+<p>The analysis needs Yosys and Verilator on <code>PATH</code>:</p>
+<pre><code class="language-bash">sudo apt-get install -y yosys verilator
+</code></pre>
+<p>It also needs these Python extras:</p>
+<pre><code class="language-bash">pip install -e &quot;.[rtl,app]&quot;
+</code></pre>
+<p>Start the API on 127.0.0.1:8000:</p>
+<pre><code class="language-bash">siliconai serve
+</code></pre>
+<p>Or start the dashboard on 127.0.0.1:8501:</p>
+<pre><code class="language-bash">streamlit run dashboard/app.py
+</code></pre>
+<p>Upload a file from the command line:</p>
+<pre><code class="language-bash">curl -F &quot;files=@tests/data/rtl/alu_case.sv&quot; --form-string platform=nangate45 http://127.0.0.1:8000/analyses
+</code></pre>
+<p>Interactive API documentation is at <code>http://127.0.0.1:8000/docs</code>. That page loads Swagger UI
+from a CDN, so your browser needs internet access for it.</p>
+<h2 id="endpoints">Endpoints</h2>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Path</th>
+<th>Returns</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GET</td>
+<td><code>/health</code></td>
+<td><code>{&quot;status&quot;: &quot;ok&quot;}</code></td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/analyses</code></td>
+<td>the report (JSON). Multipart: one or more <code>files</code>, <code>platform</code>, optional <code>top</code></td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/analyses?limit=50</code></td>
+<td>the most recent analyses (id, time, top, platform, status); at most 200</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/analyses/{id}</code></td>
+<td>one report (JSON)</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/analyses/{id}/report</code></td>
+<td>one report (self-contained HTML)</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Code</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>400</td>
+<td>refused input; the message says why (extension, file name, <code>`include</code>, file-access system task, platform name, duplicate names, Host header)</td>
+</tr>
+<tr>
+<td>403</td>
+<td>a POST from another site's page (its <code>Origin</code> differs from the server)</td>
+</tr>
+<tr>
+<td>404</td>
+<td>unknown or malformed analysis id</td>
+</tr>
+<tr>
+<td>411</td>
+<td>a POST without <code>Content-Length</code> (a chunked upload)</td>
+</tr>
+<tr>
+<td>413</td>
+<td>an upload over the size limits</td>
+</tr>
+<tr>
+<td>503</td>
+<td>all analysis slots are busy; retry after the <code>Retry-After</code> delay</td>
+</tr>
+<tr>
+<td>500</td>
+<td>an unexpected error: a generic message and an <code>error_id</code> that matches the server log</td>
+</tr>
+</tbody>
+</table>
+<h2 id="what-a-report-contains">What a report contains</h2>
+<ul>
+<li>
+<p><strong>status:</strong></p>
+<ul>
+<li><code>ok</code>: lint passed or only warned, and every extraction stage completed;</li>
+<li><code>rejected</code>: the lint gate failed. There are no predictions;</li>
+<li><code>incomplete</code>: a later stage failed (<code>problems</code> lists why). There are no predictions.</li>
+</ul>
+</li>
+<li>
+<p><strong>lint:</strong> verdict, error and warning counts, and the first 50 messages.</p>
+</li>
+<li>
+<p><strong>features:</strong> every AST and Yosys feature (<code>docs/rtl_features.md</code>).</p>
+</li>
+<li>
+<p><strong>recommendations:</strong> each one has a status (<code>RECOMMENDED</code>, <code>PREDICTED</code> or <code>ABSTAIN</code>), a
+value, a unit, an interval where one exists, a text, and its evidence (model, dataset hash,
+experiment, ADR).</p>
+<table>
+<thead>
+<tr>
+<th>Topic</th>
+<th>Model</th>
+<th>Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>memory_request</code>, <code>time_limit</code> (post-synthesis stages)</td>
+<td>B1 on the generic cell count, one-sided 95% group-out-of-fold conformal upper bound (ADR-022)</td>
+<td>E9, held-out designs. The same policy from the generic cell count at 90% (CONF_PRE): −0.132 [−0.233, −0.013] mean log-regret vs static. At 95% after synthesis (CONF_95): 1.76× oracle cost vs 2.15× static, with the lowest total GB·h</td>
+</tr>
+<tr>
+<td><code>area_estimate</code></td>
+<td>BL: ln area ~ ln generic cells + platform</td>
+<td>E6, ADR-019: median error about 25% on unseen designs</td>
+</tr>
+</tbody>
+</table>
+<p>E9 did not simulate the app's exact combination, the 95% level from the generic cell count.
+The 95% level is ADR-022's default, chosen from E9's secondary results; a pre-registered test
+of the level is TODO P8-05.</p>
+</li>
+<li>
+<p><strong>Abstention:</strong> if the platform has no training runs, or the design's generic cell count is
+outside that platform's training range (with a ×2 margin), all three abstain:</p>
+<ul>
+<li>memory and time fall back to the platform's training maximum, a safe request;</li>
+<li>area gives no number, because there is no safe fallback.</li>
+</ul>
+</li>
+<li>
+<p><strong>digest:</strong> SHA-256 of the uploaded files. <strong>The file contents are not stored.</strong></p>
+</li>
+<li>
+<p><strong>versions:</strong> the pyslang, Verilator and Yosys versions used.</p>
+</li>
+</ul>
+<h2 id="configuration">Configuration</h2>
+<p>Set these as environment variables (see <code>.env.example</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SILICONAI_APP_DB</code></td>
+<td><code>$SILICONAI_HOME/app.sqlite</code></td>
+<td>history database. Tests always use a temporary one</td>
+</tr>
+<tr>
+<td><code>SILICONAI_APP_MAX_UPLOAD_MB</code></td>
+<td>8</td>
+<td>total upload size. Each file is limited to 1 MiB, at most 64 files</td>
+</tr>
+<tr>
+<td><code>SILICONAI_APP_ALLOWED_HOSTS</code></td>
+<td><code>127.0.0.1,localhost</code></td>
+<td>Host headers the API answers to; <code>*</code> is refused</td>
+</tr>
+<tr>
+<td><code>SILICONAI_APP_MAX_CONCURRENT</code></td>
+<td>2</td>
+<td>analyses that may run at once; more get 503</td>
+</tr>
+</tbody>
+</table>
+<p>The dashboard's Streamlit settings are in <code>.streamlit/config.toml</code>:</p>
+<ul>
+<li>it listens on 127.0.0.1;</li>
+<li>each uploaded file is capped at 1 MB;</li>
+<li>XSRF protection is on;</li>
+<li>usage statistics are off.</li>
+</ul>
+<h2 id="security-measures">Security measures</h2>
+<p>Uploaded RTL and tool logs are untrusted input (ARCHITECTURE.md §7). The tests are:</p>
+<ul>
+<li><code>tests/test_app.py</code>: the API's refusals, limits, headers, errors and history;</li>
+<li><code>tests/test_rtl_inputs.py</code> and <code>tests/test_rtl_features.py</code>: input checks and the two-layer
+system-task check;</li>
+<li><code>tests/test_runner.py</code>: subprocess hardening (no shell, timeout, environment allowlist).</li>
+</ul>
+<p>The Streamlit settings are configuration only and have no tests.</p>
+<table>
+<thead>
+<tr>
+<th>Concern</th>
+<th>Measure</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>File types and names</td>
+<td><code>.v</code>, <code>.sv</code>, <code>.vh</code>, <code>.svh</code> only. Bare names only (no <code>/</code>, no <code>..</code>); no duplicates; UTF-8 without NUL bytes</td>
+</tr>
+<tr>
+<td>Sizes</td>
+<td>Content-Length checked before the body is read. Each file is read with a cap. The service checks again. A POST must declare its length</td>
+</tr>
+<tr>
+<td>Reading other files</td>
+<td><code>`include</code> only of bare names. File-access and process system tasks (<code>$readmemh</code>, <code>$fopen</code>, <code>$system</code>, …) are refused twice: by a lexical scan, then by pyslang after preprocessing, before Yosys runs</td>
+</tr>
+<tr>
+<td>Executing uploads</td>
+<td>Nothing uploaded is executed or simulated. The tools parse and synthesize only</td>
+</tr>
+<tr>
+<td>Tool execution</td>
+<td><code>subprocess</code> with an argument list (no shell). The working directory is a fresh temporary directory holding only the staged files. Environment allowlist, so no API keys reach the tools. Each tool has a timeout and an address-space limit: lint 60 s/4 GiB, AST worker 120 s/4 GiB (in an isolated <code>python -I</code> process), Yosys 300 s and 600 s/8 GiB</td>
+</tr>
+<tr>
+<td>Resource exhaustion</td>
+<td>At most <code>SILICONAI_APP_MAX_CONCURRENT</code> analyses at once. Beyond that the request gets 503 instead of queueing</td>
+</tr>
+<tr>
+<td>Errors</td>
+<td>Refusals return a safe message. Unexpected errors return <code>internal error</code> plus an id; the traceback goes only to the server log</td>
+</tr>
+<tr>
+<td>HTML report</td>
+<td>Every value is escaped. Served with <code>Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'</code>, <code>nosniff</code> and <code>no-referrer</code>. The page has no scripts</td>
+</tr>
+<tr>
+<td>Browser attacks on a local server</td>
+<td>No CORS headers, so other sites cannot read responses. A POST whose <code>Origin</code> is another site is refused (cross-site form submission). Unknown Host headers are refused (DNS rebinding)</td>
+</tr>
+<tr>
+<td>Database</td>
+<td>Parameterised SQL only. Analysis ids are random 128-bit hex and are checked before any query. The schema is recreated if the file is deleted</td>
+</tr>
+<tr>
+<td>Secrets</td>
+<td>None needed. <code>.env</code> is git-ignored; <code>.env.example</code> holds no secrets</td>
+</tr>
+<tr>
+<td>Test vs development data</td>
+<td>Tests use temporary databases. The app's history is separate from the research data and never feeds a model</td>
+</tr>
+</tbody>
+</table>
+<h2 id="security-limitations">Security limitations</h2>
+<p>These are known and <strong>not</strong> mitigated. Do not expose the app beyond your own machine until the
+relevant ones are addressed (TODO P10-05…P10-09).</p>
+<ol>
+<li><strong>No authentication or authorization.</strong> Anyone who can reach the port can upload RTL and
+read every stored report. That is why both servers bind to 127.0.0.1. <code>--host 0.0.0.0</code> prints
+a warning but does not add a login.</li>
+<li><strong>No TLS.</strong> Only acceptable on localhost.</li>
+<li><strong>No OS-level sandbox</strong> (P4-13). The tools run as the server's user, with rlimits and a
+private working directory, but with no container, seccomp, or network or filesystem
+isolation. Crafted RTL that exploits a bug in Verilator, pyslang or Yosys could act with the
+server user's rights. The input checks reduce what reaches the tools; they cannot rule this
+out.</li>
+<li><strong>No rate limiting or quotas.</strong> The concurrency cap bounds parallel work, not the total.
+History grows without a retention limit.</li>
+<li><strong>History is readable by anyone who can reach the server</strong>, and it is not encrypted. It holds
+file names, the top module, features, the input digest and lint messages, which can quote
+identifiers from the RTL (but not the RTL itself).</li>
+<li><strong>Synchronous analysis.</strong> A request holds its connection for the whole analysis: seconds for
+small designs, up to the tool timeouts (about 18 minutes in the worst case) for large ones.
+There is no job queue (P10-06).</li>
+<li><strong>Single process, SQLite.</strong> It is not designed for several workers or hosts.</li>
+<li><strong>The dashboard's Streamlit server</strong> adds its own attack surface (WebSocket, static files),
+which these measures do not cover. Use it locally.</li>
+<li><strong>The predictions' limits are statistical, not security limits.</strong> They are in each report's
+notes and in <code>docs/results_decision.md</code> and <code>docs/results_ppa.md</code>.</li>
+</ol>
+<h2 id="tests">Tests</h2>
+<ul>
+<li><code>tests/test_app.py</code>: the end-to-end path (upload RTL → prediction with an interval → JSON and
+HTML report → history), and every refusal above.</li>
+<li><code>tests/test_dashboard.py</code>: the dashboard renders, including the History tab with a stored
+report.</li>
+</ul>
+<pre><code class="language-bash">pytest tests/test_app.py tests/test_dashboard.py
+</code></pre>
+</main>
+</div>
+<footer class="foot">A static, read-only snapshot of the repository's documentation. Every number comes from a committed experiment record. The app itself (RTL upload and EDA tools) runs only locally.</footer>
+</body>
+</html>

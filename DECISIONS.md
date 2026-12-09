@@ -517,8 +517,14 @@ Status values: **Proposed** (awaiting your review) · **Accepted** · **Supersed
     (`scripts/build_site.py`). It is read-only, has no JavaScript, and is protected by a strict
     Content-Security-Policy.
   - **Not public:** the app, raw records and datasets. The app stays local (ADR-024, ADR-025).
-  - **Deploy:** `scripts/deploy_vercel.py` uploads only the built files through Vercel's API,
-    with the token from `VERCEL_TOKEN`.
+  - **Deploy:** the built site is committed in `public/`. Vercel deploys it from GitHub with no
+    install or build step (the root `vercel.json`), so it never runs the project's Python code.
+    A test fails if `public/` is older than the documents. `scripts/deploy_vercel.py` is the
+    alternative without GitHub: it uploads only the built files through Vercel's API, with the
+    token from `VERCEL_TOKEN`.
+  - **Why commit the build:** Vercel's import screen did not offer the build overrides, and a
+    build on Vercel's machines could not be tested from here. Serving prebuilt files cannot fail
+    to build.
   - **Content:** the site renders the same documents as the repository, so it cannot disagree
     with them. Its numbers come from committed records, like everything else.
 - **Alternatives rejected:**

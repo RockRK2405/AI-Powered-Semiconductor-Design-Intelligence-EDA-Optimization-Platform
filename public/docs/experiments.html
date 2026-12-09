@@ -1,0 +1,1475 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Experiment protocols E1–E4 (pre-registered) · SiliconAI</title>
+<meta name="description" content="SiliconAI: ML for EDA flow cost, PPA and failure diagnosis, tested under pre-registered protocols on real OpenROAD runs.">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top"><a class="brand" href="/index.html">SiliconAI</a><nav><ul><li><a href="/index.html">Overview</a></li><li><a href="/docs/experiments.html" aria-current="page">Protocol</a></li><li><a href="/architecture.html">Architecture</a></li><li><a href="/decisions.html">Decisions</a></li><li><a href="https://github.com/RockRK2405/AI-Powered-Semiconductor-Design-Intelligence-EDA-Optimization-Platform" rel="noopener noreferrer">Source</a></li></ul></nav></header>
+<div class="layout">
+<aside class="side"><p class="side-h">Results</p><ul><li><a href="/docs/results_d1_v1.html">Results on dataset D1 v1 (E1–E4)</a></li><li><a href="/docs/results_d1_v2.html">Results on dataset D1 v2 (E1b)</a></li><li><a href="/docs/results_d2.html">Results on dataset D2 v1 (E5: log diagnosis)</a></li><li><a href="/docs/results_rtl.html">Phase 4 results: RTL intelligence (lint gate, AST and Yosys features)</a></li><li><a href="/docs/results_ppa.html">Phase 5 results: E6, PPA from RTL features on unseen designs</a></li><li><a href="/docs/results_verification.html">Phase 6 results: E7, test prioritisation on a simulated RTL regression history (D4)</a></li><li><a href="/docs/results_timing_risk.html">Phase 7 results: E8, signoff timing risk on unseen designs</a></li><li><a href="/docs/results_decision.html">Phase 8 results: E9 (simulated scheduling) and the decision engine</a></li><li><a href="/docs/results_reproduction.html">Phase 11 results: R1 and R2 (reproduction from a fresh clone)</a></li><li><a href="/docs/results_label_quality.html">P11-09 to P11-13 results: first-run overhead in runtime labels (L1–L4)</a></li></ul><p class="side-h">Protocols and guides</p><ul><li><a href="/docs/demo.html">Demo</a></li><li><a href="/docs/deploy.html">Deployment and reproduction (Phase 11)</a></li><li><a href="/docs/experiments.html" aria-current="page">Experiment protocols E1–E4 (pre-registered)</a></li><li><a href="/docs/rtl_features.html">RTL features (Phase 4): definitions</a></li><li><a href="/docs/app.html">The SiliconAI app (Phase 10)</a></li><li><a href="/docs/copilot.html">The SiliconAI copilot (Phase 9)</a></li></ul></aside>
+<main class="doc">
+<h1 id="experiment-protocols-e1e4-pre-registered">Experiment protocols E1–E4 (pre-registered)</h1>
+<p><strong>Written 2026-11-24, before dataset D1 v1 exists and before any model is trained</strong> (TODO P2-04).
+Any change after the first E1 run is listed in the change log at the bottom with a reason. This
+document fixes primary endpoints, splits, baselines and success criteria in advance, so the
+results cannot be tuned to look good.</p>
+<p>Hypotheses are defined in <a href="https://github.com/RockRK2405/AI-Powered-Semiconductor-Design-Intelligence-EDA-Optimization-Platform/blob/main/research/04_novelty_analysis.md" rel="noopener noreferrer"><code>research/04_novelty_analysis.md</code></a>.</p>
+<h2 id="0-dataset-d1-v1--inclusion-rules">0. Dataset D1 v1 — inclusion rules</h2>
+<table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>One ORFS image digest (<code>openroad/orfs@sha256:620c13d9…</code>)</td>
+<td>Tool version is a confounder (ADR-010)</td>
+</tr>
+<tr>
+<td>One host fingerprint (CPU model, 4 logical CPUs)</td>
+<td>Runtime is machine-specific</td>
+</tr>
+<tr>
+<td><code>concurrency = 1</code></td>
+<td>Contention distorts runtime labels (Phase 1 pilot)</td>
+</tr>
+<tr>
+<td>Regression targets: runs with <code>status = success</code> only</td>
+<td>A failed run has no downstream stages</td>
+</tr>
+<tr>
+<td><code>aborted</code> runs excluded everywhere</td>
+<td>Caused by our infrastructure, not the design</td>
+</tr>
+<tr>
+<td><code>failed</code> / <code>timeout</code> runs kept for outcome-risk work (Phase 7) and the log corpus (H5)</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>Before E1 runs, the dataset is <strong>frozen</strong>: the Parquet file is content-hashed, and every experiment
+record stores that hash. Adding runs creates D1 v2; results are never silently mixed.</p>
+<p><strong>Label-quality columns (P11-14, 2026-12-06):</strong></p>
+<ul>
+<li><strong>What:</strong> datasets frozen from now on carry three <code>meta__</code> columns: <code>meta__label_idle_s</code>,
+<code>meta__label_inflation</code> and <code>meta__slow_start</code>, the §21 idle time, its estimated inflation of
+the total-time label and the slow-start flag. Like every <code>meta__</code> column, they are never
+features.</li>
+<li><strong>Frozen versions are unchanged.</strong> D1 v1.1 (<code>e2159ad066111a2a</code>) and D1 v2.1
+(<code>27a2f8d02503ada3</code>) are D1 v1 and v2 plus these columns, made by
+<code>scripts/annotate_dataset.py</code>. Dropping the columns gives back the frozen hashes, which the
+script and a test check.</li>
+<li><strong>Use:</strong> <code>scripts/run_experiments.py --exclude-slow-starts</code> drops the flagged rows. On D1 v1.1
+and v2.1, the remaining rows are exactly the inputs of the exploratory L4 sensitivity analysis.
+Pre-registered experiments keep using the versions they name.</li>
+</ul>
+<h2 id="1-targets-horizons-and-leakage">1. Targets, horizons and leakage</h2>
+<ul>
+<li><strong>Stages</strong> <em>s</em> ∈ {synth, floorplan, place, cts, route, finish}.</li>
+<li><strong>Targets</strong> per stage: <code>ln(wall_s)</code> and <code>ln(peak_rss_mb)</code>; also total flow <code>ln(Σ wall_s)</code>.
+Wall time is the sum over the stage's ORFS steps; peak memory is the max (ADR-011).</li>
+<li><strong>Horizon</strong> <em>h</em>: the last stage whose outputs are visible. A model at horizon <em>h</em> predicts only
+stages after <em>h</em>.
+<ul>
+<li><code>h0</code> (pre-run): platform, flow-config knobs, design origin. No design-size information (RTL
+features arrive in Phase 4). This is deliberately weak and serves as a floor.</li>
+<li><code>h_synth</code>: + all synthesis METRICS2.1 values and synthesis wall/memory. <strong>Primary horizon</strong>:
+after cheap synthesis, predict the expensive physical-design cost.</li>
+<li><code>h_floorplan</code>, <code>h_place</code>, <code>h_cts</code>, <code>h_route</code>: each adds that stage's metrics and measurements.</li>
+</ul>
+</li>
+<li><strong>Leakage rules (enforced by tests):</strong> a feature is tagged with the stage that produces it,
+and a model at horizon <em>h</em> may only use features tagged ≤ <em>h</em>. Run ids, timestamps,
+<code>repeat_index</code>, <code>exit_code</code> and <code>status</code> are never features.</li>
+</ul>
+<h2 id="2-splits">2. Splits</h2>
+<ul>
+<li><strong>Primary: leave-one-group-out (LOGO)</strong> over <code>design_group</code>. The same RTL on any platform, and
+every member of a generated family, share one group. So the test design's RTL lineage is never
+seen in training.</li>
+<li><strong>Contrast (E3 only):</strong> random 5-fold over rows. This leaks design identity and is expected to
+look optimistic.</li>
+<li>Repeated runs of the same config always stay in the same group, so repeats can't leak.</li>
+</ul>
+<h2 id="3-models">3. Models</h2>
+<ul>
+<li><strong>Baselines</strong>
+<ul>
+<li><strong>B0:</strong> the training median of the target, per platform.</li>
+<li><strong>B1:</strong> log-linear <code>ln(y) ~ a + b·ln(synth cell count) + platform</code> (from <code>h_synth</code> onward).</li>
+</ul>
+</li>
+<li><strong>Candidates:</strong> Ridge (standardized features), RandomForest, and scikit-learn
+HistGradientBoosting (GBM).
+<ul>
+<li>Hyperparameters come from a small fixed grid.</li>
+<li>They are selected by inner LOGO on the training groups only.</li>
+</ul>
+</li>
+<li>Seeds are fixed and recorded. Each run writes <code>experiments/&lt;id&gt;.json</code> with the params, dataset
+hash, git SHA, seed and metrics (ADR-006).</li>
+</ul>
+<h2 id="4-e1--h1-learned-models-vs-baselines-on-unseen-designs">4. E1 — H1: learned models vs baselines on unseen designs</h2>
+<ul>
+<li><strong>Primary endpoints (fixed now):</strong> MAE of <code>ln(wall)</code> at horizon <code>h_synth</code> for (a) <strong>route</strong> and
+(b) <strong>total-flow</strong> wall time, under LOGO.</li>
+<li><strong>Secondary endpoints:</strong> the same for every other stage and for peak memory; MdAPE on the original
+scale; R²; underestimation rate (prediction below actual by more than 20%).</li>
+<li><strong>Uncertainty:</strong> a paired, group-level bootstrap (resample design groups; 2,000 replicates) of
+ΔMAE = MAE(best candidate) − MAE(best baseline).</li>
+<li><strong>H1 is supported</strong> only if the 95% CI of ΔMAE lies entirely below 0 for <strong>both</strong> primary
+endpoints. Otherwise H1 is reported as not supported.</li>
+<li><strong>Noise floor:</strong> Phase 1 measured per-stage CV ≤ 6%, which is about 0.06 on the ln scale. An MAE well
+below 0.06 would be implausible and triggers a leakage audit before it is reported.</li>
+</ul>
+<h2 id="5-e2--h2-does-each-observed-stage-help-downstream-predictions">5. E2 — H2: does each observed stage help downstream predictions?</h2>
+<ul>
+<li>For each target stage, report MAE and the 90% interval width (from E3's best method) at every
+admissible horizon, under LOGO.</li>
+<li><strong>H2 is supported</strong> if, for route and finish targets, MAE at <code>h_place</code> is lower than at
+<code>h_synth</code>, with a group-bootstrap 95% CI of the difference below 0.</li>
+</ul>
+<h2 id="6-e3--h3-conformal-coverage-on-unseen-designs">6. E3 — H3: conformal coverage on unseen designs</h2>
+<ul>
+<li><strong>Nominal coverage:</strong> 90%, on the ln scale, for the primary endpoints (route and total, at
+<code>h_synth</code>).</li>
+<li><strong>Methods</strong>
+<ul>
+<li><strong>(i) Naive split-conformal:</strong> the calibration set is a random 25% of the training rows.</li>
+<li><strong>(ii) Group-aware conformal:</strong> calibration residuals come from out-of-group predictions,
+using inner LOGO on the training groups (CV+ style).</li>
+<li><strong>(iii) CQR:</strong> GBM quantile regression at 5% and 95%, conformalized as in (ii).</li>
+<li><strong>(iv) Mondrian by platform:</strong> method (ii) applied per platform.</li>
+</ul>
+</li>
+<li><strong>Report:</strong> empirical coverage (group-bootstrap CI) and mean width, under random splits and under LOGO.</li>
+<li><strong>H3 is supported</strong> if (i) reaches ≥ 88% coverage under random splits but stays below 85% under LOGO,
+<strong>and</strong> some method among (ii)–(iv) reaches ≥ 88% under LOGO. Both directions are reported
+whatever happens.</li>
+</ul>
+<h2 id="7-e4--h4-abstention-on-out-of-distribution-inputs">7. E4 — H4: abstention on out-of-distribution inputs</h2>
+<ul>
+<li><strong>OOD score:</strong> mean distance to the 5 nearest training rows in the standardized feature space
+of the <code>h_synth</code> model, computed on training groups only.</li>
+<li><strong>Large error:</strong> |ln(pred/actual)| &gt; ln 1.5 (off by more than 50%).</li>
+<li><strong>Comparison:</strong> the large-error rate at 80% and 90% coverage when abstaining on the highest OOD
+scores, versus random abstention (mean of 1,000 random draws) and versus abstaining on the widest
+conformal intervals.</li>
+<li><strong>H4 is supported</strong> if OOD abstention gives a lower large-error rate than random abstention at
+both coverages, with a group-bootstrap CI that excludes 0.</li>
+</ul>
+<h2 id="8-threats-to-validity-acknowledged-up-front">8. Threats to validity, acknowledged up front</h2>
+<ul>
+<li><strong>One machine type</strong> (a shared cloud VM, 4 vCPU). Absolute runtimes don't transfer to other
+machines; relative conclusions may.</li>
+<li><strong>Few design groups</strong> (about 15–20): CIs will be wide. A null result can mean too little data
+rather than no effect.</li>
+<li><strong>Generated designs are synthetic RTL.</strong> They are tagged, and results are also reported for ORFS
+designs only.</li>
+<li><strong>Light interactive work</strong> (editing, unit tests) shared the VM during collection. Phase 1 noise
+measurements cover this regime, but it is uncontrolled.</li>
+</ul>
+<h2 id="9-exploratory-analyses-not-pre-registered">9. Exploratory analyses (not pre-registered)</h2>
+<p>Analyses chosen after seeing a result live in <code>scripts/exploratory_*.py</code>, write
+<code>experiments/exploratory_*.json</code> with <code>&quot;exploratory&quot;: true</code>, and are reported in a separate,
+labelled section. They can motivate a new pre-registered experiment on new data, never a claim.</p>
+<p>Results on D1 v1: <a href="/docs/results_d1_v1.html"><code>results_d1_v1.md</code></a>.</p>
+<h2 id="10-e1b--h1b-does-the-residual-hybrid-beat-the-baseline-on-new-data-d1-v2">10. E1b — H1b: does the residual hybrid beat the baseline on <em>new</em> data? (D1 v2)</h2>
+<p><strong>Written 2026-11-25, after the D1 v1 results and before any D1 v2 run was collected.</strong> <em>Status: run on frozen D1 v2 (<code>3f601a94fdbaf60d</code>) with no deviations; H1b not supported. See <a href="/docs/results_d1_v2.html"><code>results_d1_v2.md</code></a>.</em> The
+hybrid was found in an exploratory analysis of D1 v1 (§9, <code>docs/results_d1_v1.md</code> §6). So it is
+judged only on rows that did not exist when it was proposed.</p>
+<ul>
+<li><strong>Hypothesis H1b.</strong> On unseen design groups, at horizon <code>h_synth</code>, the residual hybrid (B1, then
+HGB on B1's residuals) predicts route and total-flow wall time more accurately than B1.</li>
+<li><strong>Data: D1 v2</strong> = every D1 v1 run plus the runs from <code>sweeps/gen_validate_v2.yaml</code> and
+<code>sweeps/d1_v2.yaml</code>.
+<ul>
+<li>The §0 inclusion rules apply: same image, host CPU model, 4 CPUs and concurrency 1.</li>
+<li>Purpose of the new runs: generated designs on asap7, gf180, ihp-sg13g2 and sky130hd (clock periods
+scaled per platform, see <code>rtlgen/orfs_design.py</code>), larger generated sizes, and bundled ORFS designs
+not in D1 v1. No new gcd runs.</li>
+</ul>
+</li>
+<li><strong>Stopping rule.</strong> D1 v2 is frozen when <code>d1_v2.yaml</code> is complete or after 5 collection chunks,
+whichever comes first. No model is fitted to any new row before the freeze.</li>
+<li><strong>Split.</strong> LOGO over <code>design_group</code>, exactly as in E1. Training uses every row of the other
+groups, old and new.</li>
+<li><strong>Scored rows (primary).</strong> Only <strong>new rows</strong>: runs absent from <code>d1_v1.parquet</code>. Rows from D1 v1
+shaped the hypothesis, so they are not used to judge it.</li>
+<li><strong>Models.</strong>
+<ul>
+<li>B1, unchanged.</li>
+<li>HGB as in E1.</li>
+<li><strong>Hybrid:</strong> B1 fitted on the training rows, then HGB fitted to B1's residuals. HGB hyperparameters
+are chosen from the E1 grid by inner GroupKFold(5) on the training groups.</li>
+<li>Seed 0.</li>
+</ul>
+</li>
+<li><strong>Primary endpoints.</strong> MAE of ln(wall) for route and total flow, on the new rows.</li>
+<li><strong>Uncertainty.</strong> Paired group bootstrap (2,000 replicates) of ΔMAE = MAE(hybrid) − MAE(B1), resampling
+the design groups that have new rows.</li>
+<li><strong>H1b is supported</strong> only if the 95% CI of ΔMAE lies entirely below 0 for <strong>both</strong> endpoints.</li>
+<li><strong>Secondary (reported, not judged):</strong>
+<ol>
+<li>HGB − B1 on the new rows: does better platform × size coverage remove HGB's deficit?</li>
+<li>All three models on all D1 v2 rows.</li>
+<li>Results split by origin (ORFS vs generated) and by platform.</li>
+<li>Group-OOF conformal (E3 method ii, 90%) with the hybrid as point model, against HGB as point model:
+coverage and mean width on the new rows.</li>
+<li>E2 repeated with the hybrid: route MAE at <code>h_place</code> minus at <code>h_synth</code>, on the new rows.</li>
+</ol>
+</li>
+<li><strong>Threats.</strong>
+<ul>
+<li>The new generated rows belong to existing groups (<code>gen_*</code>), so the unseen-<em>group</em> test for them
+is about a family the model has never seen on any platform, as in E1.</li>
+<li>New bundled ORFS designs are few. Their per-group results will be reported individually.</li>
+</ul>
+</li>
+</ul>
+<h2 id="11-e5--h5-log-diagnosis-on-held-out-designs-and-fault-variants-d2">11. E5 — H5: log diagnosis on held-out designs and fault variants (D2)</h2>
+<p><strong>Written 2026-11-25, after the development-design probes and before any D2 run was collected.</strong> <em>Status: run on frozen D2 v1 (<code>3d6cb327b1ed3b5d</code>) with no deviations. H5a and H5b are not supported: the keyword baseline is significantly better on all three primary endpoints. See <a href="/docs/results_d2.html"><code>results_d2.md</code></a>.</em>
+Code: <code>src/siliconai/log_intelligence/</code> (<code>faults.py</code>, <code>corpus.py</code>, <code>logs.py</code>, <code>rules.py</code>,
+<code>drain.py</code>); data spec <code>sweeps/d2.yaml</code>.</p>
+<ul>
+<li><strong>Hypothesis H5</strong> (research/04): a template + classifier diagnosis beats a keyword baseline on
+held-out designs <em>and</em> held-out fault variants (H5a), and puts a root-cause line in its top 3
+(H5b).</li>
+<li><strong>Development data, kept apart.</strong>
+<ul>
+<li>gcd/nangate45 is the development design. It is probed with every injector (yosys and slang frontends; <code>data/d2/probe/</code>) and is never part of D2.</li>
+<li>The keyword baseline and the gold root-cause patterns (<code>rules.py</code>) were written from the dev logs only and committed with this section.</li>
+</ul>
+</li>
+<li><strong>Data: D2</strong> = every (base, fault) pair of <code>sweeps/d2.yaml</code>:
+<ul>
+<li>13 base designs, one per design group. 6 are bundled ORFS designs on 4 platforms and 7 are generated families on 5 platforms.</li>
+<li>Each base gets 26 faults in 8 classes, plus 1 clean run.</li>
+<li>The 2 slang-frontend bases skip the 9 RTL-frontend faults. In this image slang writes the same single line for all of them (dev probe 5), so no log-based method could separate them.</li>
+<li>333 planned runs, one at a time, same image and host type as D1.</li>
+<li>Out-of-memory and timeout limits are scaled to each base's D1 clean run (peak RSS, wall time).</li>
+</ul>
+</li>
+<li><strong>Stopping rule.</strong> D2 is frozen when the plan is complete or after 6 collection chunks,
+whichever comes first. No model is fitted to any D2 run before the freeze.</li>
+<li><strong>Unit and input.</strong> One run is one example. The input is the run's ORFS step logs in flow order,
+followed by its console log, loaded with the caps in <code>logs.py</code>. Nothing else is used: no exit
+code, no config.</li>
+<li><strong>Labels.</strong>
+<ul>
+<li>A run whose status is <code>failed</code> or <code>timeout</code> is labelled with its <em>injected</em> class, decided before it ran.</li>
+<li><strong>Masked</strong> injections (the flow still succeeded) are excluded from classification; their rate is reported per (class, variant).</li>
+<li>Clean runs that succeed form the <code>success</code> set, used for the anomaly endpoint. A clean run that fails is excluded and reported.</li>
+</ul>
+</li>
+<li><strong>Classes (8):</strong>
+<ul>
+<li>syntax_error, elaboration_error, missing_file, sdc_error;</li>
+<li>floorplan_capacity (utilization/density/outline too small for cells or power grid);</li>
+<li>routing_resources (too few routing layers; the dev probe shows either <code>GRT-0232</code> congestion or a detailed-router crash);</li>
+<li>out_of_memory;</li>
+<li>timeout.</li>
+<li>The dev probe found these injections masked or misattributed, so they are not in D2: impossible clock, warning-only SDC errors, low <code>PLACE_DENSITY</code>, routing-layer adjustment, and a single routing layer (a configuration error).</li>
+</ul>
+</li>
+<li><strong>Models.</strong> All fixed: no tuning on D2. Seed 0.
+<ul>
+<li><strong>B-kw:</strong> <code>rules.keyword_predict</code>. Ordered regex rules; <code>unknown</code> counts as wrong.</li>
+<li><strong>M-tpl (the learned model under test):</strong>
+<ul>
+<li>Drain (depth 4, similarity 0.5) is fitted on the training runs' lines.</li>
+<li>Each run becomes a template-count vector. Test-run lines that match no learned template are ignored.</li>
+<li>TF-IDF (sublinear tf, smoothed idf), then logistic regression (C = 1, balanced class weights).</li>
+</ul>
+</li>
+<li><strong>Secondary:</strong>
+<ul>
+<li>M-raw: TF-IDF of masked word uni- and bigrams (min_df 2), then the same logistic regression.</li>
+<li>M-svc: linear SVM (C = 1, balanced) on M-tpl's features.</li>
+</ul>
+</li>
+</ul>
+</li>
+<li><strong>Splits.</strong>
+<ul>
+<li><strong>S-design:</strong> leave one design group out (13 folds).</li>
+<li><strong>S-variant:</strong> for each (class, variant), train on all other labelled runs and test on that (class, variant). Every class has ≥ 2 variants, so every labelled run is predicted exactly once.</li>
+</ul>
+</li>
+<li><strong>Primary endpoints.</strong>
+<ul>
+<li><strong>P1:</strong> macro-F1 over the 8 classes under S-design. Δ = F1(M-tpl) − F1(B-kw). 95% CI by group bootstrap: 2,000 replicates, resampling design groups and recomputing both macro-F1s on the pooled rows.</li>
+<li><strong>P2:</strong> the same under S-variant. The bootstrap still resamples design groups, because rows are clustered by design.</li>
+<li><strong>P3 (evidence):</strong> top-3 hit rate under S-design. A run is a hit if one of its 3 evidence lines matches <code>rules.GOLD[true class]</code>. Runs whose log contains no gold line are excluded (count reported).
+<ul>
+<li>M-tpl ranks a run's lines by the coefficient of their template for the <em>predicted</em> class (later line first on ties) and keeps 3 distinct texts.</li>
+<li>The baseline B-ev is <code>rules.error_line_evidence</code>: the last 3 distinct lines containing &quot;error&quot;.</li>
+<li>Δ = hit(M-tpl) − hit(B-ev), with a group-bootstrap CI.</li>
+</ul>
+</li>
+</ul>
+</li>
+<li><strong>Criteria.</strong>
+<ul>
+<li><strong>H5a</strong> is supported only if the CI lower bound is &gt; 0 for <strong>both</strong> P1 and P2.</li>
+<li><strong>H5b</strong> is supported only if the CI lower bound for P3 is &gt; 0.</li>
+<li>H5 = H5a and H5b. Each is reported separately.</li>
+</ul>
+</li>
+<li><strong>Secondary (reported, not judged).</strong>
+<ol>
+<li>M-raw and M-svc against M-tpl, on both splits.</li>
+<li>Per-class F1, confusion matrices, and macro-F1 by origin (ORFS vs generated).</li>
+<li>Anomaly detection.
+<ul>
+<li>(a) The score is the share of a run's lines whose template does not occur in the clean runs of the training groups. AUROC for failed vs clean under S-design.</li>
+<li>(b) Novel-class detection: for each class c and group g, train M-tpl without class c and group g, then score group g's runs by 1 − max class probability. AUROC for class-c runs (novel) against the others (known), pooled.</li>
+</ul>
+</li>
+<li>B-kw's triggering line as an evidence list of length 1: its hit rate.</li>
+<li>The 12 natural D1 failures in <code>data/d2/natural/</code> (labels committed with this section):
+<ul>
+<li>M-tpl is trained on all labelled D2 runs, and B-kw is applied as is;</li>
+<li>each run is reported individually with its prediction and top-3 evidence; for the 2 <code>novel</code> runs, the max probability.</li>
+</ul>
+</li>
+<li>The manifestation table: outcome of every (class, variant) per base.</li>
+</ol>
+</li>
+<li><strong>Threats.</strong>
+<ul>
+<li><strong>The data:</strong> injected faults are cleaner than real failures. One tool image, one host type, 13 design groups.</li>
+<li><strong>The baseline is tuned on dev logs:</strong> this favours B-kw, a deliberate strong-baseline choice.</li>
+<li><strong>The gold patterns share an author with B-kw:</strong> they are close to its rules. So S4 favours B-kw, which is why P3 compares against the generic error-line heuristic instead.</li>
+<li><strong>The natural failures were read before their labels were fixed.</strong> Some keyword-rule prefixes, GPL and IFP, come from general ORFS knowledge and were not seen in the dev logs. S5 is a sanity check, not evidence.</li>
+</ul>
+</li>
+</ul>
+<h2 id="12-e6--h6-ppa-from-rtl-features-on-unseen-designs-d1-v2--d3-v1">12. E6 — H6: PPA from RTL features on unseen designs (D1 v2 × D3 v1)</h2>
+<p><strong>Written 2026-11-29, before any model was fitted on RTL features and before any PPA target was
+looked at against them.</strong> What was already seen is disclosed under <em>Threats</em>. <em>Status: run on frozen D1 v2 × D3 v1 with no deviations (<code>experiments/e6_3f601a94fdbaf60d_d3dae5ee31e05ced.json</code>). H6 not supported: ΔMAE −0.022 [−0.167, +0.101]. See <a href="/docs/results_ppa.html"><code>results_ppa.md</code></a>.</em></p>
+<p>PPA prediction is a platform feature here, not a research claim (<code>research/04</code> lists RTL→PPA as
+mature, with GNN state of the art). E6 asks a narrower, practical question: do structural RTL
+features add anything to a one-number size measure?</p>
+<ul>
+<li><strong>Hypothesis H6.</strong> On unseen design groups, the residual hybrid predicts post-synthesis
+standard-cell area more accurately than the log-linear size baseline BL. The hybrid is BL,
+then HGB on BL's residuals, using all RTL features.</li>
+<li><strong>Data.</strong>
+<ul>
+<li>D1 v2 (frozen, <code>3f601a94fdbaf60d</code>) joined with D3 v1 (frozen, <code>d3dae5ee31e05ced</code>,
+<code>data/d3/d3_v1.manifest.json</code>) by design name, after removing the platform suffix.</li>
+<li><strong>Included:</strong> designs whose D3 row is complete (lint not <code>fail</code>, AST, Yosys and generic
+stages all ok).</li>
+<li><strong>Excluded, rule fixed now:</strong>
+<ul>
+<li>ibex: no Yosys features;</li>
+<li>mock-alu: stopped by the lint gate;</li>
+<li>riscv32i on asap7: its ORFS top is <code>riscv_top</code>, with memory macros, not the <code>riscv</code> core
+the features describe.</li>
+</ul>
+</li>
+<li><strong>Unit:</strong> one design × platform. Targets are the <strong>median over that unit's runs</strong>. Synthesis
+knobs (<code>SYNTH_HIERARCHICAL</code>) vary between runs and are absorbed by the median.</li>
+<li><strong>Data-quality check, reported:</strong> the within-unit spread of each target, as max/min − 1.</li>
+<li>Expected size: 32 designs, 16 design groups (7 generated, 9 ORFS), about 134 units.</li>
+</ul>
+</li>
+<li><strong>Features.</strong> The D3 <code>ast_*</code>, <code>y_*</code> and <code>g_*</code> features plus platform one-hot. <strong>No ORFS metric
+is a feature.</strong> A test enforces that only those prefixes reach the models.</li>
+<li><strong>Targets</strong> (ln scale; medians per unit):
+<ul>
+<li><strong>Primary:</strong> <code>ln(synth stdcell area)</code> (<code>m__1_synth__synth__design__instance__area__stdcell</code>).</li>
+<li><strong>Secondary:</strong>
+<ul>
+<li><code>ln(synth stdcell count)</code>;</li>
+<li><code>ln(fmax at floorplan)</code>, the earliest timing ORFS reports (<code>m__2_1_floorplan__floorplan__timing__fmax</code>);</li>
+<li><code>ln(total power at floorplan)</code>. This uses OpenSTA's default switching activity, not a
+workload, so it is a proxy only.</li>
+</ul>
+</li>
+</ul>
+</li>
+<li><strong>Split.</strong> LOGO over <code>design_group</code>, as in E1. All units of a design group, on every platform,
+are held out together.</li>
+<li><strong>Models.</strong>
+<ul>
+<li><strong>B0:</strong> platform median.</li>
+<li><strong>BL (baseline):</strong> <code>ln(y) ~ a + b·ln(g_cells) + platform one-hot</code> (OLS), where <code>g_cells</code> is the
+generic-synthesis cell count from Yosys.</li>
+<li><strong>Hybrid (primary candidate):</strong> BL, then HGB on BL's residuals with all features. The grid is
+the E1 HGB grid, selected by inner GroupKFold(5) on the training groups.</li>
+<li><strong>Secondary candidates:</strong> Ridge, RF and HGB on all features (E1 grids, inner GroupKFold).</li>
+<li>Seed 0.</li>
+</ul>
+</li>
+<li><strong>Primary endpoint.</strong> MAE of <code>ln(area)</code>, over units, under LOGO.</li>
+<li><strong>Uncertainty.</strong> Paired group bootstrap (2,000 replicates, resampling design groups) of
+ΔMAE = MAE(hybrid) − MAE(BL).</li>
+<li><strong>H6 is supported</strong> only if the 95% CI of ΔMAE lies entirely below 0. Otherwise it is
+reported as not supported. If the CI lies entirely above 0, the baseline is better, and that
+is reported too.</li>
+<li><strong>Secondary (reported, not judged).</strong>
+<ol>
+<li>All models on all four targets: MAE, MdAPE on the original scale, R² (ln scale).</li>
+<li>The hybrid − BL bootstrap for the three secondary targets.</li>
+<li>Results by origin (ORFS vs generated) and by platform.</li>
+<li><strong>Feature-set ablation</strong> with Ridge and HGB:
+<ul>
+<li>AST only (no synthesis at all);</li>
+<li>AST + Yosys structural;</li>
+<li>all features.
+This asks how much each extraction step buys.</li>
+</ul>
+</li>
+<li><strong>SHAP</strong> (TreeExplainer): mean |SHAP| of the hybrid's residual model and of HGB, fitted on
+all units, for the primary target. Descriptive only: an explanation of a model, not
+evidence of causes.</li>
+</ol>
+</li>
+<li><strong>Threats, acknowledged up front.</strong>
+<ul>
+<li><strong>Already seen (Phase 4, exploratory):</strong> <code>g_cells</code> vs the synthesis <em>cell count</em> on these same
+designs, Spearman 0.965. That informed the choice of BL. Area, fmax and power have not been
+looked at against any RTL feature. No model has been fitted.</li>
+<li><strong>Origin of the hybrid's form:</strong> E1b (runtime), where it was not supported. It is reused
+here unchanged, not tuned.</li>
+<li><strong>16 groups:</strong> CIs will be wide. Generated families dominate the unit count (23 of 32
+designs).</li>
+<li><strong>Platforms:</strong> area depends on the platform's cell library. Platform enters as one-hot, so
+an unseen platform is out of scope.</li>
+<li><strong>Timing and power targets</strong> depend on clock constraints and default activity that differ
+per design. They are secondary for that reason.</li>
+</ul>
+</li>
+</ul>
+<h2 id="13-e7--h7-learned-test-prioritisation-on-a-simulated-rtl-regression-history-d4">13. E7 — H7: learned test prioritisation on a simulated RTL regression history (D4)</h2>
+<p><strong>Written 2026-11-29, before D4 is collected.</strong> The harness (<code>verification_intelligence/</code>) was
+smoke-tested on <code>counter</code> and <code>gen_alu</code> with 6 commits each. Only that it ran, the test costs and
+the coverage were looked at; no test outcome was inspected. <em>Status: run on frozen D4 v1
+(<code>5ea1a470fdf65ac2</code>) with no deviations (<code>experiments/e7_5ea1a470fdf65ac2.json</code>). H7 not
+supported; CH is significantly better: ΔAPFD −0.013 [−0.024, −0.001]. See
+<a href="/docs/results_verification.html"><code>results_verification.md</code></a>.</em></p>
+<p><strong>Prior work found at search level (not read in full; the hosts are blocked in this container):</strong></p>
+<ul>
+<li>an ASP-DAC 2022 paper on ML-based RTL regression test <em>selection</em> from regression, code-change
+and test history;</li>
+<li>a hierarchy-aware regression test prioritisation paper for hardware with an APFDc variant
+(HAPFDc);</li>
+<li>Luo et al. (ICSME 2018), which found that mutant-based evaluations <em>overestimate</em> TCP
+performance on real faults.</li>
+</ul>
+<p>So E7 does not claim to be the first hardware TCP study. It is a reproducible, open, mutation-based
+benchmark with a pre-registered comparison, and research gap G5 is narrowed accordingly.</p>
+<h3 id="d4-the-simulated-history-labelled-history_origin--simulated_mutation">D4: the simulated history (labelled <code>history_origin = simulated_mutation</code>)</h3>
+<ul>
+<li>
+<p><strong>Candidate designs</strong>, all single-clock:</p>
+<ul>
+<li>generated: <code>addtree</code> (inputs 8, width 8), <code>mac</code> (lanes 2, width 8), <code>fifo</code> (depth 8,
+width 8), <code>fsm</code> (16 states, 2 inputs, 4 outputs, seed 2), <code>crc</code> (width 8), <code>alu</code> (width 16),
+<code>mult</code> (width 8);</li>
+<li>hand-written (<code>tests/data/rtl</code>): <code>counter</code>, <code>mac_pipe</code>, <code>fsm_seq</code>, <code>regfile</code>, <code>tree_top</code>,
+<code>alu_case</code>, <code>gen_lanes</code>;</li>
+<li>ORFS (pinned image; RTL not committed): <code>gcd</code>, <code>spi</code>, <code>uart</code>, <code>aes</code>, <code>picorv32</code>,
+<code>riscv32i</code> (core <code>riscv</code>), <code>jpeg</code>, <code>dynamic_node</code>.</li>
+</ul>
+</li>
+<li>
+<p><strong>Exclusion rules, applied mechanically:</strong> a design is excluded if any of these holds:</p>
+<ul>
+<li>its ports are unsupported: not exactly one 1-bit clock, or an inout;</li>
+<li>the clean design fails to compile in Icarus;</li>
+<li>the Verilator coverage build fails;</li>
+<li>it has fewer than 8 valid mutation sites.</li>
+</ul>
+<p>A test whose golden trace differs between 3 clean runs is dropped as nondeterministic.</p>
+</li>
+<li>
+<p><strong>Suite:</strong> the generic suite of <code>tbgen.py</code>, 10–12 tests per design. A test fails if its output
+trace differs from the clean design's, it times out (limit: 20× its clean time, at least 5 s),
+or the simulator errors.</p>
+</li>
+<li>
+<p><strong>Commits:</strong></p>
+<ul>
+<li>Per design, seed 0. Up to <strong>30 buggy commits</strong> draw valid mutation sites <em>without
+replacement</em>: 1 site, or with probability 0.2 two non-overlapping sites.</li>
+<li>Then 8 clean commits touch 1–2 site lines without changing anything.</li>
+<li>The order is shuffled.</li>
+<li>A buggy commit whose mutant does not compile is a build break. It is kept in history and
+never scored.</li>
+</ul>
+</li>
+<li>
+<p><strong>Freeze:</strong> D4 v1 is content-hashed with a manifest before E7 runs.</p>
+</li>
+<li>
+<p><strong>Clarification, before any collection (logged in the change log):</strong> mutation sites are taken
+only from modules instantiated under the top. Otherwise unused modules, such as aes's inverse
+cipher, would give mutants that no test can detect. pyslang elaborates with <code>SYNTHESIS</code>
+defined, as in Phase 4.</p>
+</li>
+</ul>
+<h3 id="prioritisation">Prioritisation</h3>
+<ul>
+<li><strong>Unit:</strong> one test run, (commit, test).</li>
+<li><strong>Features:</strong> computed only from the design's <em>earlier</em> commits and from the clean design.
+<ul>
+<li><code>cost</code>: ln(cycles), the test's simulated length. This is also its cost.</li>
+<li><code>hist_rate</code>: the test's failure rate over earlier commits (0 with no history), plus
+<code>hist_n</code>, the number of earlier commits.</li>
+<li><code>last_fail</code>: whether it failed in the previous commit. <code>fails_last5</code>: failures in the last
+5 commits.</li>
+<li><code>cov_changed</code>: the fraction of changed lines the test covers on the clean design (Verilator
+line + branch points with hits &gt; 0). A changed line with no coverage point (for example a
+continuous assignment) counts as covered by every test. <code>cov_any</code>: whether it covers at
+least one changed line.</li>
+<li><code>cofail</code>: over earlier buggy commits that changed a line within ±2 lines of a line changed
+now, the fraction in which this test failed. <code>cofail_n</code> is the number of such commits;
+<code>cofail</code> is 0 when there are none.</li>
+<li>The test's stimulus mode (one-hot).</li>
+</ul>
+</li>
+<li><strong>Orderings:</strong>
+<ul>
+<li><strong>R:</strong> random. Expected APFD as the mean over 200 seeded permutations.</li>
+<li><strong>S:</strong> shortest first.</li>
+<li><strong>H:</strong> <code>hist_rate</code> descending.</li>
+<li><strong>CH (the comparator):</strong> <code>cov_changed</code> desc, then <code>hist_rate</code> desc. This is the strongest
+non-learned ordering we could name in advance.</li>
+<li><strong>HGB (the primary candidate):</strong> scikit-learn <code>HistGradientBoostingClassifier</code> with
+<code>max_iter=200</code>, <code>learning_rate=0.1</code>, <code>random_state=0</code>, all other parameters default, no
+tuning. Tests are ordered by P(fail).</li>
+<li><strong>LR (secondary):</strong> logistic regression on standardised features, C = 1.</li>
+<li>All ties are broken by cost ascending, then by test name.</li>
+</ul>
+</li>
+<li><strong>Training rows:</strong> every (commit, test) row of the training designs, including clean commits
+and build breaks; a build break's rows are labelled failing.</li>
+</ul>
+<h3 id="evaluation">Evaluation</h3>
+<ul>
+<li><strong>Primary split:</strong> leave-one-design-out. Each design is its own group: the generated designs
+are one per family, and the hand-written and ORFS designs are distinct.</li>
+<li><strong>Scored commits:</strong> buggy commits that built and have ≥ 1 failing test.</li>
+<li><strong>Primary endpoint:</strong> APFD averaged over all scored commits of the held-out designs. APFD
+treats each failing test as one fault, as in CI test prioritisation:
+APFD = 1 − Σ pos_i / (n·m) + 1/(2n), for n tests of which m fail.</li>
+<li><strong>Uncertainty:</strong> paired design-level bootstrap (2,000 replicates) of
+ΔAPFD = APFD(HGB) − APFD(CH).</li>
+<li><strong>H7 is supported</strong> only if the 95% CI of ΔAPFD lies entirely above 0.</li>
+<li><strong>Secondary (reported, not judged):</strong>
+<ol>
+<li>APFDc with cost = cycles (Elbaum et al., severity 1).</li>
+<li>Every ordering against CH and against R.</li>
+<li>Per-design APFD.</li>
+<li><strong>Temporal split:</strong> train on the first half of every design's commits, score the second
+halves.</li>
+<li><strong>HGB ablations:</strong> without coverage features; without history features (<code>hist_*</code>,
+<code>last_fail</code>, <code>fails_last5</code>, <code>cofail*</code>).</li>
+<li><strong>Mutation score:</strong> the fraction of buggy commits that some test detects, per design and
+per operator class.</li>
+<li>Rank of the first failing test.</li>
+</ol>
+</li>
+<li><strong>Threats, acknowledged up front:</strong>
+<ul>
+<li>Mutants are not real bugs, and mutant-based TCP results tend to be optimistic (Luo et al.).</li>
+<li>Golden-trace tests are stricter than assertion-based checks, so almost any visible change
+fails some test.</li>
+<li>The suites are generic random stimulus, not engineered tests.</li>
+<li>About 12 designs pass the rules, so CIs will be wide.</li>
+<li>Coverage is measured on the clean design only.</li>
+<li>Cost is simulated cycles, not time.</li>
+</ul>
+</li>
+</ul>
+<h2 id="14-e8--h8-signoff-timing-risk-on-unseen-designs-d1-v2--d3-v2">14. E8 — H8: signoff timing risk on unseen designs (D1 v2 × D3 v2)</h2>
+<p><strong>Written 2026-11-29, before any risk model was fitted and before any label was looked at
+against any feature.</strong> <em>Status: run with two logged deviations (the period check; HGB
+all-missing columns), <code>experiments/e8_3f601a94fdbaf60d_4f335cdcc476bb58.json</code>.</em></p>
+<ul>
+<li><em>H8a is supported as pre-registered, but an exploratory check shows the label is confounded
+with design origin.</em></li>
+<li><em>H8b is not supported: the floorplan-slack rule is already almost perfect.</em></li>
+</ul>
+<p><em>See <a href="/docs/results_timing_risk.html"><code>results_timing_risk.md</code></a>.</em></p>
+<p>What had been looked at:</p>
+<ul>
+<li>the label base rates;</li>
+<li>the slack and fmax <em>units</em> per platform, to normalise slack by the clock period.</li>
+</ul>
+<p>Base rates on the 354 successful D1 v2 runs:</p>
+<table>
+<thead>
+<tr>
+<th>Label</th>
+<th>Positives</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Setup violation at signoff (<code>finish</code> WNS &lt; 0)</td>
+<td>115 (32%)</td>
+</tr>
+<tr>
+<td>Hold violation</td>
+<td>0</td>
+</tr>
+<tr>
+<td>DRC errors after routing</td>
+<td>1</td>
+</tr>
+<tr>
+<td>Run failure (failed or timeout)</td>
+<td>18 runs in 6 design × platform combinations, mostly configuration errors that the preflight (P2-10) now blocks</td>
+</tr>
+</tbody>
+</table>
+<p>So <strong>setup violation is the only learnable risk label in D1</strong>. Hold, DRC and run-failure risk are
+out of scope for lack of positives. That limitation is reported, not worked around.</p>
+<p>Setup violation is also nearly constant within a design group: 10 of 18 groups always fail and
+6 never do. So the question is whether an <em>unseen</em> design closes timing at its clock.</p>
+<ul>
+<li><strong>Unit:</strong> one D1 v2 run (<code>status = success</code>). <strong>Label:</strong> <code>m__6_report__finish__timing__setup__ws</code> &lt; 0.</li>
+<li><strong>Clock period T:</strong>
+<ul>
+<li>generated designs: the generator period × <code>PERIOD_SCALE[platform]</code> (<code>rtlgen/orfs_design.py</code>);</li>
+<li>ORFS designs: the <code>SDC_FILE</code> of the platform's <code>config.mk</code> in the pinned image.</li>
+<li><strong>Check:</strong> T must agree with 1/fmax + WNS at floorplan within 1% on every run; otherwise the
+run is reported and excluded. <em>(Deviation, logged before any model was fitted: this
+equality was a wrong assumption. ORFS's fmax comes from register-to-register paths, while
+WNS also covers I/O paths with input/output delays. So the valid check is
+1/fmax + WNS ≤ T(1 + 1%), which every run passes. Equality holds on 217 of 354 runs; see
+the change log.)</em></li>
+</ul>
+</li>
+<li><strong>New RTL feature (D3 v2):</strong> <code>g_depth</code>, the longest topological path in cells of the generic
+netlist (Yosys <code>ltp -noff</code> after <code>synth -flatten</code>). D3 v2 must reproduce every D3 v1 feature
+exactly; otherwise the build is investigated before E8 runs.</li>
+<li><strong>Split:</strong> LOGO over <code>design_group</code>.</li>
+<li><strong>Endpoint:</strong> Brier score (a proper scoring rule: it rewards calibration and discrimination).</li>
+<li><strong>Uncertainty:</strong> paired group bootstrap (2,000 replicates) of ΔBrier.</li>
+</ul>
+<h3 id="h8a-before-the-run-rtl-features--clock-period">H8a: before the run (RTL features + clock period)</h3>
+<ul>
+<li><strong>Rows:</strong> runs whose design has a complete D3 v2 row. This excludes ibex, mock-alu, and
+riscv32i on asap7, whose top differs. 16 groups.</li>
+<li><strong>Candidate LRa:</strong> logistic regression, L2, C = 1, standardised features
+<code>[ln g_depth, ln T, ln g_cells]</code> + platform one-hot.</li>
+<li><strong>Baseline B0:</strong> the training-fold prevalence per platform (the global prevalence for an
+unseen platform).</li>
+<li><strong>H8a is supported</strong> only if the 95% CI of ΔBrier = Brier(LRa) − Brier(B0) lies entirely
+below 0.</li>
+</ul>
+<h3 id="h8b-after-floorplan-the-earliest-sta-in-orfs">H8b: after floorplan (the earliest STA in ORFS)</h3>
+<ul>
+<li><strong>Rows:</strong> all 354 runs, 18 groups.</li>
+<li><strong>Candidate LRb:</strong> logistic regression, L2, C = 1, standardised
+<code>[WNS_fp / T, sign · ln(1 + |TNS_fp| / T)]</code> + platform one-hot.</li>
+<li><strong>Baseline rule:</strong> P(violation) = 1 if WNS_fp &lt; 0, else 0.</li>
+<li><strong>H8b is supported</strong> only if the 95% CI of ΔBrier = Brier(LRb) − Brier(rule) lies entirely
+below 0.</li>
+</ul>
+<h3 id="secondary-reported-not-judged">Secondary (reported, not judged)</h3>
+<ol>
+<li>PR-AUC (average precision) and expected calibration error (ECE, 10 equal-width bins) for
+every model.</li>
+<li>HGB (<code>HistGradientBoostingClassifier</code>, defaults, <code>random_state=0</code>) at both horizons:
+<ul>
+<li>before the run: all D3 v2 features + ln T + platform + the <code>cfg__*</code> knobs;</li>
+<li>after floorplan: LRb's features + all <code>h_floorplan</code> metrics.</li>
+</ul>
+</li>
+<li><strong>Progressive risk:</strong> LRb's form with the normalised WNS/TNS of each later stage (global
+place, detailed place, CTS, global route). Brier and PR-AUC per stage.</li>
+<li>Results by origin and by platform.</li>
+<li>A reliability table (predicted vs observed rate per bin) for LRa and LRb.</li>
+</ol>
+<h3 id="threats-acknowledged-up-front">Threats, acknowledged up front</h3>
+<ul>
+<li>16–18 groups, and labels nearly constant within a group, so the effective sample is
+about the number of groups.</li>
+<li>Clock periods were chosen per design by its authors, or scaled from one gcd period for the
+generated designs, so T carries the designers' own expectations.</li>
+<li><code>g_depth</code> counts unit cells of Yosys's generic library, not real delays.</li>
+<li>Floorplan STA has no wire delay, and ORFS repairs timing after it, so floorplan slack can be
+pessimistic as well as optimistic.</li>
+</ul>
+<h2 id="15-e9--h9-resource-requests-from-calibrated-predictions-simulated-scheduling-d1-v2">15. E9 — H9: resource requests from calibrated predictions (simulated scheduling, D1 v2)</h2>
+<p><strong>Written 2026-11-29, before any request policy was simulated.</strong> <em>Status: run with no deviations
+(<code>experiments/e9_3f601a94fdbaf60d_4f335cdcc476bb58.json</code>). H9 supported: ΔMLR −0.211
+[−0.329, −0.080]. See <a href="/docs/results_decision.html"><code>results_decision.md</code></a>.</em> The only check on D1 v2 for
+E9 was that the post-synthesis stages' wall time and peak memory are complete (they are, for
+all 354 runs).</p>
+<p>PLAN §12 asks the decision engine for &quot;offline regret / simulated scheduling on held-out runs&quot;.
+The decision tested here is the one research gap G1 names:</p>
+<ul>
+<li><strong>When:</strong> after synthesis.</li>
+<li><strong>What:</strong> the memory and the time limit to request for the rest of the flow (floorplan →
+finish).</li>
+<li><strong>Why it matters:</strong> a batch scheduler kills a job that exceeds either request, and the job is
+re-run. Over-requesting wastes reserved capacity.</li>
+</ul>
+<p>All of this is a <strong>simulation</strong> of a scheduler on recorded runs. It claims no production
+savings (<code>research/07</code>).</p>
+<h3 id="simulated-scheduler-fixed-now">Simulated scheduler (fixed now)</h3>
+<ul>
+<li><strong>Per run:</strong>
+<ul>
+<li>P = max peak memory over floorplan, place, CTS, route and finish (GB);</li>
+<li>W = the sum of their wall times (h).</li>
+</ul>
+</li>
+<li><strong>A policy requests (M, L).</strong> Attempt 1 then goes like this:
+<ul>
+<li><strong>Memory kill</strong> if P &gt; M. It happens at the first stage s* whose peak exceeds M, after the
+earlier stages plus half of s*.</li>
+<li><strong>Time kill</strong> if W &gt; L, at L.</li>
+<li>If neither happens, the attempt finishes at W.</li>
+<li>The attempt occupies t₁ = its end time.</li>
+</ul>
+</li>
+<li><strong>After a kill:</strong>
+<ul>
+<li>The next attempt requests 2 × max(the previous request, the per-platform training maximum),
+for whichever resource ran out; the other request is kept.</li>
+<li>This repeats until the run completes, as a user would.</li>
+</ul>
+</li>
+<li><strong>Outputs per run:</strong>
+<ul>
+<li>cost = Σₖ Mₖ · tₖ (GB·h reserved);</li>
+<li>turnaround = Σₖ tₖ;</li>
+<li>kills = the number of failed attempts.</li>
+</ul>
+</li>
+<li><strong>Oracle:</strong> M = P, L = W, with cost P · W.</li>
+<li><strong>Regret:</strong> log-regret = ln(cost / oracle cost).</li>
+</ul>
+<h3 id="policies-all-fitted-per-logo-fold-on-the-training-groups-only">Policies (all fitted per LOGO fold on the training groups only)</h3>
+<ul>
+<li><strong>STATIC_Q90 (comparator):</strong> per platform, the 90th percentile of the training runs' P and W.
+It is design-agnostic and aims at about 90% success.</li>
+<li><strong>CONF (primary candidate):</strong> B1, i.e. <code>ln(y) ~ ln(synth cell count) + platform</code> (§3), fitted
+separately for ln P and ln W.
+<ul>
+<li>The request is exp(upper bound), where the upper bound is the point prediction plus the
+one-sided 90% conformal quantile of B1's <em>group-out-of-fold</em> residuals (y − ŷ) on the
+training groups (as in E3 method (ii), one-sided).</li>
+</ul>
+</li>
+<li><strong>Secondary policies:</strong>
+<ul>
+<li>STATIC_MAX: the per-platform training maximum;</li>
+<li>POINT_1.5: the B1 point prediction × 1.5, a common rule of thumb;</li>
+<li>CONF at 80% and 95%;</li>
+<li>CONF_PRE: CONF with D3's <code>g_cells</code> in place of the synthesis cell count, before any run;
+only designs with complete D3 v2 rows, riscv32i on asap7 excluded as in E8.</li>
+</ul>
+</li>
+</ul>
+<h3 id="evaluation-1">Evaluation</h3>
+<ul>
+<li><strong>Split:</strong> LOGO over <code>design_group</code>, 18 groups. Every run is scored once, when its group is
+held out.</li>
+<li><strong>Primary endpoint:</strong> mean log-regret over runs.</li>
+<li><strong>Uncertainty:</strong> paired group bootstrap (2,000 replicates) of ΔMLR = MLR(CONF) − MLR(STATIC_Q90).</li>
+<li><strong>H9 is supported</strong> only if the 95% CI of ΔMLR lies entirely below 0.</li>
+<li><strong>Secondary (reported, not judged):</strong>
+<ol>
+<li>Per policy: kill rate (runs with ≥ 1 kill), mean turnaround / W, total GB·h, mean
+log-regret.</li>
+<li>ΔMLR of every policy against STATIC_Q90.</li>
+<li>Results by platform and by origin.</li>
+<li><strong>Early abort</strong> with the ADR-021 timing rule: if floorplan WNS &lt; 0, recommend stopping after
+floorplan. Report the hours saved on runs that do end with a violation, and the runs
+wrongly stopped. This is descriptive only, since whether to stop is a user choice.</li>
+</ol>
+</li>
+</ul>
+<h3 id="threats-acknowledged-up-front-1">Threats, acknowledged up front</h3>
+<ul>
+<li>The kill model (half of the failing stage; doubling on retry) is a simplification.</li>
+<li>Peak memory here is small, MB to a few GB. Only ratios are meaningful.</li>
+<li>B1 errs most on unseen platform × size combinations (E1).</li>
+<li>Runs per group are unequal: generated families have up to 38 runs. The group bootstrap
+accounts for clustering but not for the weighting.</li>
+<li>STATIC_Q90 knows nothing about the design. That is the point of the comparison, and also why
+CONF is expected to do well: a strong result here would be expected, not surprising.</li>
+</ul>
+<h2 id="16-e10--h10-an-evidence-tagged-copilot-on-a-gold-question-set">16. E10 — H10: an evidence-tagged copilot on a gold question set</h2>
+<p><strong>Written 2026-11-29, before any model call.</strong> <em>Status: <strong>not run.</strong> On 2026-11-29 the user chose
+to build the copilot without paid API calls. Running E10 needs Anthropic credentials and an
+explicit spend confirmation (<code>scripts/run_e10.py --confirm-spend --budget-usd N</code>). This protocol
+stays fixed until then.</em></p>
+<ul>
+<li><strong>System under test:</strong> <code>src/siliconai/copilot/</code>.
+<ul>
+<li>Model: <code>claude-opus-5-5</code>, adaptive thinking, effort <code>medium</code>, server-side refusal fallback
+(<code>fallbacks: &quot;default&quot;</code>).</li>
+<li>A Messages API tool loop, at most 8 steps, over 8 read-only tools (runs, stage statistics,
+experiment records, ADRs, decision engine).</li>
+<li>The final answer comes through <code>submit_answer</code> as sentences tagged
+OBSERVED, RESULT, DECISION, PREDICTED, RECOMMENDED, INFERRED or ABSTAIN, each with fact ids.</li>
+</ul>
+</li>
+<li><strong>Gold set:</strong> <code>data/copilot/gold_questions.json</code>, 44 questions, sha256 <code>01007d59…</code>.
+<ul>
+<li>Built by <code>scripts/build_copilot_gold.py</code> from the committed data, so its expected values are
+computed, not recalled.</li>
+<li>Categories: run lookups 8, aggregates 6, experiment results 10, decisions 5, recommendations
+7 (2 of them where the engine must abstain), timing risk 3, out of scope 5 (must abstain).</li>
+<li>A test checks that a perfect answer to every question can be built from tool output alone.</li>
+</ul>
+</li>
+<li><strong>Scoring (per question, all-or-nothing):</strong>
+<ul>
+<li>every expected number appears, to the precision the answer shows;</li>
+<li>every expected phrase appears;</li>
+<li>every expected fact id is cited;</li>
+<li>or, for out-of-scope questions, the answer abstains and makes no numeric claim.</li>
+</ul>
+</li>
+<li><strong>Verification (per sentence):</strong>
+<ul>
+<li><em>citation validity:</em> cited ids were returned by a tool in this conversation;</li>
+<li><em>grounding:</em> every number matches a cited fact.</li>
+<li>This is pure code; the model is never asked whether it was right.</li>
+</ul>
+</li>
+<li><strong>H10 (two primary criteria, both required):</strong>
+<ol>
+<li>copilot accuracy: the lower bound of the 95% bootstrap CI over questions (2,000 replicates)
+is ≥ 0.80;</li>
+<li>copilot sentence grounding rate ≥ 0.95, pooled over all non-abstaining sentences.</li>
+</ol>
+</li>
+<li><strong>Secondary (reported, not judged):</strong>
+<ul>
+<li><strong>closed-book arm:</strong> the same model and prompt with only <code>submit_answer</code>, scored on content
+only (it cannot cite), with the paired difference in content accuracy;</li>
+<li>citation validity;</li>
+<li>accuracy by category;</li>
+<li>abstention on the 5 out-of-scope questions;</li>
+<li>stop reasons;</li>
+<li>cost per question.</li>
+</ul>
+</li>
+<li><strong>Budget:</strong> the runner stops before a question would exceed <code>--budget-usd</code>. Agreed budget: none
+yet. The earlier estimate was about $5–10 per full run.</li>
+<li><strong>Threats:</strong>
+<ul>
+<li>The same author wrote the tools and the gold set: the questions are answerable by design,
+and they probe faithfulness more than open-ended reasoning.</li>
+<li>n = 44; one run; the model is not deterministic.</li>
+<li>The closed-book comparison is expected to favour the copilot on data questions. Its useful
+signal is how often the closed-book model <em>invents</em> numbers instead of abstaining.</li>
+</ul>
+</li>
+</ul>
+<h2 id="17-r1-and-r2--fresh-clone-reproduction-phase-11">17. R1 and R2 — fresh-clone reproduction (Phase 11)</h2>
+<p>Written on 2026-11-30, before any reproduction run. These are checks of the repository, not new
+hypotheses about EDA.</p>
+<h3 id="r1-do-the-committed-experiment-records-regenerate-from-a-fresh-clone">R1: do the committed experiment records regenerate from a fresh clone?</h3>
+<ul>
+<li>
+<p><strong>Scope:</strong> every primary record:</p>
+<ul>
+<li>E1, E2, E3 and E4 (D1 v1), from one invocation, as originally (E4 reuses E1's out-of-fold
+predictions);</li>
+<li>E1b (D1 v2, with D1 v1 as the seen rows);</li>
+<li>E5 (D2 v1), E6 (D1 v2 × D3 v1), E7 (D4 v1), E8 and E9 (D1 v2 × D3 v2).</li>
+</ul>
+<p>Exploratory records are out of scope. E10 has no record.</p>
+</li>
+<li>
+<p><strong>Environment:</strong></p>
+<ul>
+<li>a <code>git clone</code> of the pushed branch, at the commit that adds this section and the tooling, into
+an empty directory;</li>
+<li>a container image built from that clone's <code>Dockerfile</code>:
+<ul>
+<li>Ubuntu 24.04, pinned by digest, with its Python 3.12;</li>
+<li>Python packages from <code>requirements.lock</code>, pinned to the development environment's
+versions (the experiments ran on Python 3.13 with the same versions; only <code>pillow</code>
+differs);</li>
+</ul>
+</li>
+<li>no access to the development workspace, caches or uncommitted files.</li>
+<li>Same VM type (4 vCPU) as the original runs. A different machine would be a stronger test; none
+is available.</li>
+</ul>
+</li>
+<li>
+<p><strong>Code:</strong> the clone's HEAD, not each record's original commit. The claim being tested is &quot;the
+repository as it stands reproduces the numbers it reports&quot;.</p>
+</li>
+<li>
+<p><strong>Procedure:</strong> <code>scripts/reproduce.py</code> runs each experiment's original command, then compares
+the new record with the committed one, leaf by leaf.</p>
+</li>
+<li>
+<p><strong>Comparison rules:</strong></p>
+<ul>
+<li><code>git_sha</code>, <code>finished_at</code>, <code>runtime_s</code> and <code>elapsed_s</code> are ignored;</li>
+<li>strings, booleans, integers and nulls must be equal;</li>
+<li>lists must have equal length; dictionaries must have the same keys;</li>
+<li>two NaNs are equal;</li>
+<li>floats are <strong>identical</strong> if they agree to a relative 1e-9 (absolute 1e-12 near zero), and
+<strong>close</strong> if they agree to a relative 1e-6 (absolute 1e-9). Otherwise they are <strong>different</strong>.</li>
+</ul>
+</li>
+<li>
+<p><strong>Pass criterion (per record):</strong> no <em>different</em> leaf and no structural difference (keys, lengths,
+types). <em>Close</em> leaves are allowed, but are counted and reported. <strong>R1 passes if all 10 records
+pass.</strong> Every hypothesis verdict is a leaf, so a pass implies all verdicts are unchanged.</p>
+</li>
+<li>
+<p><strong>If a record fails:</strong> report it, and do not edit the committed record. Diagnose the cause:</p>
+<ul>
+<li>re-run it in the development environment (Python 3.13) to separate the environment from the
+code;</li>
+<li>if it still fails, re-run it at the record's own commit to separate code drift from
+non-determinism.</li>
+</ul>
+</li>
+<li>
+<p><strong>Secondary (descriptive):</strong> wall time per experiment.</p>
+</li>
+</ul>
+<h3 id="r2-does-a-fresh-clone-regenerate-d1-runs-and-how-far-do-labels-move-across-days">R2: does a fresh clone regenerate D1 runs, and how far do labels move across days?</h3>
+<ul>
+<li>
+<p><strong>Runs:</strong> the default configuration of six D1 v1 design configurations, each run once,
+sequentially, with nothing else running on the machine:</p>
+<ul>
+<li><code>gcd</code> on nangate45 and on sky130hd;</li>
+<li><code>spi</code> on ihp-sg13g2;</li>
+<li><code>uart</code> on asap7;</li>
+<li>generated <code>mult</code> (width 8) and <code>addtree</code> (8 inputs × 8 bits), both on nangate45.</li>
+</ul>
+<p>That is 5 design groups. Spec: <code>sweeps/d1_mini.yaml</code>; ORFS image pinned by digest
+(<code>620c13d9…</code>, as D1).</p>
+</li>
+<li>
+<p><strong>Reference:</strong> the D1 v1 runs with the same configuration hash (<code>44136fa3</code>). gcd and the other
+ORFS designs have 2–3 repeats from 2026-11-24; the generated designs have 1.</p>
+</li>
+<li>
+<p><strong>One command:</strong> <code>scripts/reproduce_mini_d1.sh</code> runs the sweep, exports the registry, freezes a
+mini dataset, compares the runs with D1, and runs E1 on the mini dataset.</p>
+</li>
+<li>
+<p><strong>Criteria (pre-registered):</strong></p>
+<ol>
+<li><strong>Results identical:</strong> every ORFS metric that is not a time or memory measurement (names
+matching <code>runtime</code>, <code>_s</code> at the end, <code>elapsed</code>, <code>cpu</code> or <code>memory</code> are excluded) equals the D1
+value exactly, in every step of every run.
+<ul>
+<li>Basis: across D1's existing repeats of these configurations, all such metrics were
+identical, including the one pair recorded on different days (<code>gcd</code> on asap7).</li>
+</ul>
+</li>
+<li><strong>Runtime labels:</strong> per ORFS step lasting ≥ 0.5 s, the median over all steps of
+|ln(new wall time / geometric mean of the D1 repeats)| is ≤ 0.10.
+<ul>
+<li>Basis: about 3× the within-day median of 0.026–0.034 seen in D1's repeats.</li>
+<li>The only cross-day pair in D1 (<code>gcd</code> on asap7, 2026-11-24 vs 25) had a median of 0.105,
+so this criterion may fail. If it does, that is a finding about cross-day label noise.</li>
+</ul>
+</li>
+<li><strong>Memory labels:</strong> the same statistic for per-step peak memory is ≤ 0.05. Within-day medians
+in D1 are 0.002–0.012.</li>
+<li><strong>Pipeline:</strong> the command freezes the mini dataset and E1 completes on it.
+<ul>
+<li>No claim is made from E1's numbers: 6 runs, 5 groups.</li>
+<li>A dry run on these 6 runs' existing D1 v1 rows completed in 225 s.</li>
+</ul>
+</li>
+</ol>
+</li>
+<li>
+<p><strong>Reported, not judged:</strong></p>
+<ul>
+<li>the per-step ratio distribution;</li>
+<li>the whole-flow wall-time ratio per run;</li>
+<li>the largest step-level deviation.</li>
+</ul>
+</li>
+</ul>
+<h2 id="18-l1--first-run-overhead-in-runtime-labels-p11-09">18. L1 — first-run overhead in runtime labels (P11-09)</h2>
+<p>Written on 2026-12-01, before any L1 run. This checks the labels, not a modelling hypothesis.</p>
+<h3 id="why">Why</h3>
+<ul>
+<li><strong>R2:</strong> one regenerated run took 2.03× its D1 time. The extra time was in steps that normally
+take under a second: <code>write_binary_libs</code>, <code>6_1_merge</code>, <code>1_2_yosys</code> and <code>4_rsz_lec</code>.
+<code>docs/results_reproduction.md</code> has the details.</li>
+<li><strong>The same steps in D1:</strong>
+<ul>
+<li><code>write_binary_libs</code> (outside every label) has a median of 0.08 s, but takes 6.8–10.0 s in
+three runs.</li>
+<li><code>1_2_yosys</code> feeds the synth label, <code>4_rsz_lec</code> the cts label, and <code>6_1_merge</code> the finish
+label, so the overhead reaches E1's primary target <code>y__total__ln_wall</code>.</li>
+</ul>
+</li>
+<li><strong>Already checked against the logs (exploratory, 2026-12-01):</strong> the step converts liberty files
+into a cache shared by all runs in a workspace, and its log says how many it converted.
+<ul>
+<li><strong>Converting is cheap:</strong> <code>uart</code> on asap7 converted 5 libraries in about 1 s, in D1 and in R2.</li>
+<li><strong>The slow cases converted nothing:</strong>
+<ul>
+<li>D1's <code>aes</code> on asap7: 8.2 s, the first run after a reboot;</li>
+<li>D1's <code>sai_mac</code> on ihp-sg13g2: 6.8 s, after a 4.6-hour pause;</li>
+<li>R2's first run: 7.5 s, the first ORFS run after the machine booted.</li>
+</ul>
+</li>
+</ul>
+</li>
+<li><strong>Hypothesis:</strong> the overhead is the time to read the image's tool installations and platform
+files from disk when they are not in the page cache.</li>
+</ul>
+<h3 id="design">Design</h3>
+<ul>
+<li>
+<p><strong>Design and platforms:</strong> <code>gcd</code>, default configuration (<code>44136fa3</code>), on all 5 platforms, with
+the ORFS image pinned by digest (<code>620c13d9…</code>).</p>
+</li>
+<li>
+<p><strong>Workspace:</strong> one new workspace for all L1 runs (not D1's).</p>
+</li>
+<li>
+<p><strong>Setup:</strong> one <code>gcd</code> run per platform fills the workspace's binary-liberty cache. These runs
+are not analysed. Every L1 run's <code>write_binary_libs</code> log must then report 0 libraries
+converted; a run that converts any is reported and excluded.</p>
+</li>
+<li>
+<p><strong>Blocks:</strong> 10, that is 2 replicates × 5 platforms, in the order nangate45, sky130hd, asap7,
+ihp-sg13g2, gf180, then again. Each block runs three conditions:</p>
+<ol>
+<li><strong>COLD:</strong> drop the page cache (<code>sync</code>, then <code>echo 3 &gt; /proc/sys/vm/drop_caches</code>), then run
+<code>gcd</code>.</li>
+<li><strong>WARM:</strong> run <code>gcd</code> again, immediately.</li>
+<li><strong>WARMED:</strong> drop the page cache, run the warm-up W1, then run <code>gcd</code>.</li>
+</ol>
+</li>
+<li>
+<p><strong>W1, the warm-up under test:</strong> in a container from the same ORFS image, with no network, read
+every regular file under:</p>
+<ul>
+<li><code>tools/install</code> (OpenROAD, Yosys, kepler-formal);</li>
+<li><code>/opt/orfs-python</code> (the Python environment that runs KLayout for <code>6_1_merge</code>);</li>
+<li>the Python standard library, and the shared libraries that <code>openroad</code>, <code>yosys</code>,
+<code>kepler-formal</code> and <code>python3</code> link against;</li>
+<li><code>flow/scripts</code>, <code>flow/util</code> and <code>flow/platforms/&lt;platform&gt;</code>.</li>
+</ul>
+<p>No flow step runs.</p>
+</li>
+<li>
+<p><strong>Conditions of measurement:</strong> nothing else runs on the machine; one run at a time.</p>
+</li>
+</ul>
+<h3 id="measurements">Measurements</h3>
+<ul>
+<li><strong>Per run:</strong> T, the sum of the step wall times in the stages synth to finish (the input of the
+<code>y__total__ln_wall</code> label), plus each step's wall time and peak memory.</li>
+<li><strong>Per block:</strong> W1's duration.</li>
+</ul>
+<h3 id="criteria-pre-registered">Criteria (pre-registered)</h3>
+<ul>
+<li><strong>L1a, a cold page cache causes an overhead:</strong> the median over the 10 blocks of
+ln(T_COLD / T_WARM) is ≥ 0.05, and the ratio is &gt; 0 in at least 9 of the 10 blocks.</li>
+<li><strong>L1b, W1 removes it:</strong> the median over blocks of ln(T_WARMED / T_WARM) is ≤ 0.03, and the
+ratio is ≤ 0.10 in every block.
+<ul>
+<li>Basis: the within-day noise in D1's repeats has per-step medians of 0.026–0.034.</li>
+<li>L1b is interpreted only if L1a passes.</li>
+</ul>
+</li>
+<li><strong>Descriptive:</strong>
+<ul>
+<li>which steps carry the overhead (per-step median ln(COLD / WARM));</li>
+<li>the overhead per platform;</li>
+<li>W1's duration;</li>
+<li>peak memory in each condition.</li>
+</ul>
+</li>
+</ul>
+<h3 id="what-follows-from-each-outcome-decided-now">What follows from each outcome (decided now)</h3>
+<ul>
+<li><strong>L1a and L1b pass:</strong>
+<ul>
+<li>the sweep runner runs W1 before the first run of each platform in each sweep invocation;</li>
+<li>the host fingerprint records the boot id, so runs after a reboot can be identified later.</li>
+</ul>
+</li>
+<li><strong>L1a passes, L1b fails:</strong> the warm-up becomes a discarded <code>gcd</code> run per platform, the WARM
+condition, which L1 measures.</li>
+<li><strong>L1a fails:</strong> the cold-cache explanation is rejected and P11-09 stays open.</li>
+</ul>
+<h3 id="d1-impact-exploratory">D1 impact (exploratory)</h3>
+<ul>
+<li><strong>The flag rule comes first:</strong> the rule that flags D1 runs as affected is written and committed
+after L1's results and before any sensitivity analysis is computed.</li>
+<li><strong>Sensitivity:</strong> E1 and E1b are re-run with the flagged runs removed. The changes in their
+ΔMAE and verdicts are reported as exploratory.</li>
+<li><strong>No verdict changes:</strong> the pre-registered E1 and E1b results stand as reported.</li>
+</ul>
+<h3 id="addendum-the-flag-rule-2026-12-01-after-l1s-results-before-any-sensitivity-analysis">Addendum: the flag rule (2026-12-01, after L1's results, before any sensitivity analysis)</h3>
+<ul>
+<li>
+<p><strong>Rule:</strong> a D1 run is flagged as a slow start if its <code>write_binary_libs</code> step took more than
+1.0 s + 0.5 s per liberty file it converted. The count comes from the step's log.</p>
+</li>
+<li>
+<p><strong>Why this step:</strong></p>
+<ul>
+<li>it is outside every label;</li>
+<li>it is the first OpenROAD step of every run (after the two Yosys steps), so it is where the
+OpenROAD binary is first loaded (corrected on 2026-12-01: the first version said &quot;the first
+tool step&quot;; the rule is unchanged);</li>
+<li>it does nearly the same work for every design.</li>
+</ul>
+<p>So it marks a run whose tools started slowly, whatever the cause.</p>
+</li>
+<li>
+<p><strong>Basis:</strong></p>
+<ul>
+<li>in L1, runs that converted nothing took at most 0.16 s;</li>
+<li>converting 5 asap7 libraries took 1.0–1.9 s (D1, R2 and L1's setup).</li>
+</ul>
+</li>
+<li>
+<p><strong>Known before writing it:</strong></p>
+<ul>
+<li>
+<p><strong>Flagged:</strong> the rule flags 3 of D1's 372 runs:</p>
+<ul>
+<li><code>gcd</code> on asap7 (<code>44136fa3_r0</code>) and <code>aes</code> on asap7 (<code>f1ace752_r0</code>), both in D1 v1;</li>
+<li><code>sai_mac_l4_w8</code> on ihp-sg13g2 (<code>44136fa3_r0</code>), added in D1 v2.</li>
+</ul>
+<p>These were already listed in TODO P11-09.</p>
+</li>
+<li>
+<p><strong>Not known:</strong> any sensitivity result.</p>
+</li>
+</ul>
+</li>
+<li>
+<p><strong>Sensitivity, as stated above:</strong></p>
+<ul>
+<li>E1 on D1 v1 without the 2 flagged rows;</li>
+<li>E1b on D1 v2 without the 3 flagged rows, with D1 v1 without its 2 as the seen rows.</li>
+</ul>
+<p>Both use the committed code and the development environment. They are compared with the
+committed records (ΔMAE per target, verdicts).</p>
+</li>
+</ul>
+<h2 id="19-l2--does-a-warm-up-remove-the-first-run-overhead-after-a-boot-p11-10">19. L2 — does a warm-up remove the first-run overhead after a boot? (P11-10)</h2>
+<p>Written on 2026-12-02, about two minutes after the VM booted, before anything read the ORFS
+image in this boot. It follows L1 (§18), which rejected the page-cache explanation.</p>
+<h3 id="why-one-boot-is-enough">Why one boot is enough</h3>
+<ul>
+<li><strong>The hypothesis</strong> (from L1's exploratory results): after a VM boot, the first read of each
+file is slow. Files read once stay fast, even after the guest's page cache is dropped.</li>
+<li><strong>Why a single boot normally gives only one condition:</strong> a run uses all the tools, so with or
+without a warm-up is one condition per boot.</li>
+<li><strong>The design that gets around it:</strong> warm up only some tools, then read the answer per step.
+Each ORFS step uses one main tool:
+<ul>
+<li><code>write_binary_libs</code> and the other OpenROAD steps use OpenROAD;</li>
+<li><code>1_1_yosys_canonicalize</code> and <code>1_2_yosys</code> use Yosys;</li>
+<li><code>4_rsz_lec</code> uses kepler-formal (the first equivalence check);</li>
+<li><code>6_1_merge</code> uses ORFS's Python environment with KLayout (<code>/opt/orfs-python</code>).</li>
+</ul>
+</li>
+</ul>
+<h3 id="design-1">Design</h3>
+<ul>
+<li>
+<p><strong>Before anything reads the ORFS image in this boot:</strong></p>
+<ul>
+<li>start Docker;</li>
+<li>read the L1 workspace's binary-liberty cache (<code>workspace/l1/runs/objects/binary_libs</code>) on
+the host, so that cache is not a cold-file confound;</li>
+<li>every run uses that workspace, which already holds every platform's converted libraries.</li>
+</ul>
+</li>
+<li>
+<p><strong>W1p, the partial warm-up:</strong> W1 (§18), restricted to:</p>
+<ul>
+<li><code>tools/install/OpenROAD</code> and <code>tools/install/yosys</code>, and the shared libraries <code>openroad</code> and
+<code>yosys</code> link against;</li>
+<li><code>flow/scripts</code>, <code>flow/util</code> and <code>flow/platforms/asap7</code>.</li>
+</ul>
+<p>It does not read kepler-formal, <code>/opt/orfs-python</code> or the Python standard library.</p>
+</li>
+<li>
+<p><strong>Sequence:</strong></p>
+<ol>
+<li>W1p for asap7;</li>
+<li><code>gcd</code> on asap7, default configuration: <strong>FIRST</strong>;</li>
+<li><code>gcd</code> on asap7 again: <strong>SECOND</strong>;</li>
+<li><code>gcd</code> on gf180, twice (descriptive: tools warm, gf180's platform files cold);</li>
+<li>drop the page cache, then W1p for asap7 again (descriptive: its read time once every file
+has been read in this boot).</li>
+</ol>
+</li>
+<li>
+<p><strong>Conditions:</strong> nothing else runs on the machine; one run at a time; the ORFS image is pinned by
+digest.</p>
+</li>
+</ul>
+<h3 id="criteria-pre-registered-1">Criteria (pre-registered)</h3>
+<p>For a step s, let extra(s) = wall(FIRST, s) − wall(SECOND, s).</p>
+<ul>
+<li><strong>L2a, the boot was cold (negative control):</strong> extra(<code>6_1_merge</code>) + extra(<code>4_rsz_lec</code>) ≥ 1.5 s.
+These steps' tools were not warmed. R2's first run after a boot had +3.4 s and +1.6 s in them;
+in L1 the median extra was ≤ 0.07 s.</li>
+<li><strong>L2b, the warm-up removes the overhead of what it read:</strong> extra(<code>write_binary_libs</code>) +
+extra(<code>1_2_yosys</code>) ≤ 0.5 s. These steps' tools were warmed. R2 had +7.4 s and +2.2 s in them.</li>
+<li><strong>Interpretation:</strong>
+<ul>
+<li>L2b is interpreted only if L2a passes. Otherwise there was no cold state to remove, and L2 is
+inconclusive.</li>
+<li>If both pass, <code>siliconai sweep --warmup</code> (the full W1, which reads everything W1p reads and
+also kepler-formal and the Python environment) becomes the default.</li>
+<li>If L2a passes and L2b fails, the warm-up stays off and P11-10 stays open.</li>
+</ul>
+</li>
+<li><strong>Descriptive:</strong>
+<ul>
+<li>every step's extra time;</li>
+<li>T (§18) for FIRST and SECOND;</li>
+<li>the gf180 pair;</li>
+<li>W1p's first and second read times;</li>
+<li>whether FIRST is flagged as a slow start (§18 addendum rule).</li>
+</ul>
+</li>
+</ul>
+<h3 id="known-limits-stated-in-advance">Known limits, stated in advance</h3>
+<ul>
+<li><strong>One pair, no replication:</strong> a second fresh boot would be needed. The thresholds are far
+from L1's measured noise to compensate.</li>
+<li><strong>The step-to-tool mapping is approximate:</strong> steps share system libraries, and <code>make</code> and
+<code>bash</code> run before every step. Small, shared costs fall on whichever step comes first.</li>
+</ul>
+<h2 id="20-l3--the-corrected-replication-of-l2-p11-11">20. L3 — the corrected replication of L2 (P11-11)</h2>
+<p>Written on 2026-12-02, after L2's results and before any L3 data. L3 runs at the start of a
+later session, on a freshly booted VM.</p>
+<h3 id="why-1">Why</h3>
+<ul>
+<li><strong>L2a passed:</strong> in the first run after a boot, the steps whose tools the warm-up did not read
+took 5.48 s extra.</li>
+<li><strong>L2b could not be evaluated:</strong> §19 named <code>1_2_yosys</code> as a warmed step, but in this ORFS version
+asap7 synthesizes inside OpenROAD's <code>1_synth</code> and runs no Yosys step.</li>
+<li><strong>The post-hoc value:</strong> the OpenROAD steps asap7 does run had +0.31 s. That is not evidence,
+because the steps were chosen after the data was seen. L3 tests the same claim on new data,
+with the steps fixed in advance.</li>
+</ul>
+<h3 id="design-2">Design</h3>
+<p>Identical to §19, run with <code>python scripts/run_l2.py --experiment l3</code>:</p>
+<ul>
+<li>the run repeat indices are 21 and 22;</li>
+<li>the records are <code>data/l3/</code> and <code>experiments/l3.json</code>.</li>
+</ul>
+<p><strong>Precondition:</strong> nothing reads the ORFS image in the boot before L3 starts. Check it with the
+uptime and the boot id, and record both.</p>
+<h3 id="criteria-pre-registered-2">Criteria (pre-registered)</h3>
+<ul>
+<li><strong>L3a, the boot was cold:</strong> extra(<code>6_1_merge</code>) + extra(<code>4_rsz_lec</code>) ≥ 1.5 s. These steps use
+Python with KLayout and kepler-formal, which W1p does not read.</li>
+<li><strong>L3b, the warm-up removes the overhead of what it read:</strong> extra(<code>write_binary_libs</code>) +
+extra(<code>1_synth</code>) ≤ 0.5 s. Both are OpenROAD steps, and W1p reads OpenROAD.
+<ul>
+<li>L3b is interpreted only if L3a passes.</li>
+</ul>
+</li>
+<li><strong>If both pass:</strong> <code>siliconai sweep --warmup</code> (the full W1) becomes the default.</li>
+<li><strong>If L3a fails:</strong> L3 is inconclusive, because the boot was not cold.</li>
+<li><strong>If L3a passes and L3b fails:</strong> the warm-up stays off.</li>
+</ul>
+<h2 id="21-l4--a-slow-start-flag-from-idle-time-validated-on-unseen-runs-p11-13">21. L4 — a slow-start flag from idle time, validated on unseen runs (P11-13)</h2>
+<p>Written on 2026-12-06, about 2 minutes after a VM boot (the first version said 10; corrected
+before any L4 run), before anything read the ORFS image in this boot. The rule below was designed on D1, L1, L2 and R2. It is validated only on L3's runs,
+whose CPU times had not been examined, and on new runs.</p>
+<h3 id="why-2">Why</h3>
+<ul>
+<li><strong>The §18 flag misses later cold tools:</strong> it looks only at <code>write_binary_libs</code>. L2 and L3 had
+first runs whose OpenROAD was warm but whose Python/KLayout and kepler-formal were not.</li>
+<li><strong>Idle time catches any tool:</strong> a cold start is time spent waiting for the disk, not
+computing. Exploration showed that a step's idle time (wall − user − sys CPU) is about 0 s
+when warm and about equal to the extra time when cold.
+<ul>
+<li>In L2's first asap7 run: <code>6_1_merge</code> 3.78 s, <code>4_rsz_lec</code> 1.74 s, <code>write_binary_libs</code> 0.12 s;
+about 0.0 s in the repeat.</li>
+<li>In D1, the median run has 0.06 s of idle time in total.</li>
+</ul>
+</li>
+</ul>
+<h3 id="the-rule-fixed-now">The rule (fixed now)</h3>
+<ul>
+<li><strong>Idle per step:</strong> idle(s) = max(0, wall(s) − user(s) − sys(s)).</li>
+<li><strong>For a run:</strong>
+<ul>
+<li>I = the sum of idle(s) over the steps in the label stages (synth to finish);</li>
+<li>T = the sum of their wall times, which is the <code>y__total__ln_wall</code> input;</li>
+<li>r = ln(T / (T − I)): how much the total-time label would shrink without the idle time.</li>
+</ul>
+</li>
+<li><strong>Flag:</strong> a run is flagged if I ≥ 0.5 s and r ≥ 0.05. The 0.05 is just above the within-day
+noise of 0.026–0.034.</li>
+</ul>
+<h3 id="validation-data">Validation data</h3>
+<ul>
+<li><strong>L3's four runs</strong> (<code>data/l3</code>): FIRST and SECOND of <code>gcd</code> on asap7 and on gf180.</li>
+<li><strong>New runs, before anything else reads the ORFS image in this boot, with no warm-up:</strong>
+<ul>
+<li><code>gcd</code> on asap7 twice, FIRST and SECOND;</li>
+<li>then <code>gcd</code> on nangate45 twice.</li>
+</ul>
+</li>
+<li><strong>Setup:</strong> the L1 workspace's binary-liberty cache is read first, as in §19. The runs use
+repeat indices 31 and 32, and are saved in <code>data/l4/</code>.</li>
+</ul>
+<h3 id="ground-truth-and-criteria-pre-registered">Ground truth and criteria (pre-registered)</h3>
+<ul>
+<li><strong>Ground truth:</strong> for each FIRST run, g = ln(T_FIRST / T_SECOND), its measured inflation against
+its immediate repeat.</li>
+<li><strong>V1, sensitivity:</strong> every FIRST run with g ≥ 0.10 is flagged.</li>
+<li><strong>V2, specificity:</strong>
+<ul>
+<li>no SECOND run is flagged;</li>
+<li>no FIRST run with g &lt; 0.02 is flagged.</li>
+</ul>
+</li>
+<li><strong>Grey zone:</strong> FIRST runs with 0.02 ≤ g &lt; 0.10 are reported, not judged.</li>
+<li><strong>Descriptive:</strong>
+<ul>
+<li>r against g for each FIRST run;</li>
+<li>the §18 rule's flags on the same runs.</li>
+</ul>
+</li>
+<li><strong>The rule passes if V1 and V2 both hold.</strong></li>
+</ul>
+<h3 id="what-follows">What follows</h3>
+<ul>
+<li><strong>If it passes:</strong>
+<ul>
+<li>the idle-time rule replaces the §18 rule in <code>scripts/flag_slow_starts.py</code> (the §18 flags are
+still reported);</li>
+<li>D1 is re-flagged;</li>
+<li>the E1/E1b sensitivity analysis is re-run for the new flagged set (exploratory).</li>
+</ul>
+</li>
+<li><strong>If it fails:</strong> the §18 rule stays, and the failure is reported.</li>
+</ul>
+<h2 id="change-log">Change log</h2>
+<table>
+<thead>
+<tr>
+<th>Date</th>
+<th>Change</th>
+<th>Reason</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2026-11-24</td>
+<td>Initial version</td>
+<td>—</td>
+</tr>
+<tr>
+<td>2026-11-24 (before any data or result)</td>
+<td>§3: hyperparameters are selected by inner <strong>GroupKFold(5)</strong> on the training groups instead of inner LOGO</td>
+<td>Compute: inner LOGO costs about 16× more fits per outer fold on a 4-vCPU VM; GroupKFold is still group-aware</td>
+</tr>
+<tr>
+<td>2026-11-24 (before any data or result)</td>
+<td>§4: the primary comparison is <strong>HGB (the pre-declared main model, ADR-005) vs the better of B0/B1</strong>. Ridge and RF are reported as secondary</td>
+<td>Choosing the best of three candidates after seeing test errors would bias the comparison toward H1</td>
+</tr>
+<tr>
+<td>2026-11-24 (before any data or result)</td>
+<td>§6: E3 uses HGB with fixed hyperparameters (learning_rate 0.1, max_leaf_nodes 15, min_samples_leaf 5) and CQR uses the same settings with quantile loss</td>
+<td>Keeps E3's nested group-OOF calibration affordable; E3 is about calibration, not accuracy</td>
+</tr>
+<tr>
+<td>2026-11-25 (first E1 attempt crashed before producing any number)</td>
+<td>HGB models drop feature columns that are entirely missing in the training rows (<code>DropAllMissing</code>)</td>
+<td>scikit-learn 1.9.1's HGB crashes while binning an all-NaN column, which happens when a LOGO fold's training groups never report some metric. The column carries no information, so the model is unchanged in substance</td>
+</tr>
+<tr>
+<td>2026-11-25 (after E4 ran)</td>
+<td>E4's secondary comparison against &quot;abstaining on the widest conformal intervals&quot; was not implemented</td>
+<td>Group-OOF intervals have constant width, so the comparison is degenerate for method (ii); it was not part of the H4 criterion. Reported as a deviation; TODO P2-20</td>
+</tr>
+<tr>
+<td>2026-11-29 (E7, before D4 collection)</td>
+<td>Mutation sites are restricted to modules instantiated under the top</td>
+<td>Sites in unused modules (e.g. aes's inverse cipher) give mutants that no test can detect. No D4 data existed yet</td>
+</tr>
+<tr>
+<td>2026-11-29 (E8, before any risk model was fitted)</td>
+<td>The period check 1/fmax + WNS = T (±1%) is replaced by 1/fmax + WNS ≤ T(1 + 1%)</td>
+<td>The equality failed on 137 of 354 runs, always with 1/fmax + WNS <em>below</em> T (ratio 0.15–0.99). ORFS's fmax comes from register-to-register paths, while WNS includes I/O paths constrained by input/output delays (dynamic_node sets input delays of up to 2.1 ns against a 2.0 ns clock). Applied literally, the rule would have dropped 39% of runs for a reason unrelated to the period. Every run passes the inequality, so no run is excluded. The periods come from the SDC files, or from the generator code that wrote the SDCs</td>
+</tr>
+<tr>
+<td>2026-11-29 (first E8 attempt crashed before producing any number)</td>
+<td>E8's HGB classifiers drop feature columns that are entirely missing in the training rows (<code>DropAllMissing</code>, as in E1)</td>
+<td>scikit-learn 1.9.1's HGB crashes while binning an all-NaN column (here a <code>cfg__*</code> knob that no run in some training folds sets). The column carries no information; the secondary HGB models are unchanged in substance, and the primary logistic models are not affected</td>
+</tr>
+<tr>
+<td>2026-11-30 (before any reproduction run)</td>
+<td>Added §17: R1 (fresh-clone re-run of every primary record) and R2 (mini-D1 regeneration and cross-day label drift)</td>
+<td>Phase 11 acceptance: fresh-clone reproduction of a headline experiment</td>
+</tr>
+<tr>
+<td>2026-11-30 (after R1 jobs A and B had passed; CI only)</td>
+<td>CI's cross-machine re-run of E7–E9 accepts documented alternative values, listed in <code>experiments/reproduction/known_differences.json</code> (one E8 value). <strong>R1 itself is unchanged:</strong> same VM type, no alternatives</td>
+<td>CI run 60 failed E8 on a runner without AVX-512. OpenBLAS's kernels for such CPUs change one logistic model's PR-AUC by a relative 1.3e-5; this was reproduced locally by forcing the kernel. The CI check is not pre-registered evidence</td>
+</tr>
+<tr>
+<td>2026-12-01 (before any L1 run)</td>
+<td>Added §18: L1 (first-run overhead in runtime labels: cold page cache and a warm-up)</td>
+<td>TODO P11-09, from R2's 2.03× run</td>
+</tr>
+<tr>
+<td>2026-12-01 (after CI runs 67 and 70; CI only)</td>
+<td><code>known_differences.json</code> also lists 0.9571589, the E8 value observed on AMD EPYC 7763 runners (AVX2 only). The 2026-11-30 entry's value came from forcing OpenBLAS kernels on an AVX-512 Xeon, which the real CPU does not reproduce</td>
+<td>Two CI failures on that CPU, with the value printed. R1 is unchanged</td>
+</tr>
+<tr>
+<td>2026-12-02 (2 minutes after a boot, before any L2 run)</td>
+<td>Added §19: L2 (a partial warm-up in a fresh boot; warmed vs unwarmed steps of the first run)</td>
+<td>TODO P11-10, after L1 rejected the page-cache explanation</td>
+</tr>
+<tr>
+<td>2026-12-02 (after L2, before any L3 data)</td>
+<td>Added §20: L3, L2 with the warmed steps asap7 actually runs (<code>write_binary_libs</code>, <code>1_synth</code>)</td>
+<td>L2b named <code>1_2_yosys</code>, which asap7 does not run, so it could not be evaluated</td>
+</tr>
+<tr>
+<td>2026-12-06 (about 10 minutes after a boot, before any L4 run)</td>
+<td>Added §21: L4, a slow-start flag from idle time (wall − CPU), validated on L3 and new runs</td>
+<td>TODO P11-13: the §18 flag misses first runs whose later tools were cold</td>
+</tr>
+<tr>
+<td>2026-12-06 (after L4; no experiment re-run)</td>
+<td>§0: new datasets carry the §21 label-quality columns; D1 v1.1 and v2.1 add them to the frozen versions</td>
+<td>TODO P11-14: analyses can exclude or down-weight flagged runs without a separate script. Frozen hashes are unchanged</td>
+</tr>
+</tbody>
+</table>
+</main>
+</div>
+<footer class="foot">A static, read-only snapshot of the repository's documentation. Every number comes from a committed experiment record. The app itself (RTL upload and EDA tools) runs only locally.</footer>
+</body>
+</html>

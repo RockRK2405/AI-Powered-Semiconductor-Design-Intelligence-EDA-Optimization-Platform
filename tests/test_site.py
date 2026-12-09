@@ -159,3 +159,23 @@ def test_deploy_reports_vercel_errors_without_headers(monkeypatch):
     with pytest.raises(deploy.DeployError) as err:
         deploy.Client("secret-token").call("GET", "/v2/user")
     assert "HTTP 403" in str(err.value) and "secret-token" not in str(err.value)
+
+
+def test_committed_public_site_is_up_to_date(tmp_path, build_site):
+    """public/ is what Vercel serves; rebuild it (python scripts/build_site.py) after doc edits."""
+    fresh = tmp_path / "public"
+    build_site.Site(ROOT, fresh, build_site.REPO_URL, build_site.REF).build()
+    committed = ROOT / "public"
+    names = sorted(p.relative_to(fresh).as_posix() for p in fresh.rglob("*") if p.is_file())
+    assert names == sorted(
+        p.relative_to(committed).as_posix() for p in committed.rglob("*") if p.is_file()
+    ), "public/ has stale or missing files: run python scripts/build_site.py"
+    stale = [n for n in names if (fresh / n).read_bytes() != (committed / n).read_bytes()]
+    assert not stale, f"public/ is out of date ({stale[:3]}): run python scripts/build_site.py"
+
+
+def test_vercel_serves_only_the_prebuilt_site_with_its_headers(build_site):
+    cfg = json.loads((ROOT / "vercel.json").read_text())
+    assert cfg["framework"] is None and cfg["outputDirectory"] == "public"
+    assert cfg["buildCommand"].startswith("echo ") and cfg["installCommand"].startswith("echo ")
+    assert cfg["headers"] == build_site.VERCEL_CONFIG["headers"]

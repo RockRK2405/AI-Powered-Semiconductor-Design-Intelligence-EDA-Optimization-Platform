@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Results on dataset D1 v2 (E1b) · SiliconAI</title>
+<meta name="description" content="SiliconAI: ML for EDA flow cost, PPA and failure diagnosis, tested under pre-registered protocols on real OpenROAD runs.">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top"><a class="brand" href="/index.html">SiliconAI</a><nav><ul><li><a href="/index.html">Overview</a></li><li><a href="/docs/experiments.html">Protocol</a></li><li><a href="/architecture.html">Architecture</a></li><li><a href="/decisions.html">Decisions</a></li><li><a href="https://github.com/RockRK2405/AI-Powered-Semiconductor-Design-Intelligence-EDA-Optimization-Platform" rel="noopener noreferrer">Source</a></li></ul></nav></header>
+<div class="layout">
+<aside class="side"><p class="side-h">Results</p><ul><li><a href="/docs/results_d1_v1.html">Results on dataset D1 v1 (E1–E4)</a></li><li><a href="/docs/results_d1_v2.html" aria-current="page">Results on dataset D1 v2 (E1b)</a></li><li><a href="/docs/results_d2.html">Results on dataset D2 v1 (E5: log diagnosis)</a></li><li><a href="/docs/results_rtl.html">Phase 4 results: RTL intelligence (lint gate, AST and Yosys features)</a></li><li><a href="/docs/results_ppa.html">Phase 5 results: E6, PPA from RTL features on unseen designs</a></li><li><a href="/docs/results_verification.html">Phase 6 results: E7, test prioritisation on a simulated RTL regression history (D4)</a></li><li><a href="/docs/results_timing_risk.html">Phase 7 results: E8, signoff timing risk on unseen designs</a></li><li><a href="/docs/results_decision.html">Phase 8 results: E9 (simulated scheduling) and the decision engine</a></li><li><a href="/docs/results_reproduction.html">Phase 11 results: R1 and R2 (reproduction from a fresh clone)</a></li><li><a href="/docs/results_label_quality.html">P11-09 to P11-13 results: first-run overhead in runtime labels (L1–L4)</a></li></ul><p class="side-h">Protocols and guides</p><ul><li><a href="/docs/demo.html">Demo</a></li><li><a href="/docs/deploy.html">Deployment and reproduction (Phase 11)</a></li><li><a href="/docs/experiments.html">Experiment protocols E1–E4 (pre-registered)</a></li><li><a href="/docs/rtl_features.html">RTL features (Phase 4): definitions</a></li><li><a href="/docs/app.html">The SiliconAI app (Phase 10)</a></li><li><a href="/docs/copilot.html">The SiliconAI copilot (Phase 9)</a></li></ul></aside>
+<main class="doc">
+<h1 id="results-on-dataset-d1-v2-e1b">Results on dataset D1 v2 (E1b)</h1>
+<p>Every number here comes from <a href="https://github.com/RockRK2405/AI-Powered-Semiconductor-Design-Intelligence-EDA-Optimization-Platform/blob/main/experiments/e1b_3f601a94fdbaf60d.json" rel="noopener noreferrer"><code>experiments/e1b_3f601a94fdbaf60d.json</code></a>,
+produced by <code>scripts/run_experiments.py --only e1b --seen data/d1/d1_v1.parquet</code> on the frozen
+dataset <code>data/d1/d1_v2.parquet</code> (content hash <code>3f601a94fdbaf60d</code>, frozen in git <code>f765795</code>, seed 0).
+The protocol was committed in <code>8feed44</code>, before any D1 v2 run was collected
+(<a href="/docs/experiments.html"><code>experiments.md</code></a> §10). There were no deviations from it.</p>
+<p><strong>Summary: H1b is not supported.</strong></p>
+<ul>
+<li><strong>Primary result:</strong> on the 179 rows that are new since D1 v1, the residual hybrid has the lowest error of the three models on both
+primary endpoints. Its advantage over B1 is −0.135 ln on both. But both 95% CIs include 0, because only 9 design groups have new rows and the groups
+disagree.</li>
+<li><strong>Secondary result:</strong> the D1 v1 finding &quot;B1 beats HGB&quot; did not repeat on the new rows. The point
+estimates now favour HGB, also with CIs that include 0.</li>
+<li><strong>What limits the evidence:</strong> the number of design groups, not the number of runs.</li>
+</ul>
+<h2 id="1-dataset">1. Dataset</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>New runs collected</td>
+<td>186 (<code>sweeps/d1_v2.yaml</code>, chunks v2c00–v2c05, 7.7 h of flow time), same host type, one at a time, same <code>openroad/orfs@sha256:620c13d9…</code> image</td>
+</tr>
+<tr>
+<td>Outcome of the new runs</td>
+<td>179 <code>success</code>, 3 <code>failed</code>, 4 <code>timeout</code> (1,800 s cap)</td>
+</tr>
+<tr>
+<td>D1 v2</td>
+<td>354 successful runs: 139 designs, 18 design groups, 5 platforms. The 175 D1 v1 rows are included with identical labels.</td>
+</tr>
+<tr>
+<td>New rows (scored by E1b)</td>
+<td>179: 175 generated (<code>gen_*</code>) + 4 ORFS (ethmac and mock-alu on asap7, both groups new)</td>
+</tr>
+<tr>
+<td>Stopping rule</td>
+<td><code>d1_v2.yaml</code> complete (186/186 runs with a final status) at chunk 5. Frozen before any model was fitted to a new row.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Failures and timeouts.</strong> All of them are genuine flow outcomes. Each one is kept in the registry and excluded from regression,
+as the §0 rules require:</p>
+<ul>
+<li><code>sai_fsm</code> (small) on ihp-sg13g2 at 60% utilization: the core is too narrow for the TopMetal1 power straps (PDN-0185).</li>
+<li><code>tage_update</code> on asap7, both configs, including ORFS's default: the post-CTS equivalence check
+(<code>LEC_CHECK</code>, kepler-formal) cannot load the SRAM macros that <code>AUTO_MEMORIES</code> generates. ORFS disables LEC for
+cva6 for this reason, but not for tage_update in the pinned image.</li>
+<li><code>chi_async_bridge</code> on asap7 (both configs) and <code>sai_fsm_i3_o8_s3_s128</code> on sky130hd (both configs) reach the cap in detailed
+route.</li>
+</ul>
+<p>As a result, tage_update and chi_async_bridge contribute no rows. The planned new ORFS designs reduce to
+ethmac and mock-alu on asap7.</p>
+<p><strong>The platform × size gap is filled.</strong> Rows by synthesized standard-cell count:</p>
+<table>
+<thead>
+<tr>
+<th>Platform</th>
+<th>D1 v1: &lt; 1k / 1k–5k / &gt; 5k</th>
+<th>D1 v2: &lt; 1k / 1k–5k / &gt; 5k</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>nangate45</td>
+<td>43 / 27 / 24</td>
+<td>43 / 27 / 26</td>
+</tr>
+<tr>
+<td>asap7</td>
+<td>16 / <strong>0</strong> / 10</td>
+<td>34 / 18 / 22</td>
+</tr>
+<tr>
+<td>gf180</td>
+<td>9 / <strong>0</strong> / 10</td>
+<td>33 / 18 / 12</td>
+</tr>
+<tr>
+<td>ihp-sg13g2</td>
+<td>18 / <strong>0</strong> / 7</td>
+<td>37 / 16 / 15</td>
+</tr>
+<tr>
+<td>sky130hd</td>
+<td>7 / <strong>0</strong> / 4</td>
+<td>31 / 17 / 5</td>
+</tr>
+</tbody>
+</table>
+<h2 id="2-e1b--h1b-does-the-residual-hybrid-beat-b1-on-new-data-not-supported">2. E1b / H1b: does the residual hybrid beat B1 on new data? <strong>Not supported.</strong></h2>
+<ul>
+<li><strong>Setup:</strong> leave-one-design-group-out (LOGO) over all 354 rows at horizon <code>h_synth</code>. Each prediction comes from a model
+trained on the other groups, old and new rows alike. Only the 179 new rows are scored.</li>
+<li><strong>Uncertainty:</strong> paired group bootstrap with 2,000 replicates over the 9 design groups that have new rows.</li>
+<li><strong>Error measure:</strong> MAE of ln(seconds). An MAE of 0.54 means a typical prediction is off by a factor of about e^0.54 ≈ 1.7.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Target</th>
+<th>B1</th>
+<th>HGB</th>
+<th>Hybrid</th>
+<th>ΔMAE hybrid − B1 [95% CI]</th>
+<th>Supported?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>route wall</strong></td>
+<td>0.673</td>
+<td>0.575</td>
+<td><strong>0.537</strong></td>
+<td>−0.135 [−0.312, +0.062]</td>
+<td>no</td>
+</tr>
+<tr>
+<td><strong>total wall</strong></td>
+<td>0.565</td>
+<td>0.439</td>
+<td><strong>0.430</strong></td>
+<td>−0.135 [−0.311, +0.054]</td>
+<td>no</td>
+</tr>
+</tbody>
+</table>
+<p>Other point metrics on the new rows (route / total):</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>B1</th>
+<th>HGB</th>
+<th>Hybrid</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MdAPE</td>
+<td>74% / 63%</td>
+<td>44% / 30%</td>
+<td>39% / 28%</td>
+</tr>
+<tr>
+<td>R² (ln)</td>
+<td>0.49 / 0.46</td>
+<td>0.50 / 0.51</td>
+<td>0.54 / 0.55</td>
+</tr>
+<tr>
+<td>Underestimate rate (&lt; 80% of actual)</td>
+<td>25% / 22%</td>
+<td>30% / 22%</td>
+<td>30% / 27%</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Why the CI is wide: the groups disagree.</strong> MAE on new rows, per held-out design group:</p>
+<table>
+<thead>
+<tr>
+<th>Group (new rows)</th>
+<th>route: B1 / HGB / hybrid</th>
+<th>total: B1 / HGB / hybrid</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>gen_addtree (29)</td>
+<td>0.796 / 0.347 / <strong>0.330</strong></td>
+<td>0.709 / 0.330 / <strong>0.277</strong></td>
+</tr>
+<tr>
+<td>gen_mac (29)</td>
+<td>0.780 / 0.427 / <strong>0.416</strong></td>
+<td>0.699 / 0.307 / <strong>0.306</strong></td>
+</tr>
+<tr>
+<td>gen_mult (24)</td>
+<td>0.526 / <strong>0.358</strong> / 0.372</td>
+<td>0.452 / 0.267 / <strong>0.239</strong></td>
+</tr>
+<tr>
+<td>gen_fifo (24)</td>
+<td>0.439 / 0.346 / <strong>0.308</strong></td>
+<td>0.394 / <strong>0.233</strong> / 0.306</td>
+</tr>
+<tr>
+<td>gen_crc (24)</td>
+<td>0.620 / 0.605 / <strong>0.581</strong></td>
+<td>0.445 / <strong>0.426</strong> / 0.459</td>
+</tr>
+<tr>
+<td>gen_fsm (21)</td>
+<td>0.966 / 1.016 / <strong>0.939</strong></td>
+<td>0.797 / 0.807 / <strong>0.764</strong></td>
+</tr>
+<tr>
+<td>gen_alu (24)</td>
+<td><strong>0.612</strong> / 0.998 / 0.949</td>
+<td><strong>0.464</strong> / 0.740 / 0.781</td>
+</tr>
+<tr>
+<td>ethmac (2)</td>
+<td>0.703 / 1.168 / <strong>0.450</strong></td>
+<td>0.617 / 1.111 / <strong>0.237</strong></td>
+</tr>
+<tr>
+<td>mock_alu (2)</td>
+<td><strong>0.161</strong> / 0.722 / 0.434</td>
+<td><strong>0.135</strong> / 0.480 / 0.350</td>
+</tr>
+</tbody>
+</table>
+<p>The hybrid's average gain comes mostly from two families: addtree and mac, where B1 is off by a factor of about 2.2.
+On gen_alu the hybrid is clearly worse than B1. With 9 groups, resampling them moves the mean
+difference across 0.</p>
+<h2 id="3-secondary-endpoints-reported-not-judged">3. Secondary endpoints (reported, not judged)</h2>
+<ol>
+<li>
+<p><strong>HGB − B1 on the new rows</strong> (does better coverage remove HGB's deficit?):</p>
+<ul>
+<li>route −0.098 [−0.287, +0.122];</li>
+<li>total −0.126 [−0.283, +0.060].</li>
+<li>On D1 v1, B1 was better by +0.189 and +0.148. The sign has flipped in the point estimates, but neither
+direction is established. This fits the D1 v1 explanation (trees need platform × size coverage), but it
+does not prove it. B1 itself is also much worse on these rows (route 0.673) than in E1 (0.397), so part of the
+change is the new rows being harder for B1, not only HGB getting better.</li>
+</ul>
+</li>
+<li>
+<p><strong>All 354 rows:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Target</th>
+<th>B1</th>
+<th>HGB</th>
+<th>Hybrid</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>route</td>
+<td>0.589</td>
+<td>0.536</td>
+<td>0.453</td>
+</tr>
+<tr>
+<td>total</td>
+<td>0.502</td>
+<td>0.416</td>
+<td>0.351</td>
+</tr>
+</tbody>
+</table>
+<p>These include the D1 v1 rows that suggested the hybrid, so they are not evidence for it.</p>
+</li>
+<li>
+<p><strong>By origin:</strong></p>
+<ul>
+<li>Generated rows: n = 175. Route: B1 0.678, HGB 0.567, hybrid 0.539. Total: B1 0.570, HGB 0.431, hybrid 0.433.</li>
+<li>ORFS rows: n = 4, in 2 groups. Too few for any conclusion.</li>
+<li><strong>By platform:</strong> on route, the hybrid ≤ B1 on every platform. Leaving out nangate45's 2 new rows, route MAE ranges from 0.332 on asap7 to 0.786 on sky130hd. ihp-sg13g2 and sky130hd remain the hardest.</li>
+</ul>
+</li>
+<li>
+<p><strong>Conformal intervals on the new rows</strong> (E3 method ii, group-OOF, nominal 90%):</p>
+<table>
+<thead>
+<tr>
+<th>Target</th>
+<th>Point model</th>
+<th>Coverage [95% CI]</th>
+<th>Mean width (ln)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>route</td>
+<td>HGB</td>
+<td>87.7% [75.9, 97.1]</td>
+<td>2.28</td>
+</tr>
+<tr>
+<td>route</td>
+<td>hybrid</td>
+<td>82.1% [68.0, 93.8]</td>
+<td>2.04</td>
+</tr>
+<tr>
+<td>total</td>
+<td>HGB</td>
+<td>87.7% [75.7, 97.3]</td>
+<td>1.83</td>
+</tr>
+<tr>
+<td>total</td>
+<td>hybrid</td>
+<td>82.7% [68.6, 93.8]</td>
+<td>1.63</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Group-aware calibration still lands near the nominal 90% on new groups. Every CI contains 90%, but every point estimate is below it.</li>
+<li>The hybrid gives intervals about 10% narrower, but it covers about 5 points less. That is no free gain.</li>
+<li>In E3 on D1 v1, group-OOF HGB covered 94.3% (route) and 92.0% (total).</li>
+</ul>
+</li>
+<li>
+<p><strong>E2 repeated with the hybrid:</strong> route MAE at <code>h_place</code> minus at <code>h_synth</code>, on the new rows, is
+−0.008 [−0.097, +0.084]. Seeing the placed design does not help the hybrid either, the same as HGB in E2.</p>
+</li>
+</ol>
+<h2 id="4-what-this-means">4. What this means</h2>
+<ol>
+<li><strong>Two pre-registered tests, two &quot;not supported&quot; results, and point estimates that moved.</strong>
+<ul>
+<li>On D1 v1, B1 beat HGB.</li>
+<li>On new rows with platform × size coverage, HGB and the hybrid beat B1 in point estimate.</li>
+<li>Neither ordering is significant at 9–16 design groups.</li>
+<li>The honest statement is: <em>no runtime model has been shown to beat a two-term log-linear baseline on unseen
+design groups</em>.</li>
+</ul>
+</li>
+<li><strong>More groups, not more runs.</strong>
+<ul>
+<li>E1b scored 179 rows, but the effective sample size is 9 groups, and the per-group results disagree in sign.</li>
+<li>Adding configs of the same families will not narrow these CIs.</li>
+<li>Adding new design families will, especially real ORFS designs on several platforms. D1 v2 has 11
+real-design groups: the 9 from D1 v1 plus ethmac and mock-alu, the latter two on asap7 only.</li>
+</ul>
+</li>
+<li><strong>The transferable results stand:</strong>
+<ul>
+<li>Group-aware conformal calibration stays close to nominal on new data. Naive calibration did not, in E3.</li>
+<li>The &quot;physically sensible baseline first&quot; discipline caught a would-be false claim twice.</li>
+</ul>
+</li>
+<li><strong>Product implication.</strong>
+<ul>
+<li>The runtime predictor ships B1 as the reference prediction, with group-OOF intervals.</li>
+<li>The hybrid is the best point model in both evaluations and can be offered next to B1, labelled experimental.</li>
+<li>No accuracy claim is made beyond the numbers above.</li>
+</ul>
+</li>
+</ol>
+<h2 id="5-threats-to-validity">5. Threats to validity</h2>
+<ul>
+<li>175 of 179 scored rows are generated RTL. The test is mostly about unseen <em>generated families</em> on new
+platforms. Every generated family also has D1 v1 rows on nangate45, and those are held out with it under LOGO.</li>
+<li>9 scored groups. The two ORFS groups contribute 2 rows each.</li>
+<li>One machine type and one tool image. Absolute times don't transfer.</li>
+<li>The hybrid was proposed after seeing D1 v1. E1b controls for that by scoring only new rows, but the
+model family and its grid were still chosen with D1 v1 in view.</li>
+</ul>
+</main>
+</div>
+<footer class="foot">A static, read-only snapshot of the repository's documentation. Every number comes from a committed experiment record. The app itself (RTL upload and EDA tools) runs only locally.</footer>
+</body>
+</html>

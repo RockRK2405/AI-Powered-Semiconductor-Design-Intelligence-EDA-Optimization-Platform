@@ -1,0 +1,555 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Results on dataset D2 v1 (E5: log diagnosis) · SiliconAI</title>
+<meta name="description" content="SiliconAI: ML for EDA flow cost, PPA and failure diagnosis, tested under pre-registered protocols on real OpenROAD runs.">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top"><a class="brand" href="/index.html">SiliconAI</a><nav><ul><li><a href="/index.html">Overview</a></li><li><a href="/docs/experiments.html">Protocol</a></li><li><a href="/architecture.html">Architecture</a></li><li><a href="/decisions.html">Decisions</a></li><li><a href="https://github.com/RockRK2405/AI-Powered-Semiconductor-Design-Intelligence-EDA-Optimization-Platform" rel="noopener noreferrer">Source</a></li></ul></nav></header>
+<div class="layout">
+<aside class="side"><p class="side-h">Results</p><ul><li><a href="/docs/results_d1_v1.html">Results on dataset D1 v1 (E1–E4)</a></li><li><a href="/docs/results_d1_v2.html">Results on dataset D1 v2 (E1b)</a></li><li><a href="/docs/results_d2.html" aria-current="page">Results on dataset D2 v1 (E5: log diagnosis)</a></li><li><a href="/docs/results_rtl.html">Phase 4 results: RTL intelligence (lint gate, AST and Yosys features)</a></li><li><a href="/docs/results_ppa.html">Phase 5 results: E6, PPA from RTL features on unseen designs</a></li><li><a href="/docs/results_verification.html">Phase 6 results: E7, test prioritisation on a simulated RTL regression history (D4)</a></li><li><a href="/docs/results_timing_risk.html">Phase 7 results: E8, signoff timing risk on unseen designs</a></li><li><a href="/docs/results_decision.html">Phase 8 results: E9 (simulated scheduling) and the decision engine</a></li><li><a href="/docs/results_reproduction.html">Phase 11 results: R1 and R2 (reproduction from a fresh clone)</a></li><li><a href="/docs/results_label_quality.html">P11-09 to P11-13 results: first-run overhead in runtime labels (L1–L4)</a></li></ul><p class="side-h">Protocols and guides</p><ul><li><a href="/docs/demo.html">Demo</a></li><li><a href="/docs/deploy.html">Deployment and reproduction (Phase 11)</a></li><li><a href="/docs/experiments.html">Experiment protocols E1–E4 (pre-registered)</a></li><li><a href="/docs/rtl_features.html">RTL features (Phase 4): definitions</a></li><li><a href="/docs/app.html">The SiliconAI app (Phase 10)</a></li><li><a href="/docs/copilot.html">The SiliconAI copilot (Phase 9)</a></li></ul></aside>
+<main class="doc">
+<h1 id="results-on-dataset-d2-v1-e5-log-diagnosis">Results on dataset D2 v1 (E5: log diagnosis)</h1>
+<p>Every pre-registered number here comes from
+<a href="https://github.com/RockRK2405/AI-Powered-Semiconductor-Design-Intelligence-EDA-Optimization-Platform/blob/main/experiments/e5_3d6cb327b1ed3b5d.json" rel="noopener noreferrer"><code>experiments/e5_3d6cb327b1ed3b5d.json</code></a>. It was produced by
+<code>scripts/run_e5.py --manifest data/d2/d2_v1.manifest.json</code> on the frozen corpus D2 v1:</p>
+<ul>
+<li>content hash <code>3d6cb327b1ed3b5d</code>, frozen in git <code>50c6aca</code>;</li>
+<li>seed 0; runtime 991 s.</li>
+</ul>
+<p>The protocol (<a href="/docs/experiments.html"><code>experiments.md</code></a> §11) and the keyword baseline and gold patterns (<code>rules.py</code>) were committed before any D2 run was collected. The models were committed before the freeze. There were no deviations from the protocol.</p>
+<p>Sections 3 and 5 are <strong>post hoc</strong>: they were done after seeing the result, and they are labelled as such.</p>
+<p><strong>Summary: H5 is not supported. Both H5a and H5b fail, and the keyword baseline is significantly better.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Endpoint</th>
+<th>M-tpl (learned)</th>
+<th>Baseline</th>
+<th>Δ (M-tpl − baseline) [95% CI]</th>
+<th>Criterion</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P1 macro-F1, unseen design group (S-design)</td>
+<td>0.869</td>
+<td>B-kw 0.970</td>
+<td><strong>−0.102 [−0.126, −0.078]</strong></td>
+<td>lower bound &gt; 0: <strong>no</strong></td>
+</tr>
+<tr>
+<td>P2 macro-F1, unseen fault variant (S-variant)</td>
+<td>0.521</td>
+<td>B-kw 0.970</td>
+<td><strong>−0.450 [−0.479, −0.416]</strong></td>
+<td>lower bound &gt; 0: <strong>no</strong></td>
+</tr>
+<tr>
+<td>P3 top-3 evidence hit rate (S-design)</td>
+<td>0.372</td>
+<td>B-ev (last 3 &quot;error&quot; lines) 0.440</td>
+<td><strong>−0.067 [−0.093, −0.045]</strong></td>
+<td>lower bound &gt; 0: <strong>no</strong></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>All three CIs lie entirely <strong>below</strong> zero. The learned template model is not just &quot;not shown to be better&quot;: on this corpus it is worse than the hand-written rules and worse than the naive &quot;grep error&quot; heuristic.</li>
+<li>The model also collapses on unseen fault variants (P2). §5 shows why: it learned how far a run got, not what went wrong.</li>
+<li>The useful learned signal is anomaly detection: a run's share of templates never seen in clean runs separates failed from clean runs with AUROC 0.81 (S3a). The keyword rules cannot do that.</li>
+</ul>
+<h2 id="1-dataset">1. Dataset</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Planned and collected</td>
+<td>333 runs (<code>sweeps/d2.yaml</code>): 13 base designs, one per design group, × 26 faults in 8 classes, + 1 clean run each. The 2 slang-frontend bases skip the 9 RTL-frontend faults. Collected in chunks d2c01–d2c02 (3.3 h of flow time), one run at a time, same <code>openroad/orfs@sha256:620c13d9…</code> image and host type as D1</td>
+</tr>
+<tr>
+<td>Outcomes</td>
+<td>256 <code>failed</code>, 39 <code>timeout</code>, 38 <code>success</code></td>
+</tr>
+<tr>
+<td>Labelled (used for classification)</td>
+<td><strong>295</strong>: every faulted run that failed or timed out, labelled with its <em>injected</em> class</td>
+</tr>
+<tr>
+<td>Masked (fault did not show)</td>
+<td>25 faulted runs succeeded; excluded from classification as pre-registered</td>
+</tr>
+<tr>
+<td>Clean runs</td>
+<td>13 of 13 succeeded; used for the anomaly endpoint</td>
+</tr>
+<tr>
+<td>Development design</td>
+<td>gcd/nangate45; probed with every injector before D2; never in D2</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Class counts (labelled):</strong></p>
+<ul>
+<li>syntax_error 44, elaboration_error 42, missing_file 50, sdc_error 39;</li>
+<li>floorplan_capacity 27, routing_resources 15, out_of_memory 39, timeout 39.</li>
+</ul>
+<p><strong>Manifestation (S6).</strong> Every fault manifested on every base except these:</p>
+<table>
+<thead>
+<tr>
+<th>Fault</th>
+<th>Failed</th>
+<th>Succeeded (masked)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>floorplan_capacity / no_whitespace</td>
+<td>1</td>
+<td><strong>12</strong></td>
+</tr>
+<tr>
+<td>routing_resources / three_layers</td>
+<td>6</td>
+<td><strong>7</strong></td>
+</tr>
+<tr>
+<td>routing_resources / two_layers</td>
+<td>9</td>
+<td><strong>4</strong></td>
+</tr>
+<tr>
+<td>elaboration_error / undefined_module</td>
+<td>10</td>
+<td>1 (dynamic_node)</td>
+</tr>
+<tr>
+<td>elaboration_error / undeclared_identifier</td>
+<td>10</td>
+<td>1 (dynamic_node)</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>On the dev design, <code>no_whitespace</code> (a detailed-placement failure) and <code>three_layers</code> both failed. On the 13 bases they mostly do not. Small designs keep enough slack.</li>
+<li>routing_resources therefore has only 15 labelled runs, from 10 bases, and its per-class numbers are the least reliable.</li>
+</ul>
+<h2 id="2-primary-results-pre-registered">2. Primary results (pre-registered)</h2>
+<p><strong>P1 and P2: classification.</strong> B-kw (<code>rules.keyword_predict</code>) is applied unchanged on both splits; its rules were written once from the dev logs. M-tpl is refitted per fold, and its Drain templates are learned from the training runs only.</p>
+<p>Per-class F1:</p>
+<table>
+<thead>
+<tr>
+<th>Class</th>
+<th>n</th>
+<th>B-kw</th>
+<th>M-tpl, S-design</th>
+<th>M-tpl, S-variant</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>syntax_error</td>
+<td>44</td>
+<td>0.900</td>
+<td>0.900</td>
+<td>0.646</td>
+</tr>
+<tr>
+<td>elaboration_error</td>
+<td>42</td>
+<td>0.937</td>
+<td>0.937</td>
+<td>0.709</td>
+</tr>
+<tr>
+<td>missing_file</td>
+<td>50</td>
+<td>0.925</td>
+<td>0.779</td>
+<td>0.389</td>
+</tr>
+<tr>
+<td>sdc_error</td>
+<td>39</td>
+<td>1.000</td>
+<td>0.918</td>
+<td>0.796</td>
+</tr>
+<tr>
+<td>floorplan_capacity</td>
+<td>27</td>
+<td>1.000</td>
+<td>0.783</td>
+<td>0.625</td>
+</tr>
+<tr>
+<td>routing_resources</td>
+<td>15</td>
+<td>1.000</td>
+<td>0.968</td>
+<td>0.622</td>
+</tr>
+<tr>
+<td>out_of_memory</td>
+<td>39</td>
+<td>1.000</td>
+<td>0.854</td>
+<td><strong>0.121</strong></td>
+</tr>
+<tr>
+<td>timeout</td>
+<td>39</td>
+<td>1.000</td>
+<td>0.812</td>
+<td><strong>0.257</strong></td>
+</tr>
+<tr>
+<td><strong>macro</strong></td>
+<td>295</td>
+<td><strong>0.970</strong></td>
+<td><strong>0.869</strong></td>
+<td><strong>0.521</strong></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>
+<p><strong>B-kw's 14 errors</strong> (S2 confusion) are all on two bases. §3 shows that 7 of them come from an injector artefact.</p>
+<ul>
+<li>aes: 7 runs predicted missing_file.</li>
+<li>dynamic_node: 7 runs predicted <code>unknown</code>.</li>
+</ul>
+</li>
+<li>
+<p><strong>M-tpl, S-design.</strong> The main confusions are:</p>
+<ul>
+<li>missing_file → floorplan_capacity: 12 runs. The two cases inspected are the missing-PDN-script variant, which fails during floorplanning;</li>
+<li>timeout → out_of_memory: 8 runs;</li>
+<li>syntax_error → sdc_error or missing_file: 4 + 4 runs.</li>
+</ul>
+</li>
+<li>
+<p><strong>M-tpl, S-variant.</strong> Held-out out-of-memory variants are mostly called timeout (21 of 39) or routing_resources (12). Held-out timeout variants are mostly called out_of_memory (23 of 39).</p>
+</li>
+<li>
+<p><strong>By origin (S-design):</strong></p>
+<table>
+<thead>
+<tr>
+<th>Origin</th>
+<th>n</th>
+<th>B-kw</th>
+<th>M-tpl</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>generated</td>
+<td>169</td>
+<td>1.000</td>
+<td>0.890</td>
+</tr>
+<tr>
+<td>ORFS</td>
+<td>126</td>
+<td>0.911</td>
+<td>0.821</td>
+</tr>
+</tbody>
+</table>
+</li>
+</ul>
+<p><strong>P3: evidence lines.</strong> These are the top-3 lines a method would show an engineer. A run is a hit if one of them states the root cause (<code>rules.GOLD</code>).</p>
+<ul>
+<li>13 runs whose logs contain no gold line are excluded (all on aes and dynamic_node; see §3). That leaves n = 282.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Class</th>
+<th>M-tpl hit rate</th>
+<th>B-ev hit rate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>syntax_error</td>
+<td>1.00</td>
+<td>1.00</td>
+</tr>
+<tr>
+<td>elaboration_error</td>
+<td>0.78</td>
+<td>0.73</td>
+</tr>
+<tr>
+<td>missing_file</td>
+<td><strong>0.74</strong></td>
+<td>0.20</td>
+</tr>
+<tr>
+<td>sdc_error</td>
+<td>0.00</td>
+<td>0.00</td>
+</tr>
+<tr>
+<td>floorplan_capacity</td>
+<td>0.00</td>
+<td>0.00</td>
+</tr>
+<tr>
+<td>routing_resources</td>
+<td>0.00</td>
+<td>0.80</td>
+</tr>
+<tr>
+<td>out_of_memory</td>
+<td>0.00</td>
+<td>1.00</td>
+</tr>
+<tr>
+<td>timeout</td>
+<td>0.08</td>
+<td>0.00</td>
+</tr>
+<tr>
+<td><strong>all</strong></td>
+<td><strong>0.372</strong></td>
+<td><strong>0.440</strong></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Both methods fail on sdc_error and floorplan_capacity, where the root-cause line is followed by a Tcl traceback and make's <code>Error 1</code>/<code>Error 2</code> lines.</li>
+<li>M-tpl wins clearly only on missing_file.</li>
+<li>For reference (S4), B-kw's single triggering line is a gold line in <strong>95.4%</strong> of runs. As pre-registered, this favours B-kw, because the gold patterns and the rules share an author.</li>
+</ul>
+<h2 id="3-data-quality-findings-post-hoc-found-while-checking-b-kws-errors">3. Data-quality findings (post hoc, found while checking B-kw's errors)</h2>
+<ol>
+<li><strong>Injector artefact on aes: 7 runs carry the wrong label.</strong>
+<ul>
+<li>Seven RTL-mutating faults on aes (4 syntax, 3 elaboration) copy the mutated <code>aes_cipher_top.v</code> into the overlay directory. Its <code>`include &quot;timescale.v&quot;</code> then no longer resolves.</li>
+<li>So all 7 runs actually failed with <code>Can't open include file 'timescale.v'</code>, a missing-include failure, before reaching the injected error. B-kw and M-tpl both call them missing_file, which is arguably the <em>correct</em> diagnosis.</li>
+<li>wrong_top (which doesn't copy RTL) and missing_file/include on aes are unaffected.</li>
+<li>The dev design gcd has no relative includes, so the probe did not catch this.</li>
+<li><strong>Sensitivity</strong> (<code>scripts/exploratory_e5.py</code>, written to <code>experiments/exploratory_e5_3d6cb327b1ed3b5d.json</code>), dropping the 7 runs: P1 = 0.887 − 0.989 = <strong>−0.102 [−0.126, −0.078]</strong>, n = 288. The verdict is unchanged.</li>
+</ul>
+</li>
+<li><strong>dynamic_node uses a third synthesis frontend.</strong>
+<ul>
+<li>Its ORFS config sets <code>SYNTH_USE_SYN = 1</code>, so errors read <code>error: expected ';'</code>, <code>… is not a valid top-level module</code> and <code>[ERROR SYN-0001] Elaboration failed</code>. Neither the dev logs (yosys, slang) nor the rules contain these.</li>
+<li>B-kw returns <code>unknown</code> on all 7 of these RTL-frontend runs.</li>
+<li>This is a genuine generalisation miss for hand-written rules, the kind a learned model is supposed to catch. <strong>M-tpl does no better.</strong> It calls all 7 runs sdc_error, because the only lines it recognises in them are the Tcl traceback (<code>invoked from within</code>, <code>(procedure &quot;sv_elaborate&quot; line 2)</code>), which it learned from SDC errors. Those traceback lines are also its evidence.</li>
+<li>The GOLD patterns miss these lines too, which is why 6 of the 13 P3 exclusions are on dynamic_node. The other 7 are the aes runs above.</li>
+<li>The 2 masked dynamic_node elaboration faults are probably the same frontend behaving differently. Not investigated.</li>
+</ul>
+</li>
+</ol>
+<h2 id="4-secondary-results-pre-registered-reported-not-judged">4. Secondary results (pre-registered, reported, not judged)</h2>
+<p><strong>S1: other models.</strong> Macro-F1:</p>
+<table>
+<thead>
+<tr>
+<th>Model</th>
+<th>S-design</th>
+<th>S-variant</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>B-kw</td>
+<td>0.970</td>
+<td>0.970</td>
+</tr>
+<tr>
+<td>M-tpl (LogReg)</td>
+<td>0.869</td>
+<td>0.521</td>
+</tr>
+<tr>
+<td>M-svc (linear SVM, same features)</td>
+<td>0.918</td>
+<td>0.616</td>
+</tr>
+<tr>
+<td>M-raw (TF-IDF word n-grams)</td>
+<td>0.812</td>
+<td>0.520</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>On S-design, M-svc − M-tpl = +0.050 [+0.031, +0.073] and M-raw − M-tpl = −0.057 [−0.085, −0.028].</li>
+<li>No learned model comes within 0.05 of B-kw.</li>
+</ul>
+<p><strong>S3: anomaly and novel-class detection.</strong></p>
+<ul>
+<li>(a) Template novelty, failed vs clean, S-design: <strong>AUROC 0.811</strong>. With only 13 clean runs this is a single number, not a CI.</li>
+<li>(b) Novel class, scored by 1 − max class probability with class c held out of training: <strong>AUROC 0.614</strong>. That is weak, so a confidently wrong prediction is the usual failure mode.</li>
+</ul>
+<p><strong>S5: the 12 natural D1 failures</strong> (<code>data/d2/natural/</code>). M-tpl is trained on all 295 labelled D2 runs; B-kw is applied as is. This is a sanity check only: these logs were read before their labels were fixed.</p>
+<table>
+<thead>
+<tr>
+<th>Label</th>
+<th>n</th>
+<th>B-kw correct</th>
+<th>M-tpl correct</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>timeout</td>
+<td>7</td>
+<td>7</td>
+<td>7</td>
+</tr>
+<tr>
+<td>floorplan_capacity</td>
+<td>3</td>
+<td>3</td>
+<td>1 (both gcd/sky130hd runs → out_of_memory)</td>
+</tr>
+<tr>
+<td>novel (tage_update: ORFS's LEC cannot load its SRAMs)</td>
+<td>2</td>
+<td>B-kw says <code>unknown</code>, the right answer for a novel failure</td>
+<td>M-tpl says timeout, max probability 0.39</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>M-tpl's top-3 evidence for the natural timeouts is wire-length and placement-progress rows, never the <code>Terminated</code> line. B-kw's triggering line is the <code>Terminated</code> or <code>wait: No child processes</code> line every time.</li>
+<li>M-tpl's maximum probability on the novel runs (0.39) lies inside the range of its correct natural predictions (0.31–0.59), so a probability threshold would not have flagged them.</li>
+</ul>
+<h2 id="5-why-the-learned-model-loses-exploratory-post-hoc">5. Why the learned model loses (exploratory, post hoc)</h2>
+<p><code>scripts/exploratory_e5.py</code> (same output file) fits M-tpl on all 295 labelled runs (931 templates; the mean run has 1,280 lines) and lists the top-weighted templates per class. It also reports where the templates of that class's gold lines rank.</p>
+<ol>
+<li><strong>Masking erased the out-of-memory signal.</strong>
+<ul>
+<li>The OOM kill shows up in the log as make's <code>Error 247</code>. Drain's number masking turns it into <code>Error &lt;*&gt;</code>, the same template as every ordinary <code>Error 2</code>.</li>
+<li>The OOM gold template ranks <strong>780th of 931</strong> for its class. The top OOM templates are the global-placement progress table (<code>&lt;*&gt; | &lt;*&gt; | &lt;*&gt; | …</code>), <code>[InitialPlace] Iter …</code> and <code>elapsed time … memory = &lt;*&gt; (MB)</code>.</li>
+<li>In other words the model recognises OOM by <em>the stage the run reached when it was killed</em>.</li>
+</ul>
+</li>
+<li><strong>The model weights stage-reached and traceback lines above the error message.</strong>
+<ul>
+<li>The top timeout template is <code>Total wire length on LAYER &lt;*&gt; = &lt;*&gt; um.</code>, which means the run reached routing.</li>
+<li>The top floorplan_capacity and sdc_error templates are the generic Tcl traceback (<code>invoked from within</code>, <code>(file &lt;*&gt; line &lt;*&gt;)</code>, <code>(procedure &lt;*&gt; line &lt;*&gt;)</code>). These appear in many classes.</li>
+<li>The gold template ranks in the top 3 for 5 of 8 classes (syntax 1, elaboration 1, missing_file 1, routing 2, timeout 3), 5th for floorplan, 12th for sdc and 780th for OOM. Classification can still work when a gold template is weighted highly.</li>
+<li><strong>Evidence, however, breaks easily.</strong> It keeps the 3 highest-weighted <em>distinct lines</em>. A progress-table template has dozens of distinct lines per run (every row differs), so one such template above the gold one fills all 3 slots. That explains routing (gold rank 2) at a 0.00 hit rate.</li>
+</ul>
+</li>
+<li><strong>The shortcut breaks on unseen variants.</strong>
+<ul>
+<li>Out-of-memory and timeout variants differ only in how much memory or time they get, so a held-out variant stops at a different stage than the training variants. That explains OOM F1 0.12 and timeout 0.26 under S-variant.</li>
+<li>For RTL-frontend classes, the variants differ in which message is printed. A held-out variant's message has no learned template at all.</li>
+</ul>
+</li>
+<li><strong>Every D2 class has a near-unique literal message.</strong>
+<ul>
+<li>A one-line regex per class captures it. A bag of ~1,000 templates dilutes it among progress and traceback lines that are far more frequent.</li>
+<li>So the corpus favours keyword rules by construction. That is a property of injected faults: real failures are messier (threat 1 in §11).</li>
+</ul>
+</li>
+</ol>
+<h2 id="6-what-this-changes-proposals-only-any-new-test-needs-its-own-pre-registration">6. What this changes (proposals only; any new test needs its own pre-registration)</h2>
+<ul>
+<li><strong>Product:</strong> diagnosis should be <strong>rules first</strong>, with every prediction backed by its triggering line (95% gold hit rate on D2). Learned scoring is used only where the rules say <code>unknown</code>:
+<ul>
+<li>template novelty, AUROC 0.81, to flag that a run looks abnormal;</li>
+<li>nearest past runs, to suggest what it resembles.</li>
+<li>On D2 the rules failed only on an unseen frontend, where the learned classifier failed too (§3). So the fallback should <em>flag</em> a run as unfamiliar, not guess a class for it. Whether novelty scoring flags those particular runs was not measured.</li>
+</ul>
+</li>
+<li><strong>Model fixes, each a pre-registered hypothesis for a D2 v2, not something to tune on D2 v1:</strong>
+<ul>
+<li>mask only measurements, keeping exit codes and message IDs (<code>Error 247</code>, <code>GPL-0301</code>);</li>
+<li>build features and evidence only from lines of error or warning severity, plus make/kill lines;</li>
+<li>drop the stage-progress templates, or represent stage-reached explicitly as a feature;</li>
+<li>rank evidence by template rarity in clean runs instead of by class coefficient.</li>
+</ul>
+</li>
+<li><strong>Corpus fixes:</strong>
+<ul>
+<li>put the original source directory on the include path of RTL overlays (the aes artefact);</li>
+<li>add SYN-frontend bases, since ORFS is moving designs to it;</li>
+<li>drop or rescale <code>no_whitespace</code> and <code>three_layers</code>, which mostly do not manifest.</li>
+</ul>
+</li>
+<li><strong>Rules fix:</strong> add the SYN-frontend messages to B-kw and GOLD. This is a new rules version, to be judged on new data only.</li>
+</ul>
+<h2 id="7-limitations">7. Limitations</h2>
+<ul>
+<li>The corpus has 13 design groups, one tool image and one host type, and its faults are injected. Injected faults are cleaner than real failures, which favours keyword rules.</li>
+<li>7 labels are wrong (§3). The sensitivity check shows the verdict does not depend on them.</li>
+<li>The slang frontend prints one identical line for every RTL fault, so 2 bases cover only 17 of the 26 faults.</li>
+<li>The keyword rules were written by the same author as the gold patterns (S4), and from a dev design on the same tool image.</li>
+<li>S5 has 12 runs and its labels were fixed after reading the logs.</li>
+</ul>
+<h2 id="8-follow-up-after-e5-rules-first-triage-post-hoc-2026-11-29">8. Follow-up after E5: rules-first triage (post hoc, 2026-11-29)</h2>
+<p>These follow-ups put §6's product proposal into practice. They are <strong>not</strong> new evidence: the design was chosen after seeing E5, and it is checked on the same D2 v1 corpus.</p>
+<ul>
+<li>
+<p><strong>Triage</strong> (<code>log_intelligence/triage.py</code>, the dashboard's &quot;Diagnose a failed run&quot; tab):</p>
+<ul>
+<li>If a keyword rule matches, its class is the verdict and its trigger line is the evidence.</li>
+<li>Otherwise the run's template novelty is compared with the largest leave-one-out novelty of the reference clean runs, which come from <em>other</em> design groups. Above that threshold the verdict is <code>unfamiliar</code>, with the last unseen non-wrapper lines as evidence. Below it the verdict is <code>unknown</code>.</li>
+<li>Nothing guesses a class.</li>
+</ul>
+</li>
+<li>
+<p><strong>Check on D2 v1</strong> (<code>scripts/exploratory_triage.py</code> → <code>experiments/exploratory_triage_3d6cb327b1ed3b5d.json</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Runs</th>
+<th>Verdicts</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>295 labelled failures</td>
+<td>288 named by a rule (281 match the injected label; the other 7 are the aes artefact runs, called missing_file, which is what actually happened); the <strong>7 rule misses (dynamic_node, SYN frontend) are all <code>unfamiliar</code></strong> (novelty 0.28–0.46 vs threshold 0.074); 0 end as <code>unknown</code></td>
+</tr>
+<tr>
+<td>13 clean runs</td>
+<td>12 <code>unknown</code>, <strong>1 false alarm</strong> (picorv32: novelty 0.073 vs 0.051; with picorv32 held out, the threshold drops, because picorv32 itself sets it for every other group)</td>
+</tr>
+<tr>
+<td>12 natural D1 failures</td>
+<td>10 named by a rule, all 10 correct; of the 2 novel tage_update failures, 1 is <code>unfamiliar</code> (0.085 vs 0.073) and 1 is <code>unknown</code> (0.049)</td>
+</tr>
+</tbody>
+</table>
+</li>
+<li>
+<p><strong>Evidence lines.</strong> The first version used the last unseen lines as evidence for <code>unfamiliar</code> runs. On the dynamic_node runs those were make and Tcl-traceback wrappers. After skipping those wrappers and preferring lines that mention an error, they show the compiler error itself, e.g. <code>dynamic_node.pickle.v:6109:40: error: expected ';'</code>. That rule was chosen by looking at these runs, so it is not validated.</p>
+</li>
+<li>
+<p><strong>What this does and doesn't show.</strong></p>
+<ul>
+<li>The threshold rests on 12–13 reference runs and is set by one of them (picorv32).</li>
+<li>Neither the false-alarm rate nor the miss rate on genuinely new failures can be estimated from this.</li>
+<li>Testing it needs a pre-registered check on new design groups (TODO P3-17).</li>
+</ul>
+</li>
+<li>
+<p><strong>The aes include artefact is fixed for future corpora</strong> (P3-11). A mutated bundled top file now adds its original directory to <code>VERILOG_INCLUDE_DIRS</code>. The re-probe (<code>data/d2/probe/p3_11_aes_include.*</code>) shows all 8 RTL-mutating faults on aes failing with their injected class.</p>
+</li>
+</ul>
+</main>
+</div>
+<footer class="foot">A static, read-only snapshot of the repository's documentation. Every number comes from a committed experiment record. The app itself (RTL upload and EDA tools) runs only locally.</footer>
+</body>
+</html>

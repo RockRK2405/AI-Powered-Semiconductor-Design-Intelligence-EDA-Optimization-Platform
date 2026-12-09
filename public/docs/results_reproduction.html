@@ -1,0 +1,637 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phase 11 results: R1 and R2 (reproduction from a fresh clone) · SiliconAI</title>
+<meta name="description" content="SiliconAI: ML for EDA flow cost, PPA and failure diagnosis, tested under pre-registered protocols on real OpenROAD runs.">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top"><a class="brand" href="/index.html">SiliconAI</a><nav><ul><li><a href="/index.html">Overview</a></li><li><a href="/docs/experiments.html">Protocol</a></li><li><a href="/architecture.html">Architecture</a></li><li><a href="/decisions.html">Decisions</a></li><li><a href="https://github.com/RockRK2405/AI-Powered-Semiconductor-Design-Intelligence-EDA-Optimization-Platform" rel="noopener noreferrer">Source</a></li></ul></nav></header>
+<div class="layout">
+<aside class="side"><p class="side-h">Results</p><ul><li><a href="/docs/results_d1_v1.html">Results on dataset D1 v1 (E1–E4)</a></li><li><a href="/docs/results_d1_v2.html">Results on dataset D1 v2 (E1b)</a></li><li><a href="/docs/results_d2.html">Results on dataset D2 v1 (E5: log diagnosis)</a></li><li><a href="/docs/results_rtl.html">Phase 4 results: RTL intelligence (lint gate, AST and Yosys features)</a></li><li><a href="/docs/results_ppa.html">Phase 5 results: E6, PPA from RTL features on unseen designs</a></li><li><a href="/docs/results_verification.html">Phase 6 results: E7, test prioritisation on a simulated RTL regression history (D4)</a></li><li><a href="/docs/results_timing_risk.html">Phase 7 results: E8, signoff timing risk on unseen designs</a></li><li><a href="/docs/results_decision.html">Phase 8 results: E9 (simulated scheduling) and the decision engine</a></li><li><a href="/docs/results_reproduction.html" aria-current="page">Phase 11 results: R1 and R2 (reproduction from a fresh clone)</a></li><li><a href="/docs/results_label_quality.html">P11-09 to P11-13 results: first-run overhead in runtime labels (L1–L4)</a></li></ul><p class="side-h">Protocols and guides</p><ul><li><a href="/docs/demo.html">Demo</a></li><li><a href="/docs/deploy.html">Deployment and reproduction (Phase 11)</a></li><li><a href="/docs/experiments.html">Experiment protocols E1–E4 (pre-registered)</a></li><li><a href="/docs/rtl_features.html">RTL features (Phase 4): definitions</a></li><li><a href="/docs/app.html">The SiliconAI app (Phase 10)</a></li><li><a href="/docs/copilot.html">The SiliconAI copilot (Phase 9)</a></li></ul></aside>
+<main class="doc">
+<h1 id="phase-11-results-r1-and-r2-reproduction-from-a-fresh-clone">Phase 11 results: R1 and R2 (reproduction from a fresh clone)</h1>
+<p><strong>Protocol:</strong> <code>docs/experiments.md</code> §17, committed as <code>ee101fd</code> before any reproduction run.</p>
+<p><strong>Code:</strong> the tooling (<code>scripts/reproduce.py</code>, <code>scripts/reproduce_mini_d1.sh</code>, the <code>Dockerfile</code>
+and <code>requirements.lock</code>) was committed as <code>4fa4c4e</code> before any run. Both checks ran on a fresh
+<code>git clone</code> at that commit.</p>
+<p><strong>Records</strong> (<code>experiments/reproduction/</code>):</p>
+<ul>
+<li>R1 summaries, one per container invocation: <code>r1_a_e1-e4.json</code>, <code>r1_b_e1b-e5-e7-e9.json</code> and
+<code>r1_c_e6.json</code>. Each contains the environment and every close, different or structural leaf
+(none).</li>
+<li>R2: <code>r2_comparison.json</code> (criteria 1–3, per run and per step), <code>r2_mini_d1.manifest.json</code>, and
+<code>r2_e1_76b384795844e1c2.json</code> (the E1 record on the mini dataset, criterion 4).</li>
+<li><code>known_differences.json</code>, used by CI only (below).</li>
+</ul>
+<p><strong>Status:</strong> complete. Both checks passed.</p>
+<h2 id="summary">Summary</h2>
+<table>
+<thead>
+<tr>
+<th>Check</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>R1</strong>: do the 10 primary records regenerate from a fresh clone, in the image?</td>
+<td><strong>Pass:</strong> all 10 records regenerated with every value identical: 19,057 values, none close, none different</td>
+</tr>
+<tr>
+<td><strong>R2.1</strong>: are the non-timing ORFS metrics of 6 regenerated D1 runs identical?</td>
+<td><strong>Pass:</strong> 0 differences in 5,302 metric values compared, across 6 runs and their 11 D1 reference runs</td>
+</tr>
+<tr>
+<td><strong>R2.2</strong>: runtime labels, median |ln(new / D1)| over steps ≥ 0.5 s, ≤ 0.10</td>
+<td><strong>Pass:</strong> 0.060 (49 steps)</td>
+</tr>
+<tr>
+<td><strong>R2.3</strong>: memory labels, the same statistic, ≤ 0.05</td>
+<td><strong>Pass:</strong> 0.0047</td>
+</tr>
+<tr>
+<td><strong>R2.4</strong>: does the pipeline freeze the dataset and run E1?</td>
+<td><strong>Pass:</strong> 6 rows, 658 columns, hash <code>76b384795844e1c2</code>; E1 completed in 231 s</td>
+</tr>
+<tr>
+<td>Additional, not pre-registered: E7, E8 and E9 on GitHub's machines (CI)</td>
+<td>Identical on all 5 AVX-512 CPU models seen. On an AVX2-only CPU (AMD EPYC 7763), one E8 value (a secondary PR-AUC) differs by a relative 7.8e-6; no verdict changes</td>
+</tr>
+</tbody>
+</table>
+<p><strong>What this establishes:</strong></p>
+<ul>
+<li>Every number the repository reports is a deterministic function of the committed code, the
+frozen data and the locked packages on this VM type.</li>
+<li>Python 3.12 (the image) instead of 3.13 (development) changed no value.</li>
+<li>With the ORFS image pinned by digest, the flow's results for these six configurations were
+identical six days apart.</li>
+<li>Runtime labels moved by about 6% across days (median), twice the within-day noise but within the
+pre-registered limit.</li>
+</ul>
+<h2 id="r1-the-experiment-records">R1: the experiment records</h2>
+<h3 id="environment">Environment</h3>
+<ul>
+<li><strong>Clone:</strong> <code>git clone</code> of the pushed branch at <code>4fa4c4e</code>, in an empty directory.</li>
+<li><strong>Image:</strong> <code>siliconai:r1</code>, built with <code>--no-cache</code> from the clone's <code>Dockerfile</code>:
+<ul>
+<li>Ubuntu 24.04 pinned by digest, Python 3.12.3;</li>
+<li>numpy 2.5.3, scipy 1.18.1, scikit-learn 1.9.1, pandas 3.0.5, pyarrow 26.0.1, shap 0.54.1,
+pyslang 12.2.0 (from <code>requirements.lock</code>).</li>
+</ul>
+</li>
+<li><strong>Run:</strong> the clone mounted at <code>/work</code>, with <code>PYTHONPATH=/work/src</code>, as the image's non-root user.
+Each summary records that the package was imported from <code>/work/src/siliconai</code>.</li>
+<li><strong>Machine:</strong> the same VM type as the original runs (4 vCPU, Linux 6.18).</li>
+</ul>
+<h3 id="records">Records</h3>
+<p><code>scripts/reproduce.py</code> ran each experiment's original command once, then compared the new record
+with the committed one, leaf by leaf (<code>git_sha</code>, <code>finished_at</code>, <code>runtime_s</code> and <code>elapsed_s</code> are
+ignored).</p>
+<table>
+<thead>
+<tr>
+<th>Record</th>
+<th>Values compared</th>
+<th>Identical</th>
+<th>Close</th>
+<th>Different</th>
+<th>Structural</th>
+<th>Verdict</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>E1 (<code>e1_ee0aebdd56278380</code>)</td>
+<td>361</td>
+<td>361</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>pass</td>
+</tr>
+<tr>
+<td>E2 (<code>e2_ee0aebdd56278380</code>)</td>
+<td>61</td>
+<td>61</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>pass</td>
+</tr>
+<tr>
+<td>E3 (<code>e3_ee0aebdd56278380</code>)</td>
+<td>80</td>
+<td>80</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>pass</td>
+</tr>
+<tr>
+<td>E4 (<code>e4_ee0aebdd56278380</code>)</td>
+<td>32</td>
+<td>32</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>pass</td>
+</tr>
+<tr>
+<td>E1b (<code>e1b_3f601a94fdbaf60d</code>)</td>
+<td>241</td>
+<td>241</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>pass</td>
+</tr>
+<tr>
+<td>E5 (<code>e5_3d6cb327b1ed3b5d</code>)</td>
+<td>303</td>
+<td>303</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>pass</td>
+</tr>
+<tr>
+<td>E6 (<code>e6_3f601a94fdbaf60d_d3dae5ee31e05ced</code>)</td>
+<td>2,009</td>
+<td>2,009</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>pass</td>
+</tr>
+<tr>
+<td>E7 (<code>e7_5ea1a470fdf65ac2</code>)</td>
+<td>6,485</td>
+<td>6,485</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>pass</td>
+</tr>
+<tr>
+<td>E8 (<code>e8_3f601a94fdbaf60d_4f335cdcc476bb58</code>)</td>
+<td>4,731</td>
+<td>4,731</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>pass</td>
+</tr>
+<tr>
+<td>E9 (<code>e9_3f601a94fdbaf60d_4f335cdcc476bb58</code>)</td>
+<td>4,754</td>
+<td>4,754</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>pass</td>
+</tr>
+</tbody>
+</table>
+<p>&quot;Identical&quot; means within a relative 1e-9 (absolute 1e-12); &quot;close&quot; means within 1e-6. Every
+hypothesis verdict is one of the values compared, so no verdict changed.</p>
+<h3 id="wall-time-descriptive">Wall time (descriptive)</h3>
+<table>
+<thead>
+<tr>
+<th>Experiment</th>
+<th>Original</th>
+<th>Fresh clone, in the image</th>
+<th>Ratio</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>E1</td>
+<td>2,092 s</td>
+<td>2,483 s</td>
+<td>1.19</td>
+</tr>
+<tr>
+<td>E2</td>
+<td>2,932 s</td>
+<td>3,397 s</td>
+<td>1.16</td>
+</tr>
+<tr>
+<td>E3</td>
+<td>587 s</td>
+<td>701 s</td>
+<td>1.19</td>
+</tr>
+<tr>
+<td>E4</td>
+<td>0.3 s</td>
+<td>0.3 s</td>
+<td>—</td>
+</tr>
+<tr>
+<td>E1b</td>
+<td>1,699 s</td>
+<td>2,095 s</td>
+<td>1.23</td>
+</tr>
+<tr>
+<td>E5</td>
+<td>991 s</td>
+<td>1,125 s</td>
+<td>1.13</td>
+</tr>
+<tr>
+<td>E6</td>
+<td>2,713 s</td>
+<td>3,603 s</td>
+<td>1.33</td>
+</tr>
+<tr>
+<td>E7</td>
+<td>29.3 s</td>
+<td>25.9 s</td>
+<td>0.88</td>
+</tr>
+<tr>
+<td>E8</td>
+<td>3.6 s</td>
+<td>4.7 s</td>
+<td>1.31</td>
+</tr>
+<tr>
+<td>E9</td>
+<td>5.0 s</td>
+<td>6.9 s</td>
+<td>1.38</td>
+</tr>
+</tbody>
+</table>
+<p>The long experiments took 13–33% longer than originally. The cause was not isolated: it could
+be the container, Python 3.12 instead of 3.13, other work on the machine during the run, or the
+VM instance. The machine was not kept idle during R1. In particular:</p>
+<ul>
+<li>during E1b and E6, a diagnostic E8 run (below) shared it for about four minutes each;</li>
+<li>during E6, the demo's dashboard used two cores for several minutes, and the unit tests ran
+once (102 s).</li>
+</ul>
+<h3 id="how-the-runs-were-grouped">How the runs were grouped</h3>
+<p>The protocol lists 10 records from 7 commands. They ran as three container invocations:</p>
+<ul>
+<li><strong>A:</strong> E1–E4 (one command, as originally);</li>
+<li><strong>B:</strong> E1b, E5, E7, E8, E9;</li>
+<li><strong>C:</strong> E6.</li>
+</ul>
+<p>The grouping only follows the Docker daemon, which this sandbox stops after two hours. Each
+command still ran once, in its own process, and was compared on its own.</p>
+<h2 id="r2-regenerating-d1-runs">R2: regenerating D1 runs</h2>
+<h3 id="environment-1">Environment</h3>
+<ul>
+<li><strong>Clone:</strong> a second fresh clone at <code>4fa4c4e</code>.</li>
+<li><strong>Host:</strong> Python 3.12.3 with <code>requirements.lock</code> and the clone installed; Docker 29.9.3; the ORFS
+image <code>openroad/orfs@sha256:620c13d9…</code>, as in D1.</li>
+<li><strong>Command:</strong> <code>scripts/reproduce_mini_d1.sh</code> (8 min 40 s in total). The six runs ran one at a time
+on 2026-11-30, with nothing else running on the machine. The D1 reference runs are from
+2026-11-24.</li>
+</ul>
+<h3 id="results-per-run">Results per run</h3>
+<table>
+<thead>
+<tr>
+<th>Run</th>
+<th>D1 reference runs</th>
+<th>Metric values compared</th>
+<th>Differences</th>
+<th>Steps timed</th>
+<th>Whole-flow wall time, new / D1</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>gcd</code> nangate45</td>
+<td>3</td>
+<td>1,410</td>
+<td>0</td>
+<td>8</td>
+<td>1.09</td>
+</tr>
+<tr>
+<td><code>gcd</code> sky130hd</td>
+<td>2</td>
+<td>978</td>
+<td>0</td>
+<td>9</td>
+<td>1.06</td>
+</tr>
+<tr>
+<td><code>spi</code> ihp-sg13g2</td>
+<td>2</td>
+<td>1,004</td>
+<td>0</td>
+<td>5</td>
+<td>1.06</td>
+</tr>
+<tr>
+<td><code>uart</code> asap7</td>
+<td>2</td>
+<td>974</td>
+<td>0</td>
+<td>12</td>
+<td>1.10</td>
+</tr>
+<tr>
+<td>generated <code>mult</code> (w8) nangate45</td>
+<td>1</td>
+<td>468</td>
+<td>0</td>
+<td>7</td>
+<td>1.08</td>
+</tr>
+<tr>
+<td>generated <code>addtree</code> (8 × 8) nangate45</td>
+<td>1</td>
+<td>468</td>
+<td>0</td>
+<td>8</td>
+<td><strong>2.03</strong></td>
+</tr>
+</tbody>
+</table>
+<p>&quot;Metric values compared&quot; counts each non-timing ORFS metric of each step, once per reference run.
+Timing and memory metrics are those whose name matches <code>runtime</code>, <code>_s</code> at the end, <code>elapsed</code>,
+<code>cpu</code> or <code>memory</code>.</p>
+<h3 id="timing-labels">Timing labels</h3>
+<ul>
+<li>
+<p><strong>Steps:</strong> a step is timed if it lasted ≥ 0.5 s in the new run and in every reference run. There
+are 49 such steps.</p>
+</li>
+<li>
+<p><strong>Wall time:</strong></p>
+<ul>
+<li>median |ln ratio| 0.060 (criterion ≤ 0.10);</li>
+<li>signed median +0.051: the new runs were about 5% slower, and 80% of the steps were slower;</li>
+<li>quartiles of the signed ln ratio: +0.013, +0.051, +0.120.</li>
+</ul>
+</li>
+<li>
+<p><strong>Peak memory:</strong> median |ln ratio| 0.0047 (criterion ≤ 0.05), signed median −0.003, largest
+|ln ratio| 0.035.</p>
+</li>
+<li>
+<p><strong>Against the pre-registered expectations:</strong></p>
+<ul>
+<li>within-day repeats in D1 had medians of 0.026–0.034;</li>
+<li>the only earlier cross-day pair (<code>gcd</code> on asap7) had 0.105.</li>
+</ul>
+<p>So cross-day drift is about twice the within-day noise, and below the limit.</p>
+</li>
+</ul>
+<h3 id="the-largest-deviation-a-first-run-overhead-exploratory">The largest deviation: a first-run overhead (exploratory)</h3>
+<ul>
+<li>
+<p><strong>The run:</strong> <code>addtree</code> took 2.03 times its D1 wall time: 32.8 s instead of 16.2 s.</p>
+</li>
+<li>
+<p><strong>Where the extra time went:</strong> steps that take 0.1–0.5 s in D1:</p>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>D1</th>
+<th>New</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>write_binary_libs</code></td>
+<td>0.08 s</td>
+<td>7.51 s</td>
+</tr>
+<tr>
+<td><code>6_1_merge</code></td>
+<td>0.19 s</td>
+<td>3.57 s</td>
+</tr>
+<tr>
+<td><code>1_2_yosys</code></td>
+<td>0.53 s</td>
+<td>2.68 s (the largest step deviation, ln +1.62)</td>
+</tr>
+<tr>
+<td><code>4_rsz_lec</code></td>
+<td>0.13 s</td>
+<td>1.69 s</td>
+</tr>
+</tbody>
+</table>
+</li>
+<li>
+<p><strong>Context:</strong> it was the first ORFS run after the Docker daemon started. The later nangate45 runs
+of the same sweep took 0.08 s for <code>write_binary_libs</code>.</p>
+</li>
+<li>
+<p><strong>The same effect in D1:</strong> <code>write_binary_libs</code> has a median of 0.08 s on every platform in D1,
+but takes 6.8–10.0 s in three runs (<code>gcd</code> and <code>aes</code> on asap7, <code>sai_mac</code> on ihp-sg13g2).</p>
+</li>
+<li>
+<p><strong>Likely cause (not tested):</strong> a cold file cache. If so, a few D1 runtime labels include several
+seconds of overhead that is not a property of the design. For a 16 s flow, that doubles the
+label. TODO P11-09 tracks it.</p>
+</li>
+</ul>
+<h3 id="mini-dataset-against-d1-v1-exploratory">Mini dataset against D1 v1 (exploratory)</h3>
+<p>The frozen mini dataset was compared, column by column, with the D1 v1 rows of the same six runs:</p>
+<ul>
+<li>All 610 shared non-timing columns are identical in every row: 3,660 values.</li>
+<li>The 47 timing columns differ, as expected.</li>
+<li>D1 v1 has one more column, <code>plat__gf180</code>: a platform indicator that is 0 for these rows, and
+absent because the mini dataset has no gf180 run.</li>
+</ul>
+<h2 id="additional-evidence-e7-e8-and-e9-on-other-machines-not-pre-registered">Additional evidence: E7, E8 and E9 on other machines (not pre-registered)</h2>
+<p>CI rebuilds the image on GitHub's runners and re-runs E7, E8 and E9 inside it on every push
+(<code>.github/workflows/ci.yml</code>, job <code>image</code>). Runners vary in CPU.</p>
+<table>
+<thead>
+<tr>
+<th>CI run</th>
+<th>Commit</th>
+<th>Runner CPU</th>
+<th>E7</th>
+<th>E8</th>
+<th>E9</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>58</td>
+<td><code>25ca395</code></td>
+<td>not recorded</td>
+<td>identical</td>
+<td>identical</td>
+<td>identical</td>
+</tr>
+<tr>
+<td>59</td>
+<td><code>2de6036</code></td>
+<td>not recorded</td>
+<td>identical</td>
+<td>identical</td>
+<td>identical</td>
+</tr>
+<tr>
+<td>60</td>
+<td><code>8ed99c9</code></td>
+<td>not recorded</td>
+<td>identical</td>
+<td><strong>2 values different</strong></td>
+<td>identical</td>
+</tr>
+<tr>
+<td>61</td>
+<td><code>640cc4c</code></td>
+<td>AMD EPYC 9V74 (OpenBLAS kernel SkylakeX)</td>
+<td>identical</td>
+<td>identical</td>
+<td>identical</td>
+</tr>
+<tr>
+<td>62</td>
+<td><code>8c386fe</code></td>
+<td>Intel Xeon 6973P-C (SkylakeX)</td>
+<td>identical</td>
+<td>identical</td>
+<td>identical</td>
+</tr>
+<tr>
+<td>63</td>
+<td><code>c2a9553</code></td>
+<td>AMD EPYC 9V74 (SkylakeX)</td>
+<td>identical</td>
+<td>identical</td>
+<td>identical</td>
+</tr>
+<tr>
+<td>64–74</td>
+<td>(P11-09 commits)</td>
+<td>Intel Xeon 6975P-C (5 runs), Platinum 8370C (1), AMD EPYC 9V74 (2), 9V45 (1)</td>
+<td>identical</td>
+<td>identical</td>
+<td>identical</td>
+</tr>
+<tr>
+<td>67, 70</td>
+<td><code>5946a43</code>, <code>7af5769</code></td>
+<td><strong>AMD EPYC 7763</strong> (Zen 3, no AVX-512; OpenBLAS kernel Haswell)</td>
+<td>identical</td>
+<td><strong>2 values different</strong></td>
+<td>identical</td>
+</tr>
+</tbody>
+</table>
+<h3 id="diagnosis-of-run-60">Diagnosis of run 60</h3>
+<ul>
+<li>
+<p><strong>The code and data had not changed</strong> since runs 58 and 59. Run 60 only reported counts, so
+from run 61 on, the script prints each differing value and records the CPU model and the
+kernel OpenBLAS selected.</p>
+</li>
+<li>
+<p><strong>A difference of the same kind was reproduced locally</strong> by forcing OpenBLAS's kernel
+(<code>OPENBLAS_CORETYPE</code>) in the same image:</p>
+<table>
+<thead>
+<tr>
+<th>Kernel forced</th>
+<th>E8</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>none (this VM: SkylakeX, AVX-512)</td>
+<td>identical</td>
+</tr>
+<tr>
+<td>Haswell, Zen or Sandybridge (CPUs without AVX-512)</td>
+<td>2 values different</td>
+</tr>
+<tr>
+<td>numpy's AVX-512 code paths disabled, OpenBLAS unchanged</td>
+<td>identical</td>
+</tr>
+</tbody>
+</table>
+<p>Under all three non-AVX-512 kernels, E7 and E9 stay identical.</p>
+</li>
+<li>
+<p><strong>What differs:</strong> one number, stored twice in the record (<code>H8b.metrics.LRb.pr_auc</code> and
+<code>progressive.floorplan.LR.pr_auc</code>). It is the PR-AUC of the after-floorplan logistic model:</p>
+<table>
+<thead>
+<tr>
+<th>Where</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AVX-512 CPUs (the committed value; 5 CPU models in CI)</td>
+<td>0.9571664</td>
+</tr>
+<tr>
+<td>AMD EPYC 7763 runners, AVX2 only (CI runs 67 and 70)</td>
+<td>0.9571589</td>
+</tr>
+<tr>
+<td>non-AVX-512 OpenBLAS kernels forced on this AVX-512 Xeon (emulation)</td>
+<td>0.9571792</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Correction (2026-12-01):</strong> this section first said the emulation reproduced run 60. It
+reproduced the kind of difference, not the value: a real AVX2-only CPU gives a third value.
+Probably other CPU-dependent code paths still used AVX-512 under emulation. Run 60's value was
+not recorded.</li>
+<li>The values differ by at most a relative 1.3e-5.</li>
+<li><code>docs/results_timing_risk.md</code> reports it as 0.96 either way.</li>
+<li>No verdict changes.</li>
+<li>PR-AUC depends only on the order of the scores, so this fits two near-tied scores swapping
+order under a last-bit difference. Not verified.</li>
+</ul>
+</li>
+<li>
+<p><strong>What CI does now:</strong> for these two leaves, it accepts exactly the two documented values,
+listed with their sources in <code>experiments/reproduction/known_differences.json</code>. Any other value
+or leaf still fails, and the log prints it, so a new CPU family shows up as a named difference. R1 is not affected: it is pre-registered for the same VM type and uses no alternatives
+(change log in <code>docs/experiments.md</code>).</p>
+</li>
+</ul>
+<p><strong>The lessons:</strong></p>
+<ul>
+<li>&quot;Bit-identical&quot; holds for a given CPU family, not across machines.</li>
+<li>A record should carry the CPU and kernel it was produced with. From now on the reproduction
+summaries do.</li>
+<li>Emulating a CPU by forcing a library's kernel is not the same as running on that CPU.</li>
+</ul>
+<h2 id="limits">Limits</h2>
+<ul>
+<li><strong>E1–E6 were reproduced on the same VM type only.</strong> A different CPU kernel can change
+floating-point results, as it does for one E8 value. Only E7–E9 have run elsewhere (TODO
+P11-07).</li>
+<li><strong>R2 regenerated 6 of D1's 354 runs</strong>, all with the default configuration. Configuration sweeps
+and the larger designs (<code>aes</code>, <code>ibex</code>, <code>jpeg</code>) were not re-run.</li>
+<li><strong>Wall-time labels depend on the machine and its state.</strong> R2 was measured on the same VM type;
+another machine would shift every label.</li>
+<li><strong>&quot;Reproducible&quot; here means a deterministic recomputation, not a validation.</strong> Re-running a
+flawed analysis gives the same flawed numbers; the experiments' own limitations still apply.</li>
+</ul>
+</main>
+</div>
+<footer class="foot">A static, read-only snapshot of the repository's documentation. Every number comes from a committed experiment record. The app itself (RTL upload and EDA tools) runs only locally.</footer>
+</body>
+</html>

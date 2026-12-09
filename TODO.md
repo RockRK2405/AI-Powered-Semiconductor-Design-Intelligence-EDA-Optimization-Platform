@@ -137,7 +137,7 @@ Each item is specific and independently checkable. IDs are stable.
 - [x] P9-02 Gold question set (44, generated from committed data), with a test that it is answerable from the tools.
 - [x] P9-03 E10 pre-registered (`docs/experiments.md` §16); runner with a spend guard (`scripts/run_e10.py`).
 - [x] P9-04 CLI `siliconai ask`; `copilot` extra; `docs/copilot.md`; ADR-023.
-- [ ] P9-05 **Run E10** (needs Anthropic credentials and an approved budget; estimated $5–10 per full run).
+- [ ] P9-05 **Run E10** (needs Anthropic credentials and an approved budget; estimated $5–10 per full run). **Deferred (2026-12-09):** you decided not to pay for API calls for now.
 - [ ] P9-06 A semantic check in the verifier: does the cited fact's label match the sentence's claim (e.g. "route time" cites a route fact)?
 - [ ] P9-07 A triage tool (rules-first diagnosis of a D2 or natural failure), with its log lines as data and prompt-injection tests.
 - [ ] P9-08 Prompt caching for the stable system prompt and tool list (verify `cache_read_input_tokens` once runs are approved).
@@ -203,5 +203,6 @@ Each item is specific and independently checkable. IDs are stable.
   - Down-weighting is possible with the columns, but no analysis uses it yet.
 - [x] P11-15 A public, static, read-only project site on Vercel (ADR-027, `docs/deploy.md`):
   `scripts/build_site.py` and `scripts/deploy_vercel.py`. The app itself is not deployed.
-- [ ] P11-16 Rebuild and deploy the site automatically from the default branch: Vercel's Git
-  integration, or a CI job with a `VERCEL_TOKEN` repository secret. Only after CI passes.
+- [ ] P11-16 Deploy the site from GitHub. `public/` is committed with a root `vercel.json`, so
+  importing the repository in Vercel (Add New → Project) deploys it with no settings and
+  redeploys on every push. Waiting for you to import it; then record the URL.

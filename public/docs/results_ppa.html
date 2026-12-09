@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phase 5 results: E6, PPA from RTL features on unseen designs · SiliconAI</title>
+<meta name="description" content="SiliconAI: ML for EDA flow cost, PPA and failure diagnosis, tested under pre-registered protocols on real OpenROAD runs.">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top"><a class="brand" href="/index.html">SiliconAI</a><nav><ul><li><a href="/index.html">Overview</a></li><li><a href="/docs/experiments.html">Protocol</a></li><li><a href="/architecture.html">Architecture</a></li><li><a href="/decisions.html">Decisions</a></li><li><a href="https://github.com/RockRK2405/AI-Powered-Semiconductor-Design-Intelligence-EDA-Optimization-Platform" rel="noopener noreferrer">Source</a></li></ul></nav></header>
+<div class="layout">
+<aside class="side"><p class="side-h">Results</p><ul><li><a href="/docs/results_d1_v1.html">Results on dataset D1 v1 (E1–E4)</a></li><li><a href="/docs/results_d1_v2.html">Results on dataset D1 v2 (E1b)</a></li><li><a href="/docs/results_d2.html">Results on dataset D2 v1 (E5: log diagnosis)</a></li><li><a href="/docs/results_rtl.html">Phase 4 results: RTL intelligence (lint gate, AST and Yosys features)</a></li><li><a href="/docs/results_ppa.html" aria-current="page">Phase 5 results: E6, PPA from RTL features on unseen designs</a></li><li><a href="/docs/results_verification.html">Phase 6 results: E7, test prioritisation on a simulated RTL regression history (D4)</a></li><li><a href="/docs/results_timing_risk.html">Phase 7 results: E8, signoff timing risk on unseen designs</a></li><li><a href="/docs/results_decision.html">Phase 8 results: E9 (simulated scheduling) and the decision engine</a></li><li><a href="/docs/results_reproduction.html">Phase 11 results: R1 and R2 (reproduction from a fresh clone)</a></li><li><a href="/docs/results_label_quality.html">P11-09 to P11-13 results: first-run overhead in runtime labels (L1–L4)</a></li></ul><p class="side-h">Protocols and guides</p><ul><li><a href="/docs/demo.html">Demo</a></li><li><a href="/docs/deploy.html">Deployment and reproduction (Phase 11)</a></li><li><a href="/docs/experiments.html">Experiment protocols E1–E4 (pre-registered)</a></li><li><a href="/docs/rtl_features.html">RTL features (Phase 4): definitions</a></li><li><a href="/docs/app.html">The SiliconAI app (Phase 10)</a></li><li><a href="/docs/copilot.html">The SiliconAI copilot (Phase 9)</a></li></ul></aside>
+<main class="doc">
+<h1 id="phase-5-results-e6-ppa-from-rtl-features-on-unseen-designs">Phase 5 results: E6, PPA from RTL features on unseen designs</h1>
+<p><strong>Protocol:</strong> <code>docs/experiments.md</code> §12. Committed as <code>2486213</code>, before any model was fitted. The
+code was committed as <code>3b1d37f</code> before the run.</p>
+<p><strong>Record:</strong> <code>experiments/e6_3f601a94fdbaf60d_d3dae5ee31e05ced.json</code></p>
+<ul>
+<li>Data: D1 v2 (<code>3f601a94fdbaf60d</code>) × D3 v1 (<code>d3dae5ee31e05ced</code>).</li>
+<li>Seed 0; 45 minutes on 4 CPUs.</li>
+<li>No deviations from the protocol.</li>
+</ul>
+<h2 id="summary">Summary</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>H6</strong> (hybrid beats the log-linear size baseline BL on post-synthesis area, unseen groups)</td>
+<td><strong>Not supported.</strong> ΔMAE (hybrid − BL) = −0.022 on the ln scale, 95% CI [−0.167, +0.101], 16 groups</td>
+</tr>
+<tr>
+<td>BL alone</td>
+<td>MAE 0.354 on ln(area): <strong>median absolute error 25.5%</strong>, R² 0.964 (ln scale). Inputs: Yosys generic cell count + platform</td>
+</tr>
+<tr>
+<td>Pure tree models (HGB, RF) on all features</td>
+<td><strong>Significantly worse</strong> than BL for area (HGB − BL +0.066 [+0.002, +0.177]) and cell count</td>
+</tr>
+<tr>
+<td>Remove the generic-synthesis features</td>
+<td>Area MAE 2.0–2.7× higher: Ridge/HGB 0.87/0.85 with AST only, vs 0.32/0.42 with all features</td>
+</tr>
+<tr>
+<td>Secondary: floorplan power (default activity)</td>
+<td>The one target where learned models beat BL: HGB − BL −0.238 [−0.474, −0.022]. Not judged; see §4</td>
+</tr>
+<tr>
+<td>Secondary: floorplan fmax</td>
+<td>Nothing beats BL (MAE 0.31). Even the platform median is only 0.12 worse</td>
+</tr>
+</tbody>
+</table>
+<p><strong>What this means:</strong> for an unseen design, the best area estimate here is a two-term model: how
+many cells a quick technology-independent Yosys synthesis produces, plus which platform. The
+extra structural features help some design groups and hurt others by similar amounts, so their
+net effect is not distinguishable from zero.</p>
+<h2 id="1-data">1. Data</h2>
+<ul>
+<li><strong>Size:</strong> 133 design × platform units, 32 designs, 16 design groups (7 generated, 9 ORFS).</li>
+<li><strong>Exclusions (pre-registered):</strong> ibex (no Yosys features), mock-alu (stopped by the lint gate),
+and riscv32i on asap7 (different top). One fewer unit than the 134 expected, because the
+exclusion removed that riscv32i unit.</li>
+<li><strong>Targets:</strong> each is the median over the unit's runs. The within-unit spread has median 0:
+synthesis is deterministic for a given configuration. The maximum is 20% for area and cell
+count and 44% for fmax, from units whose runs differ in <code>SYNTH_HIERARCHICAL</code>.</li>
+</ul>
+<h2 id="2-primary-endpoint-lnpost-synthesis-standard-cell-area">2. Primary endpoint: ln(post-synthesis standard-cell area)</h2>
+<table>
+<thead>
+<tr>
+<th>Model</th>
+<th>MAE (ln)</th>
+<th>MdAPE</th>
+<th>R² (ln)</th>
+<th>Δ vs BL [95% CI]</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>B0 (platform median)</td>
+<td>1.215</td>
+<td>83%</td>
+<td>0.642</td>
+<td>+0.862 [+0.589, +1.171]</td>
+</tr>
+<tr>
+<td><strong>BL</strong> (ln g_cells + platform)</td>
+<td><strong>0.354</strong></td>
+<td><strong>25.5%</strong></td>
+<td>0.964</td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>Hybrid</strong> (BL + HGB on residuals)</td>
+<td>0.331</td>
+<td>31.9%</td>
+<td>0.974</td>
+<td><strong>−0.022 [−0.167, +0.101]</strong></td>
+</tr>
+<tr>
+<td>Ridge (all features)</td>
+<td>0.322</td>
+<td>26.9%</td>
+<td>0.973</td>
+<td>−0.032 [−0.173, +0.097]</td>
+</tr>
+<tr>
+<td>RF</td>
+<td>0.422</td>
+<td>34.1%</td>
+<td>0.945</td>
+<td>+0.068 [+0.015, +0.150]</td>
+</tr>
+<tr>
+<td>HGB</td>
+<td>0.420</td>
+<td>32.8%</td>
+<td>0.946</td>
+<td>+0.066 [+0.002, +0.177]</td>
+</tr>
+</tbody>
+</table>
+<p>The hybrid's MAE is slightly lower but its median error is higher. It fixes a few large misses
+and adds error elsewhere: it is better on 6 of the 16 groups and worse on 10.</p>
+<p><strong>Per group</strong> (MAE, ln area):</p>
+<table>
+<thead>
+<tr>
+<th>Hybrid better than BL</th>
+<th>BL</th>
+<th>Hybrid</th>
+<th>Hybrid worse than BL</th>
+<th>BL</th>
+<th>Hybrid</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>gen_fifo</td>
+<td>0.997</td>
+<td>0.547</td>
+<td>jpeg</td>
+<td>0.169</td>
+<td>0.753</td>
+</tr>
+<tr>
+<td>ethmac</td>
+<td>0.899</td>
+<td>0.650</td>
+<td>riscv32i</td>
+<td>0.183</td>
+<td>0.541</td>
+</tr>
+<tr>
+<td>gen_mult</td>
+<td>0.329</td>
+<td>0.102</td>
+<td>picorv32</td>
+<td>0.082</td>
+<td>0.431</td>
+</tr>
+<tr>
+<td>dynamic_node</td>
+<td>0.328</td>
+<td>0.120</td>
+<td>aes</td>
+<td>0.121</td>
+<td>0.387</td>
+</tr>
+<tr>
+<td>gen_crc</td>
+<td>0.329</td>
+<td>0.136</td>
+<td>uart</td>
+<td>0.107</td>
+<td>0.276</td>
+</tr>
+<tr>
+<td>spi</td>
+<td>0.723</td>
+<td>0.673</td>
+<td>gen_mac</td>
+<td>0.187</td>
+<td>0.326</td>
+</tr>
+<tr>
+<td></td>
+<td></td>
+<td></td>
+<td>gen_addtree, gen_alu, gen_fsm, gcd</td>
+<td>0.13–0.51</td>
+<td>0.14–0.58</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>By origin:</strong>
+<ul>
+<li>On <strong>generated</strong> designs the hybrid is better: 0.324 vs BL 0.377.</li>
+<li>On <strong>real ORFS designs</strong> BL is clearly better: 0.215 vs 0.377. The residual model learns
+corrections from families like fifo and mult that do not carry over to processors and
+cryptographic cores.</li>
+<li>These splits are secondary and were not judged, but they are the most useful practical
+finding.</li>
+</ul>
+</li>
+<li><strong>By platform:</strong> BL's MAE is 0.33–0.38 on every platform, so no platform is badly served.</li>
+</ul>
+<h2 id="3-feature-set-ablation-secondary">3. Feature-set ablation (secondary)</h2>
+<table>
+<thead>
+<tr>
+<th>Features</th>
+<th>Ridge</th>
+<th>HGB</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AST only (no synthesis at all)</td>
+<td>0.872</td>
+<td>0.845</td>
+</tr>
+<tr>
+<td>AST + Yosys structural (no generic synthesis)</td>
+<td>0.922</td>
+<td>1.041</td>
+</tr>
+<tr>
+<td>All (with <code>g_cells</code>, <code>g_ff_bits</code>, <code>g_logic_cells</code>)</td>
+<td><strong>0.322</strong></td>
+<td><strong>0.420</strong></td>
+</tr>
+</tbody>
+</table>
+<p>The generic-synthesis count is what carries the size information. Source-level and coarse-cell
+counts alone are 2.0–2.7× worse on unseen designs (vs the same model with all features). Adding the Yosys coarse counts to the AST
+features did not help (Ridge) or hurt (HGB). With 16 groups, that is noise, not evidence.</p>
+<h2 id="4-secondary-targets">4. Secondary targets</h2>
+<table>
+<thead>
+<tr>
+<th>Target</th>
+<th>BL</th>
+<th>Hybrid</th>
+<th>Best other</th>
+<th>Hybrid − BL [95% CI]</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ln(synth cell count)</td>
+<td>0.295</td>
+<td><strong>0.251</strong></td>
+<td>HGB 0.418</td>
+<td>−0.045 [−0.105, +0.016]</td>
+</tr>
+<tr>
+<td>ln(fmax at floorplan)</td>
+<td><strong>0.310</strong></td>
+<td>0.327</td>
+<td>RF 0.315</td>
+<td>+0.017 [−0.015, +0.062]</td>
+</tr>
+<tr>
+<td>ln(power at floorplan)</td>
+<td>0.883</td>
+<td>0.670</td>
+<td><strong>Ridge 0.586</strong>, HGB 0.646</td>
+<td>−0.214 [−0.650, +0.155]</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Power</strong> is the one place where the structural features clearly add something: HGB − BL
+−0.238 [−0.474, −0.022]. This is plausible. With default switching activity, power follows
+the flop count (clock and sequential power) and the logic mix, not only the total cell count.
+But it is a secondary target with a proxy label (no real workload), and the comparison was
+not pre-registered as a hypothesis. So it is a lead for a future pre-registered test, not a
+result.</li>
+<li><strong>fmax</strong> is hard to predict from RTL size in either direction. The platform median alone is
+within 0.12 of the best model. A useful timing model will need path-level structure (logic
+depth), which these features do not contain.</li>
+</ul>
+<h2 id="5-shap-descriptive-models-fitted-on-all-133-units">5. SHAP (descriptive; models fitted on all 133 units)</h2>
+<ul>
+<li><strong>HGB:</strong> platform and size dominate. Mean |SHAP|:
+<ul>
+<li><code>plat__asap7</code> 1.35;</li>
+<li><code>g_cells</code> 0.77;</li>
+<li><code>plat__nangate45</code> 0.52;</li>
+<li><code>g_ff_bits</code> 0.30;</li>
+<li>every source-level feature ≤ 0.04.</li>
+</ul>
+</li>
+<li><strong>Hybrid's residual model</strong> (what BL misses):
+<ul>
+<li><code>y_mem_bits</code> 0.138;</li>
+<li><code>ast_in_ports</code> 0.109;</li>
+<li><code>ast_addsub_bits</code> 0.076;</li>
+<li>then a long tail ≤ 0.03.</li>
+<li>BL's fitted slope is 0.97, so area grows almost exactly in proportion to the generic cell
+count.</li>
+</ul>
+</li>
+<li><strong>How to read this:</strong> RAM bits as the top residual feature matches the per-group table, where
+the memory-heavy family gen_fifo is BL's largest miss. <em>Why</em> generic-synthesis cell counts
+understate ORFS area for memory-heavy designs is not established here. This describes the
+models; it is not causal evidence.</li>
+</ul>
+<h2 id="6-decision-for-the-product">6. Decision for the product</h2>
+<ul>
+<li><strong>The PPA estimate shown to users is BL:</strong> <code>exp(a + 0.97·ln g_cells + platform)</code>.</li>
+<li><strong>What to tell users:</strong> about ±25% median error on area for an unseen design on a known
+platform, and larger for memory-heavy designs.</li>
+<li><strong>No learned model is offered</strong> for area or fmax.</li>
+<li><strong>Power</strong> is shown only as a labelled proxy, and only after a pre-registered test on new
+designs (TODO P5-05).</li>
+<li>See ADR-019.</li>
+</ul>
+<h2 id="7-limitations">7. Limitations</h2>
+<ul>
+<li><strong>Small sample:</strong> 16 design groups, so CIs are wide. Generated families supply 23 of the 32
+designs, and their corrections do not transfer to real designs.</li>
+<li><strong>Target choice:</strong> area is post-synthesis standard-cell area. Post-route area and utilisation
+depend on floorplan knobs and are not modelled.</li>
+<li><strong>Proxy labels:</strong> the power label uses default activity, and fmax depends on per-design clock
+constraints.</li>
+<li><strong>Unseen platforms:</strong> a platform the models have never seen is out of scope (platform enters
+as one-hot).</li>
+<li><strong>No benchmark comparison:</strong> no comparison with published RTL→PPA models (MasterRTL etc.).
+They use different data, and their code and data were not run here.</li>
+</ul>
+</main>
+</div>
+<footer class="foot">A static, read-only snapshot of the repository's documentation. Every number comes from a committed experiment record. The app itself (RTL upload and EDA tools) runs only locally.</footer>
+</body>
+</html>

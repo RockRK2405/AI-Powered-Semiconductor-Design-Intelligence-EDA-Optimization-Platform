@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phase 4 results: RTL intelligence (lint gate, AST and Yosys features) · SiliconAI</title>
+<meta name="description" content="SiliconAI: ML for EDA flow cost, PPA and failure diagnosis, tested under pre-registered protocols on real OpenROAD runs.">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top"><a class="brand" href="/index.html">SiliconAI</a><nav><ul><li><a href="/index.html">Overview</a></li><li><a href="/docs/experiments.html">Protocol</a></li><li><a href="/architecture.html">Architecture</a></li><li><a href="/decisions.html">Decisions</a></li><li><a href="https://github.com/RockRK2405/AI-Powered-Semiconductor-Design-Intelligence-EDA-Optimization-Platform" rel="noopener noreferrer">Source</a></li></ul></nav></header>
+<div class="layout">
+<aside class="side"><p class="side-h">Results</p><ul><li><a href="/docs/results_d1_v1.html">Results on dataset D1 v1 (E1–E4)</a></li><li><a href="/docs/results_d1_v2.html">Results on dataset D1 v2 (E1b)</a></li><li><a href="/docs/results_d2.html">Results on dataset D2 v1 (E5: log diagnosis)</a></li><li><a href="/docs/results_rtl.html" aria-current="page">Phase 4 results: RTL intelligence (lint gate, AST and Yosys features)</a></li><li><a href="/docs/results_ppa.html">Phase 5 results: E6, PPA from RTL features on unseen designs</a></li><li><a href="/docs/results_verification.html">Phase 6 results: E7, test prioritisation on a simulated RTL regression history (D4)</a></li><li><a href="/docs/results_timing_risk.html">Phase 7 results: E8, signoff timing risk on unseen designs</a></li><li><a href="/docs/results_decision.html">Phase 8 results: E9 (simulated scheduling) and the decision engine</a></li><li><a href="/docs/results_reproduction.html">Phase 11 results: R1 and R2 (reproduction from a fresh clone)</a></li><li><a href="/docs/results_label_quality.html">P11-09 to P11-13 results: first-run overhead in runtime labels (L1–L4)</a></li></ul><p class="side-h">Protocols and guides</p><ul><li><a href="/docs/demo.html">Demo</a></li><li><a href="/docs/deploy.html">Deployment and reproduction (Phase 11)</a></li><li><a href="/docs/experiments.html">Experiment protocols E1–E4 (pre-registered)</a></li><li><a href="/docs/rtl_features.html">RTL features (Phase 4): definitions</a></li><li><a href="/docs/app.html">The SiliconAI app (Phase 10)</a></li><li><a href="/docs/copilot.html">The SiliconAI copilot (Phase 9)</a></li></ul></aside>
+<main class="doc">
+<h1 id="phase-4-results-rtl-intelligence-lint-gate-ast-and-yosys-features">Phase 4 results: RTL intelligence (lint gate, AST and Yosys features)</h1>
+<p><strong>Tools:</strong></p>
+<ul>
+<li>pyslang 12.2.0</li>
+<li>Yosys 0.33 (git sha1 2584903a060)</li>
+<li>Verilator 5.020</li>
+</ul>
+<p>The same Yosys and Verilator versions are in Ubuntu 24.04, which CI now installs.</p>
+<p><strong>Acceptance criterion (PLAN.md §12):</strong> feature unit tests pass on ≥ 5 hand-checked designs.</p>
+<h2 id="summary">Summary</h2>
+<table>
+<thead>
+<tr>
+<th>Check</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Hand-checked designs (answer key committed before the extractor existed, <code>7eb4dc3</code>)</td>
+<td><strong>7/7 designs, 245/245 values match</strong> (182 AST, 63 Yosys). 0 corrections to the key.</td>
+</tr>
+<tr>
+<td>Lint-gate cases</td>
+<td>2/2 (width truncation → <code>warn</code> with <code>WIDTHTRUNC</code>; missing <code>;</code> → <code>fail</code>, pipeline stops)</td>
+</tr>
+<tr>
+<td>Generator families, expectations derived from the generator source</td>
+<td>7/7 families match (flip-flop bits, operator counts, multipliers, memories, FSMs). On D1, <code>y_fsm</code> misses the 128-state FSM (§2).</td>
+</tr>
+<tr>
+<td>D1 v2 smoke run (34 designs: 23 generated, 11 ORFS)</td>
+<td>32 complete; <code>ibex</code> AST only (Yosys's own parser cannot read it); <code>mock-alu</code> stopped by the lint gate (contains pre-mapped asap7 cells)</td>
+</tr>
+<tr>
+<td>AST ↔ Yosys agreement on D1 designs (descriptive)</td>
+<td>instances, depth and div/mod 32/32; mul 31/32; memory 30/32 (25/32 before splitting out inferred ROMs, post hoc); add/sub 27/32; flip-flop bits <strong>22/32</strong></td>
+</tr>
+<tr>
+<td>Generic cell count <code>g_cells</code> vs real ORFS post-synthesis cell count</td>
+<td>Spearman <strong>0.965</strong> (134 design × platform points, 32 designs); 0.961–0.987 per platform</td>
+</tr>
+<tr>
+<td>Input-safety tests</td>
+<td>36 (names, sizes, encoding, includes, file-access tasks, token pasting, limits)</td>
+</tr>
+</tbody>
+</table>
+<p>Numbers: <code>experiments/exploratory_rtl_crosscheck.json</code> (final), <code>…_run1.json</code> (first run),
+<code>data/d3/rtl_features_d1v2.jsonl</code> (the feature table).</p>
+<h2 id="1-method">1. Method</h2>
+<ol>
+<li>I wrote the feature definitions (<code>docs/rtl_features.md</code>) and 7 small designs, and counted
+every feature by hand into <code>tests/data/rtl/answer_key.yaml</code>. I committed them (<code>7eb4dc3</code>)
+before writing the extractor. The key has a <code>corrections</code> log for any value changed later.
+It is empty.</li>
+<li>I built the extractor, ran it on the key designs and fixed the <strong>extractor</strong> wherever it
+disagreed (§2). The tests fail if the key is edited without a log entry.</li>
+<li>As a second, larger check I wrote expectations for 7 generator families as formulas from
+the generator code. Example: a W-bit <code>mult</code> has 4W flip-flop bits and one W×W multiplier.
+These were written before those designs were run.</li>
+<li>Finally I ran the extractor on every D1 v2 design. Then I compared the AST and Yosys features
+that should measure the same hardware, and <code>g_cells</code> with the real synthesis results in D1
+(§4–§6). This step is descriptive, not pre-registered.</li>
+</ol>
+<p>The hand-checked designs cover:</p>
+<ul>
+<li>sequential logic with synchronous and asynchronous resets;</li>
+<li>signed multiply-accumulate;</li>
+<li>a 4-state Moore FSM;</li>
+<li>a 16×8 register file;</li>
+<li>a 3-level hierarchy with parameter overrides;</li>
+<li>a <code>case</code> ALU with shift and reduction;</li>
+<li>a generate loop.</li>
+</ul>
+<h2 id="2-first-run-on-the-hand-checked-designs-four-extractor-bugs-no-key-errors">2. First run on the hand-checked designs: four extractor bugs, no key errors</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Symptom</th>
+<th>Cause</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Every Yosys run failed</td>
+<td><code>write_json -noscopeinfo</code> does not exist in Yosys 0.33</td>
+<td>Flag removed</td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>regfile</code> <code>ast_mem_bits</code> 0 (key 128)</td>
+<td><code>bitWidth</code> is 0 for unpacked arrays in slang</td>
+<td>Use <code>bitstreamWidth</code></td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>gen_lanes</code> <code>ast_op_mul</code> 12 (key 0)</td>
+<td>Index arithmetic <code>4*i</code> on a genvar was counted</td>
+<td>Skip expressions that elaboration folds to a constant. The definition already excluded &quot;range expressions&quot;; the sentence was made explicit.</td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>fsm_seq</code> <code>y_fsm</code> 0 (key 1)</td>
+<td><code>opt</code> turned the state register into an enable flop, which <code>fsm_detect</code> skips. <code>fsm_detect</code> also rejected the FSM as &quot;self-resetting&quot; (its transitions return to the reset state)</td>
+<td>Mirror Yosys's own <code>synth</code>: <code>opt -nodffe -nosdff</code> before FSM detection, plus <code>fsm_detect -ignore-self-reset</code></td>
+</tr>
+</tbody>
+</table>
+<p>Fix 4 changes how Yosys is configured after seeing a mismatch on one design. That is the kind
+of change that could overfit, so I checked both directions on D1:</p>
+<ul>
+<li><strong>False positives:</strong> none of the 20 generated non-FSM designs (6 families) gets a false FSM.</li>
+<li><strong>Misses:</strong> 2 of the 3 <code>gen_fsm</code> designs get exactly one FSM, with 32 and 15 states
+(S = 32 and 16).</li>
+<li><strong>The 128-state <code>gen_fsm</code> gets none.</strong> Yosys turns its large next-state <code>case</code> table into a
+ROM (<code>proc_rom</code>), and <code>fsm_detect</code> cannot see a state machine behind a ROM.</li>
+</ul>
+<p>So <code>y_fsm</code> undercounts large table-driven FSMs. On ORFS designs it reports:</p>
+<ul>
+<li>5 in dynamic_node;</li>
+<li>2 in picorv32;</li>
+<li>1 in gcd;</li>
+<li>0 elsewhere.</li>
+</ul>
+<p>None of these were checked by hand.</p>
+<h2 id="3-generator-families">3. Generator families</h2>
+<p>All 7 families match their formulas on the first run:</p>
+<ul>
+<li><code>mult</code>, <code>addtree</code>, <code>mac</code>, <code>fifo</code>, <code>crc</code>, <code>alu</code>: AST flip-flop bits, operator counts, multipliers and memories;</li>
+<li><code>fsm</code>: exactly 1 FSM, with states ≤ S.</li>
+</ul>
+<p>See <code>tests/test_rtl_features.py::test_generator_families_match_their_construction</code>.</p>
+<h2 id="4-smoke-run-on-d1-v2-34-designs">4. Smoke run on D1 v2 (34 designs)</h2>
+<p>All 23 generated designs: <code>pass</code> lint, all stages complete, under 3 s each.</p>
+<p>The 11 ORFS designs. File lists and tops follow each design's <code>config.mk</code>; the RTL comes from
+the pinned ORFS image and is not committed.</p>
+<table>
+<thead>
+<tr>
+<th>Design</th>
+<th>Result</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>aes, dynamic_node, ethmac, picorv32, riscv32i, uart, jpeg, gcd, spi</td>
+<td>complete</td>
+<td>jpeg slowest (54 s, mostly generic synthesis)</td>
+</tr>
+<tr>
+<td>ibex</td>
+<td>AST + lint only</td>
+<td>Yosys's own SystemVerilog parser fails on <code>ibex_alu.sv:23</code>. ORFS uses the slang frontend for ibex.</td>
+</tr>
+<tr>
+<td>mock-alu</td>
+<td>stopped by the lint gate</td>
+<td><code>mult_hancarlson.v</code> is a 3.9 MB netlist of asap7 standard cells (<code>HAxp5_ASAP7_75t_R</code>, …). Without the cell library it is not RTL. This is correct gate behaviour.</td>
+</tr>
+</tbody>
+</table>
+<p>The first smoke run refused or failed 7 of the 11 ORFS designs. Each cause was a defect in my
+pipeline, not in the design:</p>
+<table>
+<thead>
+<tr>
+<th>Design</th>
+<th>Cause</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>aes, jpeg</td>
+<td>My lexical ban on token pasting (<code> </code> <code>) hit licence banners (</code>&quot;<code>AS IS''&quot;</code>)</td>
+<td>Comments removed before the lexical scan. The ban was replaced by the stronger check on preprocessed tokens (§7).</td>
+</tr>
+<tr>
+<td>ibex</td>
+<td>Real token pasting in <code>prim_assert.sv</code></td>
+<td>Same change</td>
+</tr>
+<tr>
+<td>ibex</td>
+<td>Macros defined in one file were not seen in the next</td>
+<td>All files parsed as one compilation unit, as Yosys and Verilator do. <code>SYNTHESIS</code> defined, as Yosys does by default.</td>
+</tr>
+<tr>
+<td>mock-alu</td>
+<td>Over the 1 MiB upload limit</td>
+<td>Limits are a parameter. Trusted ORFS inputs get larger limits; uploads keep 1 MiB.</td>
+</tr>
+<tr>
+<td>gcd</td>
+<td>Verilator 5.020 makes the unknown metacomment <code>/*verilator -xinit: zeros*/</code> a hard error that cannot be waived</td>
+<td>Reported as a warning (<code>SAI_UNKNOWN_METACOMMENT</code>) with <code>complete: false</code></td>
+</tr>
+<tr>
+<td>riscv32i</td>
+<td>slang treats files mixing with and without <code> `timescale</code> as an error</td>
+<td>Downgraded to a warning; Verilator warns, Yosys ignores it</td>
+</tr>
+<tr>
+<td>aes, jpeg</td>
+<td><code>#1</code> delays made Verilator demand a timing mode</td>
+<td><code>--no-timing</code> (synthesis view)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="5-ast-vs-yosys-on-d1-designs-descriptive">5. AST vs Yosys on D1 designs (descriptive)</h2>
+<p>They should agree only where they measure the same hardware (<code>docs/rtl_features.md</code> §3).</p>
+<table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>Run 1</th>
+<th>Final</th>
+<th>Disagreements in the final run, and what explains them</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>instances, hier_depth, divmod</td>
+<td>32/32</td>
+<td>32/32</td>
+<td>none</td>
+</tr>
+<tr>
+<td>mul</td>
+<td>31/32</td>
+<td>31/32</td>
+<td>ethmac AST 2, Yosys 0. Not explained.</td>
+</tr>
+<tr>
+<td>mem_bits</td>
+<td>25/32</td>
+<td>30/32</td>
+<td><strong>Run 1:</strong> all 7 disagreements were ROMs that Yosys infers from <code>case</code> tables (aes S-boxes, jpeg, 3 <code>gen_fsm</code> output tables, small ones in dynamic_node and riscv32i). In every case the extra Yosys bits equalled the inferred-ROM bits exactly. <code>y_rom_bits</code> was then split from <code>y_mem_bits</code> (<strong>post hoc</strong>). <strong>Remaining 2</strong> (aes, jpeg): Yosys turned those small arrays into registers, so they appear as flip-flops, not memory.</td>
+</tr>
+<tr>
+<td>addsub</td>
+<td>27/32</td>
+<td>27/32</td>
+<td><strong>Yosys has fewer</strong> on dynamic_node, ethmac, picorv32 and uart. For dynamic_node the pre-optimisation count equals the AST count (45), so <code>opt</code> removes them, by constant folding and merging identical adders. For ethmac, picorv32 and uart, the Yosys frontend already has 1–6 fewer before <code>opt</code>. <strong>Yosys has more</strong> on jpeg, because it unrolls procedural <code>for</code> loops while the AST counts the body once (documented limitation).</td>
+</tr>
+<tr>
+<td>ff_bits</td>
+<td>22/32</td>
+<td>22/32</td>
+<td><strong>Verified:</strong> 4 <code>addtree</code>, 1 <code>fsm</code> and picorv32 are flops that Yosys removes as constant or unused. Yosys's pre-optimisation count equals the AST count for addtree and fsm, and is within 4% for picorv32 (1853 vs 1788). <strong>Not fully explained:</strong> dynamic_node, ethmac, jpeg and riscv32i. Their pre-optimisation counts are above the AST counts, consistent with arrays that Yosys turns into registers, but I have not verified this design by design.</td>
+</tr>
+</tbody>
+</table>
+<p>Loop-control expressions (<code>n = n + 1</code>) were counted as adders in run 1. They are excluded in
+the final run (post hoc). This changed jpeg's AST counts (add/sub 91 → 82; flip-flop bits
+5308 → 5084, since loop variables are not registers). It did not change any agreement count.</p>
+<p><strong>What this means for Phase 5:</strong> the two feature families are not interchangeable on real
+designs.</p>
+<ul>
+<li>Yosys post-<code>opt</code> counts describe the hardware that will actually be built. They should be the
+primary structural features.</li>
+<li>AST features describe the source. They remain the only option when Yosys cannot read a design
+(ibex), and they are cheaper.</li>
+</ul>
+<h2 id="6-is-g_cells-a-sensible-size-measure">6. Is <code>g_cells</code> a sensible size measure?</h2>
+<p><code>g_cells</code> is the cell count after Yosys's technology-independent <code>synth -flatten</code>. I compared it
+with the post-synthesis standard-cell count that ORFS reported in D1 v2 for the same design on
+each platform (median over repeats):</p>
+<ul>
+<li>Spearman 0.965 over 134 design × platform points from 32 designs;</li>
+<li>0.961 (asap7) to 0.987 (sky130hd) within each platform;</li>
+<li>log-log Pearson 0.964.</li>
+</ul>
+<p><strong>Caveat:</strong> 23 of the 32 designs are generated variants that span about three orders of
+magnitude in size. Much of this rank correlation is the size spread itself. That is exactly
+what a size feature should capture, but it says nothing yet about how well <code>g_cells</code> predicts
+<em>within</em> a size class. Phase 5 tests that with leave-design-out models against a linear
+baseline.</p>
+<h2 id="7-safety-checks-added-in-this-phase">7. Safety checks added in this phase</h2>
+<ul>
+<li><strong>Staging:</strong>
+<ul>
+<li>only bare file names with <code>.v</code>/<code>.sv</code>/<code>.vh</code>/<code>.svh</code>;</li>
+<li>64 files, 1 MiB each, 8 MiB in all;</li>
+<li>UTF-8 text, no NUL bytes;</li>
+<li>a fresh 0700 directory per run that holds nothing else.</li>
+</ul>
+</li>
+<li><strong>Includes:</strong> <code>`include &quot;&lt;bare name&gt;&quot;</code> only. A bare name that was not uploaded is allowed,
+because the tools only search the staged directory.</li>
+<li><strong>File-access and process system tasks</strong> (<code>$readmem*</code>, <code>$fopen</code>, <code>$system</code>, …) are refused,
+in two layers:
+<ol>
+<li>a lexical scan with comments removed;</li>
+<li>a scan of the <strong>preprocessed token stream</strong> in the AST worker, which sees names built by
+macro token pasting. A test builds <code>$readmemh(&quot;/etc/passwd&quot;)</code> from <code> $read</code>x `` and
+checks that Yosys never runs.</li>
+</ol>
+</li>
+<li><strong>Tools:</strong> all three run out of process with a timeout and an address-space limit, an
+allowlisted environment and no shell. Messages are stripped of server paths, and a test checks
+this.</li>
+<li><strong>Not done:</strong> OS-level sandboxing (container, no network, seccomp) for the upload path. This
+belongs to Phase 10. It is the main remaining risk if untrusted users can submit RTL.</li>
+</ul>
+<h2 id="8-limitations">8. Limitations</h2>
+<ul>
+<li><strong>Hand-checked set:</strong> 7 small designs. Real designs were checked only for AST ↔ Yosys
+consistency and against generator formulas, not by hand.</li>
+<li><strong>AST counts:</strong>
+<ul>
+<li>procedural <code>for</code>-loop bodies are counted once, not per iteration;</li>
+<li>function and task bodies are not counted.</li>
+</ul>
+</li>
+<li><strong>Unexplained disagreements</strong> (listed in §5, ~4 designs): Yosys's conversion of arrays to
+registers is the likely cause but is not verified.</li>
+<li><strong>ibex and other SystemVerilog-heavy designs</strong> have no Yosys features. That needs the
+yosys-slang frontend in the ORFS image (TODO P4-09).</li>
+<li><strong>FSM count:</strong> <code>y_fsm</code> depends on the <code>fsm_detect</code> heuristics of Yosys 0.33. It misses FSMs whose
+next-state table Yosys turns into a ROM (the 128-state <code>gen_fsm</code>, §2).</li>
+<li><strong>D3 table:</strong> <code>data/d3/rtl_features_d1v2.jsonl</code> is a feature table, not a frozen dataset with
+a manifest. It is frozen together with the Phase 5 data.</li>
+</ul>
+</main>
+</div>
+<footer class="foot">A static, read-only snapshot of the repository's documentation. Every number comes from a committed experiment record. The app itself (RTL upload and EDA tools) runs only locally.</footer>
+</body>
+</html>

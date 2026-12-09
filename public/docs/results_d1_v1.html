@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Results on dataset D1 v1 (E1–E4) · SiliconAI</title>
+<meta name="description" content="SiliconAI: ML for EDA flow cost, PPA and failure diagnosis, tested under pre-registered protocols on real OpenROAD runs.">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top"><a class="brand" href="/index.html">SiliconAI</a><nav><ul><li><a href="/index.html">Overview</a></li><li><a href="/docs/experiments.html">Protocol</a></li><li><a href="/architecture.html">Architecture</a></li><li><a href="/decisions.html">Decisions</a></li><li><a href="https://github.com/RockRK2405/AI-Powered-Semiconductor-Design-Intelligence-EDA-Optimization-Platform" rel="noopener noreferrer">Source</a></li></ul></nav></header>
+<div class="layout">
+<aside class="side"><p class="side-h">Results</p><ul><li><a href="/docs/results_d1_v1.html" aria-current="page">Results on dataset D1 v1 (E1–E4)</a></li><li><a href="/docs/results_d1_v2.html">Results on dataset D1 v2 (E1b)</a></li><li><a href="/docs/results_d2.html">Results on dataset D2 v1 (E5: log diagnosis)</a></li><li><a href="/docs/results_rtl.html">Phase 4 results: RTL intelligence (lint gate, AST and Yosys features)</a></li><li><a href="/docs/results_ppa.html">Phase 5 results: E6, PPA from RTL features on unseen designs</a></li><li><a href="/docs/results_verification.html">Phase 6 results: E7, test prioritisation on a simulated RTL regression history (D4)</a></li><li><a href="/docs/results_timing_risk.html">Phase 7 results: E8, signoff timing risk on unseen designs</a></li><li><a href="/docs/results_decision.html">Phase 8 results: E9 (simulated scheduling) and the decision engine</a></li><li><a href="/docs/results_reproduction.html">Phase 11 results: R1 and R2 (reproduction from a fresh clone)</a></li><li><a href="/docs/results_label_quality.html">P11-09 to P11-13 results: first-run overhead in runtime labels (L1–L4)</a></li></ul><p class="side-h">Protocols and guides</p><ul><li><a href="/docs/demo.html">Demo</a></li><li><a href="/docs/deploy.html">Deployment and reproduction (Phase 11)</a></li><li><a href="/docs/experiments.html">Experiment protocols E1–E4 (pre-registered)</a></li><li><a href="/docs/rtl_features.html">RTL features (Phase 4): definitions</a></li><li><a href="/docs/app.html">The SiliconAI app (Phase 10)</a></li><li><a href="/docs/copilot.html">The SiliconAI copilot (Phase 9)</a></li></ul></aside>
+<main class="doc">
+<h1 id="results-on-dataset-d1-v1-e1e4">Results on dataset D1 v1 (E1–E4)</h1>
+<p>Every number here comes from the experiment records in <a href="https://github.com/RockRK2405/AI-Powered-Semiconductor-Design-Intelligence-EDA-Optimization-Platform/tree/main/experiments" rel="noopener noreferrer"><code>experiments/</code></a>, produced
+by <code>scripts/run_experiments.py</code> on the frozen dataset <code>data/d1/d1_v1.parquet</code> (content hash
+<code>ee0aebdd56278380</code>, git <code>7cc2e90</code>, seed 0). The protocols and success criteria were fixed in
+advance in <a href="/docs/experiments.html"><code>experiments.md</code></a>. Section 6 is an <strong>exploratory</strong> follow-up that was not
+pre-registered and is labelled as such.</p>
+<p><strong>Summary: of the four pre-registered hypotheses, one is supported (H3) and three are not (H1, H2,
+H4).</strong> The most useful finding is a negative one: a two-term log-linear baseline beats gradient
+boosting at predicting route and total-flow time on unseen designs. The cause is visible in the
+data (§6).</p>
+<h2 id="1-dataset">1. Dataset</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Runs collected</td>
+<td>186 (10.4 h of flow time), one at a time, on one 4-vCPU cloud VM type</td>
+</tr>
+<tr>
+<td>Used for regression</td>
+<td>175 successful runs: 44 designs in 16 design groups, 5 platforms</td>
+</tr>
+<tr>
+<td>Not used for regression</td>
+<td>8 <code>failed</code> (6 aes floorplan conflicts, 2 gcd/sky130hd at high utilization), 3 <code>timeout</code> (aes on ihp-sg13g2, 1,800 s cap, detailed route)</td>
+</tr>
+<tr>
+<td>Origin</td>
+<td>112 ORFS designs + 63 generated (<code>gen_*</code>, all on nangate45)</td>
+</tr>
+<tr>
+<td>Flow time per run</td>
+<td>11 s to 1,634 s (median 39 s); route is 35–93% of it (median 60%)</td>
+</tr>
+<tr>
+<td>Tool</td>
+<td><code>openroad/orfs@sha256:620c13d9…</code> for every run</td>
+</tr>
+</tbody>
+</table>
+<p>The table above counts runs. The 63 generated designs are synthetic RTL from our own generators, and they exist only on
+nangate45 so far (TODO P2-16). Error is reported as MAE of ln(seconds): an MAE of 0.40 means a typical
+prediction is off by a factor of about e^0.40 ≈ 1.5.</p>
+<p><strong>A container restart during collection.</strong> The last 30 runs were recorded on a different kernel
+build, with the same CPU model and core count. Repeats on either side of the restart agree to within about 5% on
+route time, which is inside the Phase 1 noise floor. The larger gaps seen in a few repeats were in the first
+run of a platform in a chunk, where wall time ≫ CPU time in the I/O-bound steps (a cold file
+cache). That inflates small designs' total time, but not route time.</p>
+<h2 id="2-e1--h1-do-learned-models-beat-baselines-on-unseen-designs-not-supported">2. E1 / H1: do learned models beat baselines on unseen designs? <strong>Not supported.</strong></h2>
+<p>Leave-one-design-group-out (LOGO) at horizon <code>h_synth</code>. Pre-registered comparison: HGB against
+the better of B0/B1, with a group-bootstrap 95% CI of ΔMAE = MAE(HGB) − MAE(baseline).</p>
+<table>
+<thead>
+<tr>
+<th>Target</th>
+<th>B0 (platform median)</th>
+<th>B1 (log-linear)</th>
+<th>Ridge</th>
+<th>RF</th>
+<th>HGB</th>
+<th>ΔMAE HGB − B1 [95% CI]</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>route wall</strong> (primary)</td>
+<td>1.662</td>
+<td><strong>0.397</strong></td>
+<td>1.214</td>
+<td>0.539</td>
+<td>0.586</td>
+<td>+0.189 [−0.003, +0.320]</td>
+</tr>
+<tr>
+<td><strong>total wall</strong> (primary)</td>
+<td>1.487</td>
+<td><strong>0.327</strong></td>
+<td>0.730</td>
+<td>0.430</td>
+<td>0.474</td>
+<td>+0.148 [−0.043, +0.354]</td>
+</tr>
+<tr>
+<td>floorplan wall</td>
+<td>0.983</td>
+<td>0.524</td>
+<td>0.767</td>
+<td><strong>0.379</strong></td>
+<td>0.437</td>
+<td>−0.086 [−0.235, +0.048]</td>
+</tr>
+<tr>
+<td>place wall</td>
+<td>1.076</td>
+<td>0.247</td>
+<td>0.316</td>
+<td><strong>0.178</strong></td>
+<td>0.196</td>
+<td>−0.051 [−0.137, +0.019]</td>
+</tr>
+<tr>
+<td>cts wall</td>
+<td>1.277</td>
+<td>0.561</td>
+<td>0.681</td>
+<td><strong>0.524</strong></td>
+<td>0.561</td>
+<td>−0.001 [−0.180, +0.197]</td>
+</tr>
+<tr>
+<td>finish wall</td>
+<td>1.061</td>
+<td>0.283</td>
+<td>0.381</td>
+<td><strong>0.233</strong></td>
+<td>0.248</td>
+<td>−0.035 [−0.116, +0.059]</td>
+</tr>
+<tr>
+<td>place peak memory</td>
+<td>0.182</td>
+<td>0.099</td>
+<td>0.082</td>
+<td>0.065</td>
+<td><strong>0.056</strong></td>
+<td>−0.042 [−0.056, −0.030]</td>
+</tr>
+<tr>
+<td>cts peak memory</td>
+<td>0.144</td>
+<td>0.079</td>
+<td>0.080</td>
+<td><strong>0.039</strong></td>
+<td>0.053</td>
+<td>−0.025 [−0.048, −0.006]</td>
+</tr>
+<tr>
+<td>finish peak memory</td>
+<td>0.523</td>
+<td>0.170</td>
+<td>0.247</td>
+<td><strong>0.118</strong></td>
+<td>0.121</td>
+<td>−0.049 [−0.099, −0.014]</td>
+</tr>
+<tr>
+<td>route peak memory</td>
+<td>0.434</td>
+<td>0.186</td>
+<td>0.965</td>
+<td><strong>0.138</strong></td>
+<td>0.177</td>
+<td>−0.009 [−0.079, +0.045]</td>
+</tr>
+<tr>
+<td>floorplan peak memory</td>
+<td>0.162</td>
+<td>0.097</td>
+<td>0.226</td>
+<td>0.083</td>
+<td><strong>0.082</strong></td>
+<td>−0.015 [−0.056, +0.015]</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>On both primary endpoints the <strong>baseline B1 is better than HGB</strong>:
+<ul>
+<li>Route: MdAPE 34% for B1 against 46% for HGB, R² 0.89 against 0.75.</li>
+<li>Total flow: MdAPE 27% against 33%.</li>
+<li>The CIs only just include 0 in HGB's favour, so H1 is clearly not supported.</li>
+</ul>
+</li>
+<li><strong>Where learned models do win (secondary endpoints):</strong> HGB beats B1, with a CI excluding 0, on
+peak memory for place, cts and finish. Memory is less sensitive to the platform × size gap
+described in §6.</li>
+<li><strong>Ridge is unstable</strong> on this data: R² &lt; 0 on several targets. It extrapolates badly from
+heavy-tailed metric features even after a signed-log transform.</li>
+<li><strong>No leakage alarm:</strong> every MAE is far above the 0.06 noise floor, so the pre-registered
+leakage audit was not triggered.</li>
+</ul>
+<h2 id="3-e2--h2-does-observing-more-stages-help-not-supported">3. E2 / H2: does observing more stages help? <strong>Not supported.</strong></h2>
+<p>HGB (the pre-registered model), LOGO. MAE of ln(wall) by horizon:</p>
+<table>
+<thead>
+<tr>
+<th>Target</th>
+<th>h_synth</th>
+<th>h_floorplan</th>
+<th>h_place</th>
+<th>h_cts</th>
+<th>h_route</th>
+<th>ΔMAE h_place − h_synth [95% CI]</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>route wall</td>
+<td>0.586</td>
+<td>0.593</td>
+<td>0.510</td>
+<td>0.522</td>
+<td>—</td>
+<td>−0.076 [−0.191, +0.074]</td>
+</tr>
+<tr>
+<td>finish wall</td>
+<td>0.248</td>
+<td>0.265</td>
+<td>0.239</td>
+<td>0.278</td>
+<td>0.239</td>
+<td>−0.010 [−0.055, +0.050]</td>
+</tr>
+</tbody>
+</table>
+<p>The point estimates improve a little after placement, but the CIs include 0, and adding stages does not help
+monotonically. E2 inherits HGB's weakness from E1, so this tests &quot;does more information help
+<em>this</em> model&quot;, not the best achievable model. With B1 or the hybrid of §6 the answer may differ.
+That would be a new experiment, not a reinterpretation of this one.</p>
+<h2 id="4-e3--h3-are-conformal-intervals-valid-on-unseen-designs-supported">4. E3 / H3: are conformal intervals valid on unseen designs? <strong>Supported.</strong></h2>
+<p>Nominal coverage 90%, HGB with fixed parameters. Coverage with a group-bootstrap 95% CI, and mean
+interval width on the ln scale. A width <em>w</em> means the interval spans a factor of e^w from low to high.</p>
+<table>
+<thead>
+<tr>
+<th>Target</th>
+<th>Method</th>
+<th>Random 5-fold coverage</th>
+<th>LOGO coverage [95% CI]</th>
+<th>LOGO mean width</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>route</td>
+<td>(i) naive split</td>
+<td>92.6%</td>
+<td><strong>52.6%</strong> [37.7, 70.8]</td>
+<td>1.06</td>
+</tr>
+<tr>
+<td>route</td>
+<td>(ii) group-OOF</td>
+<td>98.3%</td>
+<td><strong>94.3%</strong> [87.7, 99.0]</td>
+<td>2.67</td>
+</tr>
+<tr>
+<td>route</td>
+<td>(iii) CQR, group-OOF</td>
+<td>97.7%</td>
+<td>89.7% [85.1, 93.8]</td>
+<td>2.61</td>
+</tr>
+<tr>
+<td>route</td>
+<td>(iv) Mondrian by platform</td>
+<td>98.9%</td>
+<td>90.3% [83.4, 96.4]</td>
+<td>2.41</td>
+</tr>
+<tr>
+<td>total</td>
+<td>(i) naive split</td>
+<td>91.4%</td>
+<td><strong>56.6%</strong> [45.9, 71.5]</td>
+<td>0.84</td>
+</tr>
+<tr>
+<td>total</td>
+<td>(ii) group-OOF</td>
+<td>97.7%</td>
+<td><strong>92.0%</strong> [78.2, 100]</td>
+<td>2.42</td>
+</tr>
+<tr>
+<td>total</td>
+<td>(iii) CQR, group-OOF</td>
+<td>96.0%</td>
+<td>86.3% [79.5, 93.1]</td>
+<td>1.87</td>
+</tr>
+<tr>
+<td>total</td>
+<td>(iv) Mondrian by platform</td>
+<td>98.9%</td>
+<td>88.6% [76.5, 96.6]</td>
+<td>2.20</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>The pre-registered criteria are met for both targets:</strong>
+<ul>
+<li>Naive split conformal covers ≥ 88% under random splits.</li>
+<li>It collapses to 53–57% on unseen design groups.</li>
+<li>Group-aware calibration restores ≥ 88%.</li>
+</ul>
+</li>
+<li><strong>Practical caveat:</strong> the honest intervals are wide. A width of 2.67 is a factor of about 3.8 either
+side of the point prediction for route time. That is useful for &quot;will this take minutes or hours&quot;,
+not for scheduling to the minute. A better point model (§6) should narrow the intervals, since the width
+is driven by out-of-group errors.</li>
+<li>With 16 groups the coverage CIs are wide (total, group-OOF: 78–100%).</li>
+</ul>
+<h2 id="5-e4--h4-does-abstaining-on-out-of-distribution-inputs-avoid-large-errors-not-supported">5. E4 / H4: does abstaining on out-of-distribution inputs avoid large errors? <strong>Not supported.</strong></h2>
+<p>A large error is one where the prediction is off by more than 50%. The OOD score is the mean distance to the 5 nearest training rows, computed
+on training groups only. The predictions are E1's HGB LOGO predictions.</p>
+<table>
+<thead>
+<tr>
+<th>Target</th>
+<th>Large-error rate, no abstention</th>
+<th>at 80% coverage: OOD / random</th>
+<th>at 90% coverage: OOD / random</th>
+<th>OOD − random, 95% CI (80% / 90%)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>route</td>
+<td>57.7%</td>
+<td>54.3% / 57.7%</td>
+<td>55.7% / 57.7%</td>
+<td>[−0.073, +0.047] / [−0.045, +0.031]</td>
+</tr>
+<tr>
+<td>total</td>
+<td>38.3%</td>
+<td>38.6% / 38.3%</td>
+<td>36.1% / 38.2%</td>
+<td>[−0.052, +0.050] / [−0.061, +0.037]</td>
+</tr>
+</tbody>
+</table>
+<p>The feature-space OOD score does not find the predictions that will go wrong. §6 shows why: the worst errors
+are not on unusual-looking designs. They are on ordinary designs placed in a platform/size cell
+with almost no training data, and a kNN distance over 51 mostly-metric features does not pick that up.</p>
+<p><strong>Deviation:</strong> the protocol also listed a comparison against &quot;abstaining on the widest conformal
+intervals&quot;. It was not implemented: group-OOF intervals have a constant width, and the
+comparison was not part of the H4 support criterion. It is recorded in the change log and in
+TODO P2-20.</p>
+<h2 id="6-exploratory-follow-up-not-pre-registered">6. Exploratory follow-up (NOT pre-registered)</h2>
+<p><code>scripts/exploratory_e1.py</code> → <code>experiments/exploratory_e1_ee0aebdd56278380.json</code>. This analysis was chosen
+<em>after</em> seeing E1, so it explains E1 but is not evidence for anything new.</p>
+<p><strong>Why HGB loses: platform × size coverage.</strong></p>
+<p>Rows in D1 v1 by platform and synthesized cell count:</p>
+<table>
+<thead>
+<tr>
+<th>Platform</th>
+<th>&lt; 1k cells</th>
+<th>1k–5k</th>
+<th>&gt; 5k</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>nangate45</td>
+<td>43</td>
+<td>27</td>
+<td>24</td>
+</tr>
+<tr>
+<td>asap7</td>
+<td>16</td>
+<td>0</td>
+<td>10</td>
+</tr>
+<tr>
+<td>gf180</td>
+<td>9</td>
+<td>0</td>
+<td>10</td>
+</tr>
+<tr>
+<td>ihp-sg13g2</td>
+<td>18</td>
+<td>0</td>
+<td>7</td>
+</tr>
+<tr>
+<td>sky130hd</td>
+<td>7</td>
+<td>0</td>
+<td>4</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Outside nangate45 there are no mid-size designs and only 2–3 large design groups per platform.</li>
+<li>When one of them, riscv32i, is held out, HGB predicts small-design runtimes for it:
+<ul>
+<li>44–70 s on gf180, ihp-sg13g2 and sky130hd, against 222–873 s actual;</li>
+<li>total-flow MAE 1.54 for that group, from HGB with fixed parameters.</li>
+</ul>
+</li>
+<li>Trees cannot share the &quot;more cells → more time&quot; trend across platforms when a platform's leaf
+has no large designs. B1 assumes one shared slope plus a per-platform offset, so it extrapolates.</li>
+<li>Range extrapolation alone is not the explanation:
+<ul>
+<li>Only two held-out groups per target have any target outside the training range: gen_crc and aes for route, gen_crc and ibex for total.</li>
+<li>HGB's worst groups, riscv32i and spi, are not among them.</li>
+<li>The gap is in <em>coverage of the platform × size space</em>.</li>
+</ul>
+</li>
+</ul>
+<p><strong>A candidate model, for future pre-registration: a residual hybrid.</strong> It fits B1, then HGB on B1's residuals.
+LOGO MAE, with HGB at fixed parameters and no inner selection:</p>
+<table>
+<thead>
+<tr>
+<th>Target</th>
+<th>B1</th>
+<th>HGB (fixed)</th>
+<th>Hybrid</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>route wall</td>
+<td>0.397</td>
+<td>0.548</td>
+<td>0.356</td>
+</tr>
+<tr>
+<td>total wall</td>
+<td>0.327</td>
+<td>0.456</td>
+<td>0.257</td>
+</tr>
+</tbody>
+</table>
+<p>This is one post-hoc model with no CI, tried after seeing the data, so it is a hypothesis to test on new data,
+not a result.</p>
+<h2 id="7-what-this-means-for-the-project">7. What this means for the project</h2>
+<ol>
+<li><strong>For runtime, a physically sensible baseline is hard to beat with few design groups.</strong> Any
+later claim of a learned improvement must be measured against B1, not against B0.</li>
+<li><strong>The data gap is clear and fixable:</strong> generated designs and mid-size designs on asap7, gf180,
+ihp-sg13g2 and sky130hd (TODO P2-16), more design groups, and fewer gcd configs (gcd is already 44
+of 175 rows).</li>
+<li><strong>Conformal calibration must be group-aware.</strong> Naive split conformal silently drops to about 55% coverage
+on unseen designs. This is the most transferable result here.</li>
+<li><strong>Next experiment (D1 v2, pre-registered as E1b; result: H1b not supported, see <a href="/docs/results_d1_v2.html"><code>results_d1_v2.md</code></a>):</strong> hybrid vs B1 vs HGB, on
+a dataset with platform × size coverage. Plus E4 with an OOD score that looks at platform × size
+support rather than raw feature distance.</li>
+</ol>
+<h2 id="8-threats-to-validity">8. Threats to validity</h2>
+<ul>
+<li>One machine type; absolute runtimes don't transfer.</li>
+<li>16 design groups: every CI here is wide. &quot;Not supported&quot; means &quot;not shown on this data&quot;, not
+&quot;shown false&quot;, except for H1's primary endpoints, where the point estimate goes the other way.</li>
+<li>63 of 175 rows are generated RTL, all on one platform.</li>
+<li>Hyperparameters for E1/E2 were chosen by inner GroupKFold(5), a pre-registered change from inner LOGO.
+E3/E4 use fixed parameters.</li>
+</ul>
+</main>
+</div>
+<footer class="foot">A static, read-only snapshot of the repository's documentation. Every number comes from a committed experiment record. The app itself (RTL upload and EDA tools) runs only locally.</footer>
+</body>
+</html>

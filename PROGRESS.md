@@ -736,8 +736,12 @@ override conflicts with it. In the image, 20 design configs fix the floorplan (`
     Vercel can't run the tools anyway. It stays local (ADR-024).
   - Checked: 27 files, 2.6 MB. Playwright on desktop and phone width showed no console errors
     and no horizontal scroll.
-  - **Deploy status:** pending. The Vercel token was saved on the session's environment but had
-    not reached the network proxy yet (Vercel answered "missing token").
+  - **Deploy status:** pending. The Vercel token saved on the session's environment never
+    reached Vercel ("missing token"). Since then, the built site is committed in `public/`, with a
+    root `vercel.json`, so importing the repository in Vercel deploys it with no settings.
+- **Branch (2026-12-09):** `main` now exists at the same commit as
+  `claude/intelligent-edison-2cwfi1`. Making it the default needs a repository-settings change,
+  which you make in GitHub (the session was not allowed to); new commits are pushed to both.
 - **Tests:** 444 passed (`-m "not eda"`; 3 Docker tests deselected), 13 of them new: 6 for
   P11-14, 7 for the site and the deploy script. Ruff check and format clean.
 

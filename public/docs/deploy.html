@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deployment and reproduction (Phase 11) · SiliconAI</title>
+<meta name="description" content="SiliconAI: ML for EDA flow cost, PPA and failure diagnosis, tested under pre-registered protocols on real OpenROAD runs.">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top"><a class="brand" href="/index.html">SiliconAI</a><nav><ul><li><a href="/index.html">Overview</a></li><li><a href="/docs/experiments.html">Protocol</a></li><li><a href="/architecture.html">Architecture</a></li><li><a href="/decisions.html">Decisions</a></li><li><a href="https://github.com/RockRK2405/AI-Powered-Semiconductor-Design-Intelligence-EDA-Optimization-Platform" rel="noopener noreferrer">Source</a></li></ul></nav></header>
+<div class="layout">
+<aside class="side"><p class="side-h">Results</p><ul><li><a href="/docs/results_d1_v1.html">Results on dataset D1 v1 (E1–E4)</a></li><li><a href="/docs/results_d1_v2.html">Results on dataset D1 v2 (E1b)</a></li><li><a href="/docs/results_d2.html">Results on dataset D2 v1 (E5: log diagnosis)</a></li><li><a href="/docs/results_rtl.html">Phase 4 results: RTL intelligence (lint gate, AST and Yosys features)</a></li><li><a href="/docs/results_ppa.html">Phase 5 results: E6, PPA from RTL features on unseen designs</a></li><li><a href="/docs/results_verification.html">Phase 6 results: E7, test prioritisation on a simulated RTL regression history (D4)</a></li><li><a href="/docs/results_timing_risk.html">Phase 7 results: E8, signoff timing risk on unseen designs</a></li><li><a href="/docs/results_decision.html">Phase 8 results: E9 (simulated scheduling) and the decision engine</a></li><li><a href="/docs/results_reproduction.html">Phase 11 results: R1 and R2 (reproduction from a fresh clone)</a></li><li><a href="/docs/results_label_quality.html">P11-09 to P11-13 results: first-run overhead in runtime labels (L1–L4)</a></li></ul><p class="side-h">Protocols and guides</p><ul><li><a href="/docs/demo.html">Demo</a></li><li><a href="/docs/deploy.html" aria-current="page">Deployment and reproduction (Phase 11)</a></li><li><a href="/docs/experiments.html">Experiment protocols E1–E4 (pre-registered)</a></li><li><a href="/docs/rtl_features.html">RTL features (Phase 4): definitions</a></li><li><a href="/docs/app.html">The SiliconAI app (Phase 10)</a></li><li><a href="/docs/copilot.html">The SiliconAI copilot (Phase 9)</a></li></ul></aside>
+<main class="doc">
+<h1 id="deployment-and-reproduction-phase-11">Deployment and reproduction (Phase 11)</h1>
+<p>One container image serves two purposes:</p>
+<ul>
+<li>it runs the app (the API and the dashboard, <code>docs/app.md</code>);</li>
+<li>it provides the pinned environment in which the experiments are reproduced
+(<code>docs/results_reproduction.md</code>).</li>
+</ul>
+<p><strong>It is built for one machine.</strong> Both servers are published on that machine's 127.0.0.1 only,
+because neither has authentication.</p>
+<h2 id="the-image">The image</h2>
+<table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>Contents</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Base</td>
+<td><code>ubuntu:24.04</code>, pinned by digest</td>
+<td>Its packages are Yosys 0.33 and Verilator 5.020, the versions that built D3, whose features the app's models were trained on. The build fails if either version changes</td>
+</tr>
+<tr>
+<td>Tools</td>
+<td>Yosys, Verilator, Icarus, GNU time, git (apt)</td>
+<td>Analysis, and the reproduction scripts</td>
+</tr>
+<tr>
+<td>Python</td>
+<td>Ubuntu's 3.12, packages from <code>requirements.lock</code></td>
+<td>The development versions with which E1–E9 ran (<code>pillow</code> differs by a post-release)</td>
+</tr>
+<tr>
+<td>Code and data</td>
+<td>the repository without <code>.git</code>, <code>workspace/</code>, research notes or images (<code>.dockerignore</code>)</td>
+<td>The frozen datasets (about 32 MB) are included; the app and the dashboard need them</td>
+</tr>
+<tr>
+<td>User</td>
+<td><code>siliconai</code>, uid 10001</td>
+<td>Not root</td>
+</tr>
+</tbody>
+</table>
+<p>Build it:</p>
+<pre><code class="language-bash">docker build -t siliconai:local .
+</code></pre>
+<p><strong>Behind a proxy that re-terminates TLS</strong> (a corporate or sandbox proxy), pass its CA bundle as
+a build secret. It is mounted only for the <code>pip install</code> steps and is never stored in a layer:</p>
+<pre><code class="language-bash">docker build --secret id=pip_ca,src=/path/to/ca-bundle.pem -t siliconai:local .
+</code></pre>
+<h2 id="running-it">Running it</h2>
+<pre><code class="language-bash">docker compose up -d
+</code></pre>
+<ul>
+<li>API: <code>http://127.0.0.1:8000</code> (interactive documentation at <code>/docs</code>).</li>
+<li>Dashboard: <code>http://127.0.0.1:8501</code>.</li>
+</ul>
+<p>The API and the dashboard share the history volume <code>siliconai-data</code>, so an analysis made in one
+appears in the other's history.</p>
+<p>Stop the stack, keeping the history:</p>
+<pre><code class="language-bash">docker compose down
+</code></pre>
+<p>Stop it and delete the history volume:</p>
+<pre><code class="language-bash">docker compose down -v
+</code></pre>
+<p><code>scripts/demo.sh</code> starts the stack and runs a short demo (<code>docs/demo.md</code>).</p>
+<h3 id="hardening-in-composeyaml">Hardening in <code>compose.yaml</code></h3>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ports: 127.0.0.1:…</code></td>
+<td>reachable from this machine only</td>
+</tr>
+<tr>
+<td><code>read_only: true</code></td>
+<td>the root filesystem cannot be written. Only <code>/tmp</code> (1 GB tmpfs), the home directory (64 MB tmpfs, owned by the app user) and <code>/data</code> (the history volume) can</td>
+</tr>
+<tr>
+<td><code>cap_drop: [ALL]</code></td>
+<td>no Linux capabilities (verified: <code>CapEff</code> is 0)</td>
+</tr>
+<tr>
+<td><code>no-new-privileges</code></td>
+<td>no privilege escalation through setuid binaries</td>
+</tr>
+<tr>
+<td><code>pids_limit: 512</code></td>
+<td>bounds process creation, for example a fork bomb triggered through a tool</td>
+</tr>
+<tr>
+<td><code>init: true</code></td>
+<td>a minimal init process reaps tool subprocesses</td>
+</tr>
+<tr>
+<td>healthchecks</td>
+<td><code>/health</code> for the API and <code>/_stcore/health</code> for the dashboard</td>
+</tr>
+<tr>
+<td><code>--browser.serverAddress 127.0.0.1</code> (dashboard)</td>
+<td>no outbound request at startup. Listening on 0.0.0.0, Streamlit would otherwise ask <code>checkip.amazonaws.com</code> for the machine's external IP</td>
+</tr>
+</tbody>
+</table>
+<p>Inside the container, the API listens on all interfaces, which it must for port publishing; the
+port is published on 127.0.0.1 only. The Host allowlist (<code>SILICONAI_APP_ALLOWED_HOSTS</code>) still
+applies.</p>
+<h3 id="resources">Resources</h3>
+<p>Each analysis may run Yosys with up to 8 GiB of address space, and two analyses may run at once,
+so the worst case is about 16 GiB. On a smaller machine, set <code>SILICONAI_APP_MAX_CONCURRENT=1</code> in
+<code>compose.yaml</code>.</p>
+<h3 id="what-the-container-adds-and-what-it-does-not">What the container adds, and what it does not</h3>
+<p>Compared with running the app directly (<code>docs/app.md</code>, security limitations):</p>
+<ul>
+<li><strong>Added (P4-13, partly):</strong>
+<ul>
+<li>the EDA tools run as a non-root user, without capabilities, on a read-only filesystem;</li>
+<li>their writes go to tmpfs or the history volume, and are lost or confined when the container
+stops.</li>
+</ul>
+</li>
+<li><strong>Still missing:</strong>
+<ul>
+<li><strong>Network isolation:</strong> a compromised tool process could reach the network from inside the
+container. Blocking egress would also block the published port with plain Docker
+networking. It needs a reverse proxy or a separate tool sandbox (TODO P10-09).</li>
+<li>Authentication, TLS and rate limiting (TODO P10-05, P10-07, P10-08).</li>
+<li>Image signing and a vulnerability scan of the base image and the packages.</li>
+</ul>
+</li>
+</ul>
+<h2 id="the-public-project-site-vercel">The public project site (Vercel)</h2>
+<p><strong>What is public:</strong> a static, read-only site built from this repository's documentation: the
+README, every page in <code>docs/</code>, <code>ARCHITECTURE.md</code> and <code>DECISIONS.md</code> (ADR-027).</p>
+<p><strong>What is not deployed, and why:</strong></p>
+<ul>
+<li><strong>The app</strong> (API and dashboard): it runs Yosys and Verilator on uploaded RTL and has no
+authentication, so it stays on 127.0.0.1 (ADR-024; TODO P10-05, P10-09). Vercel's serverless
+functions could not run those tools anyway.</li>
+<li><strong>Raw records and datasets:</strong> the site shows the documents that report them. The records hold
+host fingerprints, and the datasets are linked in the repository instead.</li>
+</ul>
+<p><strong>How it is safe to publish:</strong></p>
+<ul>
+<li>HTML and one stylesheet: no JavaScript, forms, cookies or API.</li>
+<li>Raw HTML in the Markdown is escaped, not rendered.</li>
+<li>Only images that a page shows are copied, and only from the repository.</li>
+<li><code>vercel.json</code> sends a Content-Security-Policy of <code>default-src 'none'</code> (styles and images from
+the site only), plus <code>X-Frame-Options: DENY</code>, <code>nosniff</code>, <code>no-referrer</code> and a
+Permissions-Policy.</li>
+<li>The deploy script uploads only the built files, and refuses any other file type.</li>
+<li>The token comes from <code>VERCEL_TOKEN</code>, never from the command line or the repository.</li>
+</ul>
+<p><strong>How it is published:</strong></p>
+<ul>
+<li><code>public/</code> holds the built site and is committed. Vercel deploys the repository from GitHub and
+serves <code>public/</code> as is: the root <code>vercel.json</code> sets the output directory and turns off any
+install or build step, so Vercel never runs the project's Python code.</li>
+<li>Every push to the default branch redeploys it.</li>
+<li><strong>After editing any document,</strong> rebuild <code>public/</code> before committing:</li>
+</ul>
+<pre><code class="language-bash">pip install -e &quot;.[site]&quot;
+</code></pre>
+<pre><code class="language-bash">python scripts/build_site.py
+</code></pre>
+<ul>
+<li>A test fails if <code>public/</code> is older than the Markdown, so CI catches a forgotten rebuild.</li>
+<li>The build is deterministic. Links to code and records point to the repository's <code>main</code> branch.</li>
+<li><strong>Without GitHub:</strong> <code>VERCEL_TOKEN=... python scripts/deploy_vercel.py</code> uploads <code>public/</code>
+through Vercel's API (<code>--preview</code> for a preview deployment).</li>
+</ul>
+<p><strong>Limits:</strong></p>
+<ul>
+<li>The site changes only when <code>public/</code> is rebuilt and pushed.</li>
+<li>It has no search.</li>
+</ul>
+<h2 id="reproducing-the-experiments">Reproducing the experiments</h2>
+<p>These steps are the procedure of <code>docs/experiments.md</code> §17. The results are in
+<code>docs/results_reproduction.md</code>.</p>
+<p><strong>R1</strong> re-runs every primary experiment record in the image and compares it leaf by leaf. The
+full set takes 3–4 hours on 4 vCPUs (3.7 h in R1). E7, E8 and E9 take under a minute, and CI runs them on
+every push. First clone the repository:</p>
+<pre><code class="language-bash">git clone &lt;repository url&gt; siliconai &amp;&amp; cd siliconai
+</code></pre>
+<p>Then build the image:</p>
+<pre><code class="language-bash">docker build -t siliconai:local .
+</code></pre>
+<p>Then run the fast subset:</p>
+<pre><code class="language-bash">docker run --rm -v &quot;$PWD:/work&quot; -w /work -e PYTHONPATH=/work/src -e HOME=/tmp --user &quot;$(id -u):$(id -g)&quot; siliconai:local python scripts/reproduce.py --only e7,e8,e9
+</code></pre>
+<p>For all seven jobs, leave out <code>--only</code> (or list <code>e1-e4,e1b,e5,e6,e7,e8,e9</code>). The summary is
+written to <code>reproduction/summary.json</code>, and the exit code is 0 only if every record matches.</p>
+<p><strong>On another machine:</strong> results are identical within a CPU family. On a CPU without AVX-512,
+one E8 value (a secondary PR-AUC) changes in the 5th decimal. Add
+<code>--known-differences experiments/reproduction/known_differences.json</code> to accept the documented
+values: one observed on AMD EPYC 7763, one from an emulation. A CPU that gives yet another value
+fails with the leaf and value printed. CI does this; R1 did not need it. Details are in
+<code>docs/results_reproduction.md</code>.</p>
+<p><strong>R2</strong> regenerates six D1 runs with the pinned ORFS image, then compares them with D1, freezes
+them as a dataset and runs E1 on it. It runs on the host, which needs Docker and the ORFS image,
+GNU time, and the Python packages:</p>
+<pre><code class="language-bash">pip install -r requirements.lock &amp;&amp; pip install --no-deps -e .
+</code></pre>
+<pre><code class="language-bash">scripts/reproduce_mini_d1.sh workspace/mini_d1
+</code></pre>
+</main>
+</div>
+<footer class="foot">A static, read-only snapshot of the repository's documentation. Every number comes from a committed experiment record. The app itself (RTL upload and EDA tools) runs only locally.</footer>
+</body>
+</html>

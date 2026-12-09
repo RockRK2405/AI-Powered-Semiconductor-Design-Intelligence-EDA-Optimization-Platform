@@ -1,0 +1,730 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Architecture Decision Records · SiliconAI</title>
+<meta name="description" content="SiliconAI: ML for EDA flow cost, PPA and failure diagnosis, tested under pre-registered protocols on real OpenROAD runs.">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top"><a class="brand" href="/index.html">SiliconAI</a><nav><ul><li><a href="/index.html">Overview</a></li><li><a href="/docs/experiments.html">Protocol</a></li><li><a href="/architecture.html">Architecture</a></li><li><a href="/decisions.html" aria-current="page">Decisions</a></li><li><a href="https://github.com/RockRK2405/AI-Powered-Semiconductor-Design-Intelligence-EDA-Optimization-Platform" rel="noopener noreferrer">Source</a></li></ul></nav></header>
+<div class="layout">
+<aside class="side"><p class="side-h">Results</p><ul><li><a href="/docs/results_d1_v1.html">Results on dataset D1 v1 (E1–E4)</a></li><li><a href="/docs/results_d1_v2.html">Results on dataset D1 v2 (E1b)</a></li><li><a href="/docs/results_d2.html">Results on dataset D2 v1 (E5: log diagnosis)</a></li><li><a href="/docs/results_rtl.html">Phase 4 results: RTL intelligence (lint gate, AST and Yosys features)</a></li><li><a href="/docs/results_ppa.html">Phase 5 results: E6, PPA from RTL features on unseen designs</a></li><li><a href="/docs/results_verification.html">Phase 6 results: E7, test prioritisation on a simulated RTL regression history (D4)</a></li><li><a href="/docs/results_timing_risk.html">Phase 7 results: E8, signoff timing risk on unseen designs</a></li><li><a href="/docs/results_decision.html">Phase 8 results: E9 (simulated scheduling) and the decision engine</a></li><li><a href="/docs/results_reproduction.html">Phase 11 results: R1 and R2 (reproduction from a fresh clone)</a></li><li><a href="/docs/results_label_quality.html">P11-09 to P11-13 results: first-run overhead in runtime labels (L1–L4)</a></li></ul><p class="side-h">Protocols and guides</p><ul><li><a href="/docs/demo.html">Demo</a></li><li><a href="/docs/deploy.html">Deployment and reproduction (Phase 11)</a></li><li><a href="/docs/experiments.html">Experiment protocols E1–E4 (pre-registered)</a></li><li><a href="/docs/rtl_features.html">RTL features (Phase 4): definitions</a></li><li><a href="/docs/app.html">The SiliconAI app (Phase 10)</a></li><li><a href="/docs/copilot.html">The SiliconAI copilot (Phase 9)</a></li></ul></aside>
+<main class="doc">
+<h1 id="architecture-decision-records">Architecture Decision Records</h1>
+<p>Status values: <strong>Proposed</strong> (awaiting your review) · <strong>Accepted</strong> · <strong>Superseded</strong>.</p>
+<hr />
+<h2 id="adr-001--one-repository-modular-monolith">ADR-001 — One repository, modular monolith</h2>
+<ul>
+<li><strong>Status:</strong> Accepted (by your direction to merge four projects into one).</li>
+<li><strong>Context:</strong> four separate projects would duplicate data plumbing and fail to show integration.</li>
+<li><strong>Alternatives:</strong> separate repos; microservices.</li>
+<li><strong>Choice:</strong> one Python package with internal module boundaries.</li>
+<li><strong>Rationale:</strong> shared run registry and features; simplest deployment.</li>
+<li><strong>Trade-offs:</strong> module boundaries must be enforced by discipline and tests, not by the network.</li>
+</ul>
+<h2 id="adr-002--data-engine-before-models-reorder-phase-2-as-data-engine--runtime">ADR-002 — Data engine before models; reorder Phase 2 as &quot;Data engine + Runtime&quot;</h2>
+<ul>
+<li><strong>Status:</strong> Accepted (approved 2026-11-24, end of Phase 0).</li>
+<li><strong>Context:</strong> every module needs real tool outputs. Runtime/memory labels exist only if we run
+the flow ourselves.</li>
+<li><strong>Alternatives:</strong> start from external datasets (CircuitNet, OpenABC-D); start from synthetic data.</li>
+<li><strong>Choice:</strong> Phase 1 brings up the toolchain and a pilot. Phase 2 builds the sweep runner and the
+runtime models on the data it produces.</li>
+<li><strong>Rationale:</strong> external datasets don't confirm runtime/memory labels; synthetic labels are
+not acceptable for headline results.</li>
+<li><strong>Trade-offs:</strong> compute-bound; first ML results come later than with a downloaded dataset.</li>
+</ul>
+<h2 id="adr-003--primary-research-contribution-uncertainty-aware-cross-stage-flow-cost-prediction">ADR-003 — Primary research contribution: uncertainty-aware cross-stage flow-cost prediction</h2>
+<ul>
+<li><strong>Status:</strong> Accepted (approved 2026-11-24, end of Phase 0).</li>
+<li><strong>Context:</strong> <code>research/04</code> scoring. RTL→PPA and congestion are mature; flow cost + UQ are thin.</li>
+<li><strong>Alternatives:</strong> RTL→PPA as headline; LLM copilot as headline; verification ranking as headline.</li>
+<li><strong>Choice:</strong> H1–H4 as the primary contribution; log corpus (H5) as the supporting contribution.</li>
+<li><strong>Rationale:</strong> feasible on CPU, measurable, reproducible, defensible.</li>
+<li><strong>Trade-offs:</strong> less &quot;flashy&quot; than an LLM headline; the novelty depends on the systematic search.</li>
+</ul>
+<h2 id="adr-004--sqlite--parquet-defer-postgresql">ADR-004 — SQLite + Parquet; defer PostgreSQL</h2>
+<ul>
+<li><strong>Status:</strong> Accepted (approved 2026-11-24, end of Phase 0).</li>
+<li><strong>Context:</strong> single-user, write-light workload.</li>
+<li><strong>Choice:</strong> SQLite for the registry/metadata; Parquet for analytic datasets.</li>
+<li><strong>Trade-offs:</strong> no concurrent writers. Migrate (SQLAlchemy Core keeps this cheap) if Phase 10 needs it.</li>
+</ul>
+<h2 id="adr-005--tabular-gradient-boosted-trees-over-gnns">ADR-005 — Tabular gradient-boosted trees over GNNs</h2>
+<ul>
+<li><strong>Status:</strong> Accepted (approved 2026-11-24, end of Phase 0).</li>
+<li><strong>Context:</strong> no GPU; hundreds to low thousands of rows; tabular stage metrics.</li>
+<li><strong>Choice:</strong> linear baselines → RF → XGBoost (+ quantile). No PyTorch in the plan.</li>
+<li><strong>Trade-offs:</strong> cannot learn netlist structure directly. This is acceptable because RTL→PPA SOTA
+is not our claim.</li>
+</ul>
+<h2 id="adr-006--experiment-tracking-json-records-first-mlflow-later-if-justified">ADR-006 — Experiment tracking: JSON records first, MLflow later if justified</h2>
+<ul>
+<li><strong>Status:</strong> Accepted (approved 2026-11-24, end of Phase 0).</li>
+<li><strong>Choice:</strong> each experiment writes <code>experiments/&lt;id&gt;.json</code> (params, dataset hash, git SHA,
+metrics, seed). Adopt MLflow when comparisons become painful (more than about 50 runs).</li>
+<li><strong>Trade-offs:</strong> no UI at first; the Streamlit page can render the JSON.</li>
+</ul>
+<h2 id="adr-007--hand-implemented-conformal-prediction">ADR-007 — Hand-implemented conformal prediction</h2>
+<ul>
+<li><strong>Status:</strong> Accepted (approved 2026-11-24, end of Phase 0).</li>
+<li><strong>Choice:</strong> implement split-conformal, CQR and Mondrian ourselves, with property tests that
+check coverage on synthetic data. MAPIE stays an optional cross-check.</li>
+<li><strong>Rationale:</strong> about 100 lines of code; deep understanding for interviews; few dependencies.</li>
+</ul>
+<h2 id="adr-008--log-diagnosis-classical-pipeline-first-llm-optional">ADR-008 — Log diagnosis: classical pipeline first, LLM optional</h2>
+<ul>
+<li><strong>Status:</strong> Accepted (approved 2026-11-24, end of Phase 0).</li>
+<li><strong>Choice:</strong> Drain templates → features → linear/GBM classifier + anomaly detector + evidence lines.
+An LLM may later <em>phrase</em> explanations, but only from the extracted evidence.</li>
+<li><strong>Rationale:</strong> measurable (F1, evidence precision), cheap, no hallucinated causes.</li>
+</ul>
+<h2 id="adr-009--labels-only-from-real-tools-synthetic-elements-are-tagged">ADR-009 — Labels only from real tools; synthetic elements are tagged</h2>
+<ul>
+<li><strong>Status:</strong> Accepted (project rule).</li>
+<li><strong>Choice:</strong> generated RTL and injected faults are allowed and are recorded as <code>design_origin</code>
+and <code>injected_fault</code> columns. All metrics and labels come from actual tool runs.</li>
+</ul>
+<h2 id="adr-010--route-to-openroad-official-orfs-docker-image-pinned-by-digest">ADR-010 — Route to OpenROAD: official ORFS Docker image, pinned by digest</h2>
+<ul>
+<li><strong>Status:</strong> Accepted (Phase 1, 2026-11-24).</li>
+<li><strong>Context:</strong> none of OpenROAD/OpenSTA is packaged in Ubuntu apt; the GitHub release API is not
+reachable from this cloud session; a source build is estimated at ~1 h.</li>
+<li><strong>Alternatives tried / considered:</strong> (a) prebuilt release binaries: blocked here; (b) source build:
+slow, and pins nothing beyond our own build; (c) <strong>Docker image <code>openroad/orfs</code></strong>; (d) OpenLane 2
+(needs Nix or Docker anyway); (e) your own machine.</li>
+<li><strong>Choice:</strong> (c). Image <code>openroad/orfs@sha256:620c13d94b80290ccaa6d6d7fbaef9632bdb06ba7e6aedb88da845159b840c09</code>
+(built 2026-11-23; contains Yosys 0.68+post, OpenROAD, KLayout). Every run records this digest.</li>
+<li><strong>Rationale:</strong> one artifact pins every tool version; the same image runs on any Linux/WSL2 machine,
+so data generation can move to your machine later without changing tool versions.</li>
+<li><strong>Trade-offs / caveats:</strong> in this cloud container the Docker daemon is not started by default; we
+start <code>dockerd</code> manually as a background process. The <code>openroad -version</code> string inside the
+image reports <code>unknown</code>, so the <strong>image digest is the version of record</strong>. A <code>latest</code> tag moves:
+datasets must only mix runs with the same digest (enforced in Phase 2 dataset build).</li>
+</ul>
+<h2 id="adr-011--runtimememory-labels-come-from-orfss-in-container-per-step-measurement">ADR-011 — Runtime/memory labels come from ORFS's in-container per-step measurement</h2>
+<ul>
+<li><strong>Status:</strong> Accepted (Phase 1).</li>
+<li><strong>Context:</strong> wrapping <code>docker run</code> with GNU time would measure the Docker CLI (≈32 MB), not the
+tools. ORFS's <code>scripts/run_command.py</code> already appends, per command, <code>Elapsed time … CPU time … Peak memory …KB</code> measured inside the container.</li>
+<li><strong>Choice:</strong> parse those lines per step (<code>eda/orfs_parse.py</code>); sum wall/CPU over commands in a
+step, take max peak memory. GNU time (<code>eda/runner.py</code>) is used for tools we run directly on the host.</li>
+<li><strong>Trade-offs:</strong> we depend on ORFS's log format; a regex unit test on real log excerpts guards it,
+and a step with no timing line is stored with NULL timing rather than guessed.</li>
+<li><strong>Amended by ADR-015:</strong> a timing line that belongs to a nested sub-step is subtracted, not added.</li>
+</ul>
+<h2 id="adr-012--scikit-learn-histgradientboosting-instead-of-xgboost">ADR-012 — scikit-learn HistGradientBoosting instead of XGBoost</h2>
+<ul>
+<li><strong>Status:</strong> Accepted (Phase 2, 2026-11-24).</li>
+<li><strong>Context:</strong> ADR-005 chose gradient-boosted trees; D1 has hundreds of rows, not millions.</li>
+<li><strong>Alternatives:</strong> XGBoost, LightGBM.</li>
+<li><strong>Choice:</strong> <code>sklearn.ensemble.HistGradientBoostingRegressor</code> (native NaN handling, quantile loss
+for CQR). No extra dependency.</li>
+<li><strong>Trade-offs:</strong> fewer tuning knobs; XGBoost can be added as a cross-check if HGB looks limiting.</li>
+</ul>
+<h2 id="adr-013--generated-designs-are-bind-mounted-read-only-into-the-orfs-image">ADR-013 — Generated designs are bind-mounted read-only into the ORFS image</h2>
+<ul>
+<li><strong>Status:</strong> Accepted (Phase 2).</li>
+<li><strong>Context:</strong> ORFS expects designs under <code>flow/designs/&lt;platform&gt;/&lt;name&gt;/</code> inside the image.</li>
+<li><strong>Choice:</strong> <code>rtlgen</code> writes <code>config.mk</code> + SDC + RTL on the host. The run mounts that one
+directory read-only at its ORFS path. Only <code>sai_*</code> names may be mounted (never shadows a
+bundled design), and only plain absolute paths (no <code>--mount</code> syntax injection).</li>
+<li><strong>Trade-offs:</strong> v1 supports nangate45 only, reusing gcd's fine power grid for small blocks.</li>
+</ul>
+<h2 id="adr-014--collection-in--2-h-chunks-committed-jsonl-is-the-durable-registry">ADR-014 — Collection in ≤ 2 h chunks; committed JSONL is the durable registry</h2>
+<ul>
+<li><strong>Status:</strong> Accepted (Phase 2).</li>
+<li><strong>Context:</strong> this container stops background jobs (dockerd included) after 2 h and is
+reclaimed when idle. SQLite in the git-ignored workspace is not durable.</li>
+<li><strong>Choice:</strong> each chunk restarts dockerd, runs a budgeted <code>siliconai sweep</code>, then
+<code>siliconai export</code> writes sorted JSONL to <code>data/d1/registry/</code> and the chunk's ORFS logs to
+<code>data/d1/logs/&lt;chunk&gt;.tar.gz</code>, and both are committed. <code>siliconai import</code> restores the registry
+in a fresh container. Runs whose labels were contaminated are removed with <code>siliconai forget</code>,
+and parser fixes are applied with <code>siliconai reparse</code>; both append to <code>data/d1/corrections.jsonl</code>.</li>
+<li><strong>Trade-offs:</strong> git holds data (a few MB). This is acceptable at this scale; move to object storage if it grows.</li>
+</ul>
+<h2 id="adr-015--nested-sub-steps-clean-re-runs-and-correcting-recorded-data">ADR-015 — Nested sub-steps, clean re-runs, and correcting recorded data</h2>
+<ul>
+<li><strong>Status:</strong> Accepted (Phase 2, 2026-11-24). Found while collecting D1 chunk c04.</li>
+<li><strong>Context:</strong> three defects surfaced while collecting D1.
+<ul>
+<li><strong>(1) Nested timing counted twice.</strong> ORFS runs the logic-equivalence check inside CTS
+(<code>4_rsz_lec</code> in <code>4_1_cts</code>) and inside the final report (<code>6_final_lec</code> in <code>6_report</code>). It
+echoes the check's <code>Elapsed time</code> line into the parent log, and the parent's own line already
+includes that time. Summing per ADR-011 counted it twice, inflating cts and finish labels by up
+to 2.4× on large designs. A survey of all 223 multi-line logs found only this pattern.</li>
+<li><strong>(2) A killed run leaves <code>5_2_route.tmp.log</code>.</strong> The schema correctly rejected the step name,
+which crashed chunk c04 before the run was recorded.</li>
+<li><strong>(3) Re-runs reused stale outputs.</strong> Nothing cleared a variant's directories first, so a
+re-run let ORFS <code>make</code> reuse an earlier attempt's results. One run (<code>aes_gf180_44136fa3_r0</code>,
+left half-done by an interrupted probe) was recorded as a 29 s success with 591 s of stale
+step logs.</li>
+</ul>
+</li>
+<li><strong>Choice:</strong>
+<ul>
+<li>A step whose (single) timing line appears in another step's log is nested in it. The parent
+keeps its own lines minus the nested ones, so steps add up to the flow time exactly. If the
+subtraction would go negative, the parser warns and sums instead.</li>
+<li><code>X.tmp.log</code> is recorded as step X, unfinished (no timing). Other unrecognized names are skipped.</li>
+<li>If step records are rejected, the run is still recorded and the error is logged.</li>
+<li>Before each run, the sweep deletes that variant's <code>results/</code>, <code>objects/</code>, <code>logs/</code> and
+<code>reports/</code>.</li>
+<li>Recorded data is corrected only by reproducible commands that append to a corrections log:
+<code>siliconai reparse</code> re-parses runs from their original logs (run records untouched), and
+<code>siliconai forget</code> removes a contaminated run so it is re-collected.</li>
+</ul>
+</li>
+<li><strong>Verification:</strong> after the correction, Σ step time ≤ container wall time for every run (max
+ratio 0.995; it was up to 1.12, or 20× for the stale run). Only the cts and finish labels changed
+(median ×0.79 and ×0.89). The Phase 1 report was regenerated, and its corrected numbers are
+marked in PROGRESS.md. No model had been trained, and D1 had not been frozen.</li>
+<li><strong>Trade-offs:</strong> nesting is detected from identical timing lines (wall, CPU and peak memory to
+the recorded precision), not from ORFS internals. An exact coincidence between unrelated steps is
+negligible, and the negative-remainder guard catches implausible cases.</li>
+</ul>
+<h2 id="adr-016--drain-template-mining-implemented-in-the-repository">ADR-016 — Drain template mining implemented in the repository</h2>
+<ul>
+<li><strong>Status:</strong> Accepted (Phase 3, 2026-11-25).</li>
+<li><strong>Context:</strong> E5 needs log templates learned from training runs only, with a <code>match</code> that never
+learns from test runs, so a held-out design cannot leak into the template set. Installing the
+<code>drain3</code> package was refused by this environment's permission policy.</li>
+<li><strong>Choice:</strong> <code>log_intelligence/drain.py</code> is a small, tested implementation of Drain (fixed-depth
+prefix tree, token-similarity threshold). Parameters are depth 4 and similarity 0.5, fixed in the protocol.
+<ul>
+<li>It masks paths, quoted strings, hex and stand-alone numbers before parsing. Message codes such as <code>GPL-0301</code> and units such as <code>um^2</code> are kept.</li>
+<li><code>add</code>/<code>fit</code> learn; <code>match</code> only looks up.</li>
+<li>Line length and token count are capped, because logs are untrusted.</li>
+</ul>
+</li>
+<li><strong>Consequence found in E5 (post hoc):</strong> masking every stand-alone number also erases make's exit
+code, so <code>Error 247</code> (killed for memory) and <code>Error 2</code> become one template. A later version
+should keep exit codes and message IDs (TODO P3-13). Under the pre-registered protocol the masking
+was not changed after seeing D2.</li>
+<li><strong>Trade-offs:</strong> about 150 lines to maintain, and no upstream fixes. It is easy to audit, and its behaviour is fixed by tests.</li>
+</ul>
+<h2 id="adr-017--faults-are-injected-as-read-only-overlay-designs-rtl-faults-skipped-on-the-slang-frontend">ADR-017 — Faults are injected as read-only overlay designs; RTL faults skipped on the slang frontend</h2>
+<ul>
+<li><strong>Status:</strong> Accepted (Phase 3, 2026-11-25).</li>
+<li><strong>Context:</strong> fault injection must not modify the ORFS image or the original design. It must be
+reproducible from the repository, and every faulted run must be tied to a known label decided before it runs.</li>
+<li><strong>Choice:</strong>
+<ul>
+<li>Each faulted design is a directory <code>sai_fi_&lt;name&gt;_&lt;hash&gt;</code>. It holds the base <code>config.mk</code> followed by an injection block, plus mutated copies of RTL/SDC where the fault needs them. It is bind-mounted read-only next to the original design (as for generated designs, ADR-013).</li>
+<li>The directory name hashes the fault's identity (platform, base, group, class, variant), so a run ID names its fault uniquely within a corpus. It does <em>not</em> hash the generated content: after an injector change (as with P3-11) the same fault keeps its name. A new corpus therefore needs its own workspace, and its records must say which code version built it.</li>
+<li>Flow variables that the platform config reassigns are injected with make's <code>override export</code>, for example the routing layers on nangate45.</li>
+<li>On the two bases whose ORFS config uses the slang frontend, the 9 RTL-frontend faults are skipped. In this image slang prints the same single line (&quot;Design elaboration failed&quot;) for all of them, so no log-based method could separate them, and including them would only add noise labels.</li>
+</ul>
+</li>
+<li><strong>Known defect (post hoc, results_d2 §3):</strong> copying a mutated RTL file into the overlay breaks
+a <em>relative</em> <code>`include</code> in the original source directory. On aes this turned 7 syntax and
+elaboration injections into missing-include failures. <strong>Fixed (P3-11, 2026-11-29):</strong> a mutated bundled top file now
+adds its original directory to <code>VERILOG_INCLUDE_DIRS</code>. The re-probe on aes (<code>data/d2/probe/p3_11_aes_include.*</code>) shows
+all 8 RTL-mutating faults failing with their injected class. D2 v1 itself is frozen and unchanged.</li>
+<li><strong>Trade-offs:</strong>
+<ul>
+<li>Injected faults are cleaner than real failures.</li>
+<li>Some injections do not manifest on every design (25 of 320 on D2). They are reported, not relabelled.</li>
+</ul>
+</li>
+</ul>
+<h2 id="adr-018--rtl-features-three-tools-one-synthesis-view-untrusted-input-handled-in-two-layers">ADR-018 — RTL features: three tools, one synthesis view, untrusted input handled in two layers</h2>
+<ul>
+<li><strong>Status:</strong> Accepted (Phase 4, 2026-11-29).</li>
+<li><strong>Context:</strong>
+<ul>
+<li>RTL features feed the PPA baseline (Phase 5) and, later, the risk models.</li>
+<li>Users will upload RTL, so it is untrusted input. Yosys evaluates <code>$readmem*</code> while
+elaborating, so it can be made to read files.</li>
+<li>No single tool gives source-level and hardware-level features for every design.</li>
+</ul>
+</li>
+<li><strong>Choice:</strong>
+<ul>
+<li><strong>pyslang for source-level (AST) features</strong>, from the elaborated design.
+<ul>
+<li>It runs in a separate <code>python -I</code> process through <code>run_tool</code>, with a timeout and a
+memory limit.</li>
+<li>Preferred over Pyverilog for full SystemVerilog support (research/06).</li>
+</ul>
+</li>
+<li><strong>Yosys's own Verilog frontend for hardware-level features:</strong>
+<ul>
+<li>coarse cells after <code>opt -nodffe -nosdff</code> (as in <code>synth</code>), with RAM and ROM counted
+separately;</li>
+<li>FSMs via <code>fsm_detect -ignore-self-reset</code>;</li>
+<li>generic <code>synth</code> cell counts as a technology-independent size measure.</li>
+</ul>
+</li>
+<li><strong>Verilator <code>--lint-only</code> as the gate.</strong> A <code>fail</code> stops the pipeline. Unknown Verilator
+metacomments are downgraded, because they are version-specific directives.</li>
+<li><strong>One synthesis view for all three tools:</strong>
+<ul>
+<li><code>SYNTHESIS</code> defined;</li>
+<li>delays ignored;</li>
+<li>all files form one compilation unit;</li>
+<li>a missing <code>`timescale</code> is a warning.</li>
+</ul>
+</li>
+<li><strong>Untrusted input:</strong>
+<ul>
+<li>staged into a private directory: bare names, size limits, <code>`include</code> of bare names
+only;</li>
+<li>file-access system tasks refused <strong>twice</strong>: lexically (comments removed), then on the
+preprocessed token stream in the AST worker, which defeats macro token pasting. Yosys
+runs only after both checks pass.</li>
+</ul>
+</li>
+</ul>
+</li>
+<li><strong>Alternatives rejected:</strong>
+<ul>
+<li><strong>Banning token pasting outright.</strong> It was my first version, and it refused aes, jpeg and
+ibex: licence banners contain <code>``</code>, and ibex's assertion macros paste tokens.</li>
+<li><strong>Running the Yosys stage in the ORFS image</strong> (which has the yosys-slang frontend). It is
+heavier, needs Docker for every request, and the host Yosys reads 32 of 33 D1 RTL designs.
+It is kept as P4-09 for ibex.</li>
+</ul>
+</li>
+<li><strong>Trade-offs:</strong>
+<ul>
+<li>AST and Yosys features disagree on real designs (results_rtl.md §5). Yosys removes
+constant flops, infers ROMs and turns arrays into registers. Both families are kept, and
+the disagreements are documented, not reconciled.</li>
+<li>The upload path still lacks an OS-level sandbox (P4-13).</li>
+</ul>
+</li>
+</ul>
+<h2 id="adr-019--the-ppa-estimate-is-the-log-linear-size-baseline-not-a-learned-model">ADR-019 — The PPA estimate is the log-linear size baseline, not a learned model</h2>
+<ul>
+<li><strong>Status:</strong> Accepted (Phase 5, 2026-11-29). Based on E6 (<code>docs/results_ppa.md</code>).</li>
+<li><strong>Context:</strong> E6 compared four models against BL on unseen design groups:
+<ul>
+<li>BL: ln(area) from ln(Yosys generic cell count) and platform;</li>
+<li>the residual hybrid, Ridge, RF and HGB, using all RTL features.</li>
+</ul>
+</li>
+<li><strong>Findings:</strong>
+<ul>
+<li>No model beat BL significantly. Pure tree models were significantly worse.</li>
+<li>On real ORFS designs, BL's MAE is 0.215 against the hybrid's 0.377.</li>
+</ul>
+</li>
+<li><strong>Choice:</strong>
+<ul>
+<li>Area and cell count are estimated with BL, and the estimate is reported with its measured
+error: median 25.5% on unseen designs, larger for memory-heavy designs.</li>
+<li>No fmax estimate is offered. Nothing beat BL, and BL was barely better than the platform
+median.</li>
+<li>Power is not offered until a pre-registered test on new designs confirms the secondary
+finding (structural features beat BL on a default-activity power proxy). See TODO P5-05.</li>
+</ul>
+</li>
+<li><strong>Trade-offs:</strong>
+<ul>
+<li>BL ignores design structure, so it cannot tell two designs of equal generic size apart.</li>
+<li>It needs a Yosys generic synthesis, which takes seconds to a minute on the D1 designs;
+AST-only estimates are 2.0–2.7× worse (E6 ablation).</li>
+</ul>
+</li>
+</ul>
+<h2 id="adr-020--regression-ordering-uses-the-failure-history-heuristic-not-a-learned-ranker">ADR-020 — Regression ordering uses the failure-history heuristic, not a learned ranker</h2>
+<ul>
+<li><strong>Status:</strong> Accepted (Phase 6, 2026-11-29). Based on E7 (<code>docs/results_verification.md</code>).</li>
+<li><strong>Context:</strong> E7 compared learned rankers with simple orderings on D4, a simulated mutation
+history of 16 designs, in a pre-registered test:
+<ul>
+<li>HGB was significantly <em>worse</em> than coverage+history (CH): ΔAPFD −0.013 [−0.024, −0.001].
+It was also worse in the temporal split.</li>
+<li>Logistic regression tied CH.</li>
+<li>History-based orderings beat random by about 0.1 APFD, and by about 0.25 on commits where
+failures are sparse.</li>
+<li>Coverage added nothing measurable over history.</li>
+</ul>
+</li>
+<li><strong>Choice:</strong>
+<ul>
+<li>The product orders tests by failure history (H), with coverage of the changed lines as the
+first key when coverage exists (CH).</li>
+<li>Where test costs differ a lot, shortest-first is shown as well. It had the best
+cost-weighted APFDc, because most tests fail together in D4.</li>
+</ul>
+</li>
+<li><strong>Trade-offs:</strong>
+<ul>
+<li>D4's golden-trace suites make failures unrealistically dense (median 80% of tests fail per
+bug), which compresses every APFD difference.</li>
+<li>A learned ranker might help on a realistic suite. That needs D4 v2 and a new
+pre-registration (P6-06, P6-07). It is not assumed.</li>
+</ul>
+</li>
+</ul>
+<h2 id="adr-021--timing-risk-the-floorplan-slack-sign-after-floorplan-no-pre-run-timing-risk-yet">ADR-021 — Timing risk: the floorplan-slack sign after floorplan; no pre-run timing risk yet</h2>
+<ul>
+<li><strong>Status:</strong> Accepted (Phase 7, 2026-11-29). Based on E8 (<code>docs/results_timing_risk.md</code>).</li>
+<li><strong>Context:</strong>
+<ul>
+<li>D1 supports one risk label, signoff setup violation. Hold, DRC and run-failure risk lack
+positives.</li>
+<li>Before the run, E8's model beat the platform base rate. But the label follows design origin
+almost exactly (ORFS always fails, generated designs pass), and an origin-only predictor is
+near-perfect, so nothing shows that RTL depth and clock predict closure.</li>
+<li>After floorplan, the sign of the floorplan WNS mispredicted only 7 of 354 runs, and
+calibrated models did not improve on it.</li>
+</ul>
+</li>
+<li><strong>Choice:</strong>
+<ul>
+<li>Report signoff-timing risk after floorplan as the slack-sign rule, with its measured record.</li>
+<li>Offer no pre-run timing risk until a clock-period sweep gives within-design variation
+(P7-06).</li>
+<li>Treat later-stage probabilities as a candidate for a pre-registered test (P7-07).</li>
+</ul>
+</li>
+<li><strong>Trade-offs:</strong> the warning comes only after floorplan, not before the run. But floorplan is a
+small fraction of the flow, so it is still early.</li>
+</ul>
+<h2 id="adr-022--the-decision-engine-only-validated-components-evidence-on-every-recommendation">ADR-022 — The decision engine: only validated components, evidence on every recommendation</h2>
+<ul>
+<li><strong>Status:</strong> Accepted (Phase 8, 2026-11-29). Based on E9 (<code>docs/results_decision.md</code>) and
+ADR-016/019/020/021.</li>
+<li><strong>Context:</strong>
+<ul>
+<li>E9 showed that requesting resources at B1's conformal upper bounds beats a static
+per-platform policy on mean log-regret (−0.211 [−0.329, −0.080]).</li>
+<li>At 90% per resource, though, the kill rate is 16%, and total reserved GB·h is no better
+than STATIC_MAX.</li>
+<li>At 95% per resource the kill rate is 7.9%, and total GB·h and turnaround are the lowest of
+all policies.</li>
+</ul>
+</li>
+<li><strong>Choice:</strong>
+<ul>
+<li>The engine (<code>decision/engine.py</code>) builds recommendations only from components that passed,
+or were chosen by, their tests: B1 + conformal requests, the floorplan-slack timing rule, BL
+area, rules-first triage, and history test ordering.</li>
+<li>Each recommendation carries a status (OBSERVED, PREDICTED, RECOMMENDED or ABSTAIN) and its
+evidence: the model or rule, the dataset hash, the experiment record and the ADR.</li>
+<li>Resource requests default to <strong>95% per resource</strong>. This choice rests on E9's secondary
+results, not on a pre-registered comparison, and <code>--alpha</code> changes it.</li>
+<li>The engine abstains, recommending the per-platform maximum, when the platform has no
+training runs or the size is outside [½ ×, 2 ×] the training range. This support check was
+not evaluated.</li>
+</ul>
+</li>
+<li><strong>Trade-offs:</strong> the scheduler in E9 is simplified, so no production saving is claimed. The
+timing and diagnosis parts are as good as their own experiments showed, and no better.</li>
+</ul>
+<h2 id="adr-023--copilot-a-messages-api-tool-loop-over-read-only-tools-answers-checked-by-code">ADR-023 — Copilot: a Messages API tool loop over read-only tools, answers checked by code</h2>
+<ul>
+<li><strong>Status:</strong> Accepted (Phase 9, 2026-11-29). The user chose the surface and chose to make no
+paid calls yet.</li>
+<li><strong>Context:</strong>
+<ul>
+<li>The copilot must answer only from SiliconAI's own data, and its claims must be checkable
+(research gap G6).</li>
+<li>Two places to run the agent loop were offered: our own Messages API loop, or Anthropic's
+Managed Agents. The user chose the Messages API loop, hosted in the repository.</li>
+<li>The user approved no API spend, so the build had to be testable without the model.</li>
+</ul>
+</li>
+<li><strong>Choice:</strong>
+<ul>
+<li><strong>Model and loop:</strong> <code>claude-opus-5-5</code> with adaptive thinking and effort <code>medium</code>, called
+through <code>client.beta.messages.create</code> with the server-side refusal fallback. The manual loop
+keeps every tool result for verification, caps steps, and takes an injectable client, so
+tests run on a stub.</li>
+<li><strong>Tools:</strong> 8 read-only tools return facts with stable ids, kinds and source paths.
+Arguments are validated, and tool output is passed as data.</li>
+<li><strong>Answers:</strong> they come through a strict <code>submit_answer</code> tool as tagged, cited sentences.
+Forced <code>tool_choice</code> is unavailable on this model, so the prompt asks for it and the loop
+re-prompts once.</li>
+<li><strong>Checking:</strong> a pure-Python verifier checks citation existence and numeric grounding. The
+model never grades itself.</li>
+<li><strong>Gold set:</strong> 44 questions, generated from committed data. A test proves each one is
+answerable from tool output.</li>
+<li><strong>E10</strong> is pre-registered but not run.</li>
+</ul>
+</li>
+<li><strong>Trade-offs:</strong>
+<ul>
+<li>The verifier checks numbers and ids, not the meaning of a sentence.</li>
+<li>The tools cover frozen data only (no log access yet).</li>
+<li>Until E10 runs, the copilot's real accuracy is unknown.</li>
+</ul>
+</li>
+</ul>
+<h2 id="adr-024--unified-app-one-service-behind-fastapi-and-the-dashboard-local-only-by-design">ADR-024 — Unified app: one service behind FastAPI and the dashboard, local-only by design</h2>
+<ul>
+<li><strong>Status:</strong> Accepted (Phase 10, 2026-11-29).</li>
+<li><strong>Context:</strong>
+<ul>
+<li>Phase 10 joins the parts into an app: upload RTL → lint → features → predictions with
+intervals → report, with a history.</li>
+<li>The master prompt's security rules apply in full: validate uploads, restrict types and
+sizes, never execute uploads, treat RTL as untrusted, safe subprocesses with timeouts,
+generic errors, no secrets in the repository, separate test and development data.</li>
+<li>There is no user management, and no deployment target has been chosen.</li>
+</ul>
+</li>
+<li><strong>Choice:</strong>
+<ul>
+<li><strong>One service</strong> (<code>app/service.py</code>) does validation, analysis, predictions and history. The
+FastAPI API (<code>app/api.py</code>) and the Streamlit tabs are thin front ends over it, so both
+enforce the same checks.</li>
+<li><strong>Synchronous analysis</strong> within a request, with at most 2 analyses at once (503 beyond).
+Small designs take seconds. A job queue can come later without changing the report format.</li>
+<li><strong>Predictions are the validated ones only:</strong> B1 + conformal requests (E9) and BL area
+(E6), each with its evidence. A single support check makes all three abstain for an unseen
+platform or size. Area gives no number when it abstains.</li>
+<li><strong>The 95% request level</strong> (ADR-022) is kept for the pre-run requests too. E9 tested 90%
+from RTL and 95% after synthesis, but not this combination; that is written in every
+report and in <code>docs/app.md</code>.</li>
+<li><strong>History:</strong> SQLite in its own file (<code>SILICONAI_APP_DB</code>). It stores the report and an input
+digest, never the uploaded RTL, and it never feeds a model.</li>
+<li><strong>Local-only security posture:</strong> no authentication, so both servers bind to 127.0.0.1.
+Against browser attacks on a local server, unsafe requests are checked: a cross-site
+<code>Origin</code> gets 403, an unknown <code>Host</code> gets 400 (DNS rebinding), and a missing
+<code>Content-Length</code> gets 411 (an unbounded chunked spool).</li>
+</ul>
+</li>
+<li><strong>Alternatives rejected:</strong>
+<ul>
+<li><strong>Separate API and dashboard logic:</strong> two sets of checks would drift.</li>
+<li><strong>Storing uploads for re-analysis:</strong> a privacy and storage risk with no current use.</li>
+<li><strong>Adding authentication now:</strong> an access model needs a deployment target, and there isn't
+one (P10-05).</li>
+</ul>
+</li>
+<li><strong>Trade-offs:</strong>
+<ul>
+<li>Not deployable beyond one machine as is. There is no authentication, TLS, rate limiting,
+OS-level sandbox for the tools (P4-13), or job queue. <code>docs/app.md</code> lists these
+limitations.</li>
+</ul>
+</li>
+</ul>
+<h2 id="adr-025--one-pinned-image-for-the-app-and-for-reproduction-reproduction-is-checked-by-code">ADR-025 — One pinned image for the app and for reproduction; reproduction is checked by code</h2>
+<ul>
+<li><strong>Status:</strong> Accepted (Phase 11, 2026-11-30).</li>
+<li><strong>Context:</strong>
+<ul>
+<li>Phase 11 is accepted when a fresh clone reproduces a headline experiment. Success criterion
+§14 asks more: every reported number from a script and a dataset hash, and a mini D1 plus E1
+from one command.</li>
+<li>The app's predictions depend on Yosys's generic cell count, so the Yosys version is part of
+the model.</li>
+<li>This container stops background jobs, the Docker daemon included, after 2 hours.</li>
+</ul>
+</li>
+<li><strong>Choice:</strong>
+<ul>
+<li><strong>Base image:</strong> Ubuntu 24.04, pinned by digest, because its apt packages are exactly Yosys
+0.33 and Verilator 5.020 (the D3 versions, also used in CI). The build fails if either
+changes. We use its Python 3.12 rather than the development Python 3.13; that difference is
+part of what R1 tests.</li>
+<li><strong><code>requirements.lock</code>:</strong> the development versions, resolved in a clean Python 3.12 venv for
+the extras the image needs (not <code>copilot</code>).</li>
+<li><strong>Build-time CA as a BuildKit secret</strong> (<code>pip_ca</code>, optional). It works behind proxies that
+re-terminate TLS and never enters a layer. Verified: no secret, CA or proxy variable in the
+image.</li>
+<li><strong>Runtime hardening in <code>compose.yaml</code>:</strong> non-root user, read-only root, tmpfs for scratch,
+no capabilities, no-new-privileges, a PID limit, init, healthchecks, and ports on 127.0.0.1
+only.</li>
+<li><strong>Reproduction is a program, not a reading</strong> (<code>scripts/reproduce.py</code>):
+<ul>
+<li>each primary experiment is re-run with its original command and compared leaf by leaf with
+the committed record, under rules pre-registered in <code>docs/experiments.md</code> §17;</li>
+<li>committed records are always restored, and new ones are kept separately.</li>
+</ul>
+</li>
+<li><strong>CI</strong> builds the image, runs tests inside it, starts the hardened stack, checks one real
+analysis through the published port, and reproduces E7, E8 and E9 on GitHub's machines.
+Actions are pinned to commit SHAs.</li>
+</ul>
+</li>
+<li><strong>Alternatives rejected:</strong>
+<ul>
+<li><strong><code>python:3.13-slim</code>:</strong> it matches the development Python, but Debian's Yosys and Verilator
+differ from the versions that built D3. Changing the app's model inputs is worse than
+changing the Python minor version.</li>
+<li><strong>Re-running the reproduction at each record's original commit:</strong> that tests history, not the
+repository as it stands. It is the fallback if a record fails.</li>
+<li><strong>Network isolation by an internal Docker network:</strong> it would also block the published port.
+A tool sandbox is left as TODO P10-09.</li>
+</ul>
+</li>
+<li><strong>Trade-offs:</strong>
+<ul>
+<li>The image is about 1.45 GB.</li>
+<li>The full R1 takes about 3 hours, so CI runs only the fast subset.</li>
+<li>Same VM type as the original runs, so the main R1 is not a cross-machine test. The CI subset
+is.</li>
+</ul>
+</li>
+<li><strong>Amendment (2026-11-30, after CI run 60):</strong>
+<ul>
+<li>&quot;Identical&quot; holds per CPU family, not across machines. On runners without AVX-512, one E8
+value (a secondary PR-AUC) changes in the 5th decimal.</li>
+<li><strong>Choice:</strong> CI accepts exactly the documented alternative values, listed with their sources in
+<code>experiments/reproduction/known_differences.json</code>. Any other difference still fails.</li>
+<li><strong>Correction (2026-12-01, after CI runs 67 and 70):</strong>
+<ul>
+<li>The first alternative came from forcing OpenBLAS's AVX2 kernels on an AVX-512 Xeon.</li>
+<li>A real AVX2-only CPU, the AMD EPYC 7763, gives a different value (0.9571589). It is now
+listed too.</li>
+<li>Still exact values, not a tolerance, so a new CPU family fails CI with a named leaf and
+value.</li>
+</ul>
+</li>
+<li><strong>Rejected alternatives:</strong>
+<ul>
+<li>a general tolerance, which would also hide real drift;</li>
+<li>pinning one kernel in CI, which would not match the records' kernel;</li>
+<li>skipping E8 in CI.</li>
+</ul>
+</li>
+<li>R1 is unchanged. Reproduction summaries now record the CPU model and the kernel each BLAS
+library selected.</li>
+</ul>
+</li>
+</ul>
+<h2 id="adr-026--runtime-label-quality-record-the-boot-flag-slow-starts-warm-up-before-sweeps">ADR-026 — Runtime-label quality: record the boot, flag slow starts, warm up before sweeps</h2>
+<ul>
+<li><strong>Status:</strong> Accepted (P11-09, 2026-12-01).</li>
+<li><strong>Context:</strong>
+<ul>
+<li>R2 found one run whose runtime label was 2× too large because its tools started slowly.</li>
+<li>D1 has three such runs, after reboots or long pauses.</li>
+<li>L1 (<code>docs/experiments.md</code> §18, <code>docs/results_label_quality.md</code>) tested the obvious
+explanation, a cold page cache, and rejected it: dropping the cache adds no overhead.</li>
+<li>The likely cause is a slow first read of data the VM has not served since it booted. It
+cannot be tested without a fresh boot.</li>
+</ul>
+</li>
+<li><strong>Choice:</strong>
+<ul>
+<li><strong>The host fingerprint records the kernel's boot id,</strong> so the first runs after a boot can be
+found later.</li>
+<li><strong>Slow starts are flagged by an observable signature:</strong> <code>write_binary_libs</code> above
+1.0 s + 0.5 s per converted library (<code>siliconai.label_quality.slow_start</code>,
+<code>scripts/flag_slow_starts.py</code>). The signature does not depend on the mechanism.</li>
+<li><strong><code>siliconai sweep --warmup</code> (W1) is available but off by default,</strong> as L1's protocol said
+for this outcome. It may become the default only after a test from a fresh boot (TODO
+P11-10).</li>
+<li><strong>Frozen datasets are not changed.</strong> D1 v1 and v2 keep their flagged rows, and the
+pre-registered results stand. The effect of removing them is reported as exploratory.</li>
+</ul>
+</li>
+<li><strong>Alternatives rejected:</strong>
+<ul>
+<li><strong>Drop flagged runs from D1 and re-freeze:</strong> that would change the data behind every
+reported number, after the fact.</li>
+<li><strong>Turn the warm-up on anyway:</strong> it costs 3–8 s per platform per sweep. Its benefit after a
+boot is plausible but untested, and the protocol said not to.</li>
+<li><strong>Subtract an estimated overhead from flagged labels:</strong> there is no measured per-step model
+of the overhead to subtract.</li>
+</ul>
+</li>
+<li><strong>Trade-offs:</strong> future datasets still contain slow starts unless someone runs the flag script.
+The boot id makes the check cheaper, not automatic.</li>
+<li><strong>Update (2026-12-02, after L2, §19):</strong>
+<ul>
+<li><strong>The after-boot cold state is real:</strong> in the first run after a boot, the steps whose tools
+were not warmed took +5.48 s (L2a supported).</li>
+<li><strong>The decision is unchanged:</strong> whether the warm-up removes it is supported only post hoc
+(+0.31 s in warmed OpenROAD steps), because L2b named a step asap7 does not run. So
+<code>--warmup</code> stays off by default, as L2's rule said.</li>
+<li><strong>What would change it:</strong> L3 (§20) repeats the test with the steps fixed in advance, at the
+next fresh boot.</li>
+</ul>
+</li>
+<li><strong>Update (2026-12-05, after L3, §20): the warm-up is on by default.</strong>
+<ul>
+<li>L3 ran 45 s after a boot. L3a was supported (+5.11 s in unwarmed steps), and so was L3b
+(+0.30 s in warmed OpenROAD steps), matching L2.</li>
+<li>As §20 specified, <code>siliconai sweep</code> runs the full W1 before each platform's first run in a
+chunk; <code>--no-warmup</code> skips it.</li>
+<li><code>scripts/reproduce_mini_d1.sh</code> passes <code>--no-warmup</code>, so R2's procedure stays as it was run.</li>
+<li>Frozen datasets are still unchanged.</li>
+<li>The cost is time: W1 reads 1.1–1.3 GB per platform, about 2–8 s once the tools have been read
+in a boot, more right after a boot (not measured; TODO P11-12).</li>
+</ul>
+</li>
+<li><strong>Update (2026-12-06, after L4, §21): the flag uses idle time.</strong>
+<ul>
+<li><strong>The rule:</strong> a run is flagged if its label steps' idle time (wall − CPU) is I ≥ 0.5 s and
+r = ln(T / (T − I)) ≥ 0.05. It replaces the <code>write_binary_libs</code> rule as the default.</li>
+<li><strong>Why:</strong>
+<ul>
+<li>it catches a cold tool at any step, which the old rule did not (L3's first asap7 run);</li>
+<li>it measures the label's inflation directly, so it ignores a slow start that barely
+affects a long run (D1's <code>aes</code> on asap7: r = 0.023).</li>
+</ul>
+</li>
+<li><strong>Validation:</strong> 4 unseen pairs, with both criteria passed. The old rule is kept as
+<code>--rule wbl</code>, and its outputs are unchanged.</li>
+<li><strong>A weakness L2 showed:</strong> the slow-start flag misses runs whose first OpenROAD step was warm
+but whose later tools were cold.</li>
+<li><strong>Sensitivity (exploratory):</strong> removing the 4 runs it flags leaves H1 and H1b not supported
+and every best baseline unchanged. One secondary E1 target whose interval ended within 0.02
+of zero flips (<code>y__floorplan__ln_peak</code>, a memory label). The published verdicts stand, and
+per-target verdicts are read with their intervals.</li>
+</ul>
+</li>
+</ul>
+<h2 id="adr-027--the-public-deployment-is-a-static-read-only-documentation-site-on-vercel">ADR-027 — The public deployment is a static, read-only documentation site on Vercel</h2>
+<ul>
+<li><strong>Status:</strong> Accepted (2026-12-06, at the request to deploy on Vercel).</li>
+<li><strong>Context:</strong>
+<ul>
+<li>The user asked for deployment on Vercel.</li>
+<li>The app runs Yosys and Verilator on uploaded RTL and has no authentication, TLS or rate
+limiting (ADR-024; TODO P10-05 to P10-09). Exposing it publicly would contradict the
+project's own security limits.</li>
+<li>Vercel serves static files and short serverless functions. It cannot run the EDA tools or
+the Docker image.</li>
+</ul>
+</li>
+<li><strong>Choice:</strong>
+<ul>
+<li><strong>Public:</strong> a static site generated from the repository's Markdown
+(<code>scripts/build_site.py</code>). It is read-only, has no JavaScript, and is protected by a strict
+Content-Security-Policy.</li>
+<li><strong>Not public:</strong> the app, raw records and datasets. The app stays local (ADR-024, ADR-025).</li>
+<li><strong>Deploy:</strong> the built site is committed in <code>public/</code>. Vercel deploys it from GitHub with no
+install or build step (the root <code>vercel.json</code>), so it never runs the project's Python code.
+A test fails if <code>public/</code> is older than the documents. <code>scripts/deploy_vercel.py</code> is the
+alternative without GitHub: it uploads only the built files through Vercel's API, with the
+token from <code>VERCEL_TOKEN</code>.</li>
+<li><strong>Why commit the build:</strong> Vercel's import screen did not offer the build overrides, and a
+build on Vercel's machines could not be tested from here. Serving prebuilt files cannot fail
+to build.</li>
+<li><strong>Content:</strong> the site renders the same documents as the repository, so it cannot disagree
+with them. Its numbers come from committed records, like everything else.</li>
+</ul>
+</li>
+<li><strong>Alternatives rejected:</strong>
+<ul>
+<li><strong>The FastAPI app as a Vercel function:</strong> no EDA tools there, no authentication, and public
+uploads to an unauthenticated endpoint.</li>
+<li><strong>A prediction-only API</strong> (B1 on posted features): an unauthenticated public compute
+endpoint without rate limiting, for little value over the documented results.</li>
+<li><strong>A hand-written site:</strong> it would drift from the documents.</li>
+</ul>
+</li>
+<li><strong>Consequences:</strong>
+<ul>
+<li>A public page now exists. A mistake in the documents is published when the site is
+rebuilt, so the site is rebuilt from committed, CI-tested commits only.</li>
+<li>Deploying the app publicly still needs P10-05 to P10-09 first.</li>
+</ul>
+</li>
+</ul>
+</main>
+</div>
+<footer class="foot">A static, read-only snapshot of the repository's documentation. Every number comes from a committed experiment record. The app itself (RTL upload and EDA tools) runs only locally.</footer>
+</body>
+</html>

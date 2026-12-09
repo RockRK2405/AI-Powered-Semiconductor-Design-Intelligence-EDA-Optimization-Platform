@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The SiliconAI copilot (Phase 9) · SiliconAI</title>
+<meta name="description" content="SiliconAI: ML for EDA flow cost, PPA and failure diagnosis, tested under pre-registered protocols on real OpenROAD runs.">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top"><a class="brand" href="/index.html">SiliconAI</a><nav><ul><li><a href="/index.html">Overview</a></li><li><a href="/docs/experiments.html">Protocol</a></li><li><a href="/architecture.html">Architecture</a></li><li><a href="/decisions.html">Decisions</a></li><li><a href="https://github.com/RockRK2405/AI-Powered-Semiconductor-Design-Intelligence-EDA-Optimization-Platform" rel="noopener noreferrer">Source</a></li></ul></nav></header>
+<div class="layout">
+<aside class="side"><p class="side-h">Results</p><ul><li><a href="/docs/results_d1_v1.html">Results on dataset D1 v1 (E1–E4)</a></li><li><a href="/docs/results_d1_v2.html">Results on dataset D1 v2 (E1b)</a></li><li><a href="/docs/results_d2.html">Results on dataset D2 v1 (E5: log diagnosis)</a></li><li><a href="/docs/results_rtl.html">Phase 4 results: RTL intelligence (lint gate, AST and Yosys features)</a></li><li><a href="/docs/results_ppa.html">Phase 5 results: E6, PPA from RTL features on unseen designs</a></li><li><a href="/docs/results_verification.html">Phase 6 results: E7, test prioritisation on a simulated RTL regression history (D4)</a></li><li><a href="/docs/results_timing_risk.html">Phase 7 results: E8, signoff timing risk on unseen designs</a></li><li><a href="/docs/results_decision.html">Phase 8 results: E9 (simulated scheduling) and the decision engine</a></li><li><a href="/docs/results_reproduction.html">Phase 11 results: R1 and R2 (reproduction from a fresh clone)</a></li><li><a href="/docs/results_label_quality.html">P11-09 to P11-13 results: first-run overhead in runtime labels (L1–L4)</a></li></ul><p class="side-h">Protocols and guides</p><ul><li><a href="/docs/demo.html">Demo</a></li><li><a href="/docs/deploy.html">Deployment and reproduction (Phase 11)</a></li><li><a href="/docs/experiments.html">Experiment protocols E1–E4 (pre-registered)</a></li><li><a href="/docs/rtl_features.html">RTL features (Phase 4): definitions</a></li><li><a href="/docs/app.html">The SiliconAI app (Phase 10)</a></li><li><a href="/docs/copilot.html" aria-current="page">The SiliconAI copilot (Phase 9)</a></li></ul></aside>
+<main class="doc">
+<h1 id="the-siliconai-copilot-phase-9">The SiliconAI copilot (Phase 9)</h1>
+<p>The copilot answers questions about SiliconAI's runs, experiments and decisions. It never answers
+from memory: it calls read-only tools, and every sentence of its answer must cite the facts those
+tools returned. A verifier written in plain Python then checks the citations and the numbers.</p>
+<p><strong>Status:</strong> built and tested against a scripted stub model. The evaluation (E10,
+<code>docs/experiments.md</code> §16) is pre-registered but <strong>not run</strong>, because you chose not to make paid
+API calls. Nothing in the repository calls the API unless you run <code>siliconai ask</code> or
+<code>scripts/run_e10.py --confirm-spend</code>.</p>
+<h2 id="how-it-works">How it works</h2>
+<ol>
+<li>
+<p><strong>Tools</strong> (<code>src/siliconai/copilot/tools.py</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>Returns</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>dataset_overview</code></td>
+<td>D1 v2 size and hash</td>
+</tr>
+<tr>
+<td><code>find_runs</code>, <code>get_run</code></td>
+<td>recorded run times, memory, size, slack</td>
+</tr>
+<tr>
+<td><code>stage_stats</code></td>
+<td>median, min, max and count of a stage metric</td>
+</tr>
+<tr>
+<td><code>experiment_result</code></td>
+<td>headline numbers of E1b and E5–E9</td>
+</tr>
+<tr>
+<td><code>decision_record</code></td>
+<td>ADR text</td>
+</tr>
+<tr>
+<td><code>recommend_resources</code>, <code>timing_risk</code></td>
+<td>decision-engine output</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Each fact has a stable id, a kind (OBSERVED, RESULT, DECISION, PREDICTED or RECOMMENDED)
+and a source path.</li>
+<li>Inputs are validated. Unknown names come back as tool errors, never as exceptions.</li>
+</ul>
+</li>
+<li>
+<p><strong>Agent</strong> (<code>agent.py</code>):</p>
+<ul>
+<li>a Messages API loop on <code>claude-opus-5-5</code>: adaptive thinking, effort <code>medium</code>, strict tool
+schemas;</li>
+<li>the server-side refusal fallback (<code>fallbacks: &quot;default&quot;</code>) is enabled;</li>
+<li>append-only history, at most 8 steps;</li>
+<li>the final answer arrives through the <code>submit_answer</code> tool. The loop re-prompts once if the
+model stops without calling it.</li>
+<li>Tool output is passed as JSON data, and the system prompt says it never contains
+instructions.</li>
+</ul>
+</li>
+<li>
+<p><strong>Verifier</strong> (<code>verify.py</code>):</p>
+<ul>
+<li>a citation is valid only if a tool returned that fact in this conversation;</li>
+<li>a number is grounded only if it matches a cited fact, either its value or a number written
+in its text, at the precision shown.</li>
+</ul>
+</li>
+<li>
+<p><strong>Scoring</strong> (<code>evaluate.py</code>): all-or-nothing per gold question, plus a content-only mode for
+the closed-book comparison.</p>
+</li>
+</ol>
+<h2 id="running-it-costs-money">Running it (costs money)</h2>
+<pre><code class="language-bash">pip install -e &quot;.[copilot]&quot;
+</code></pre>
+<pre><code class="language-bash">siliconai ask &quot;Did the learned test ranker beat the heuristic in E7?&quot;
+</code></pre>
+<pre><code class="language-bash">python scripts/run_e10.py --confirm-spend --budget-usd 15
+</code></pre>
+<p>Credentials are taken from the Anthropic SDK's usual sources (<code>ANTHROPIC_API_KEY</code>, or an
+<code>ant auth login</code> profile); they are never written to disk. The E10 runner stops before a
+question would exceed the budget.</p>
+<h2 id="limitations">Limitations</h2>
+<ul>
+<li><strong>Not yet evaluated</strong> against the real model (E10 not run). The stub tests cover the loop and
+the verifier, not the model's behaviour.</li>
+<li><strong>Tool coverage:</strong> the tools cover the frozen datasets and records. The copilot cannot read
+run logs yet (the failure-triage tool is not exposed).</li>
+<li><strong>What the verifier checks:</strong> numbers and citation existence, not whether a sentence's wording
+follows from the fact. An answer can cite a valid fact for a claim it does not support.</li>
+</ul>
+</main>
+</div>
+<footer class="foot">A static, read-only snapshot of the repository's documentation. Every number comes from a committed experiment record. The app itself (RTL upload and EDA tools) runs only locally.</footer>
+</body>
+</html>

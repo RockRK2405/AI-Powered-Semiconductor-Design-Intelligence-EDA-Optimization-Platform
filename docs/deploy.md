@@ -120,32 +120,30 @@ README, every page in `docs/`, `ARCHITECTURE.md` and `DECISIONS.md` (ADR-027).
 - The deploy script uploads only the built files, and refuses any other file type.
 - The token comes from `VERCEL_TOKEN`, never from the command line or the repository.
 
-**Build and deploy:**
+**How it is published:**
+
+- `public/` holds the built site and is committed. Vercel deploys the repository from GitHub and
+  serves `public/` as is: the root `vercel.json` sets the output directory and turns off any
+  install or build step, so Vercel never runs the project's Python code.
+- Every push to the default branch redeploys it.
+- **After editing any document,** rebuild `public/` before committing:
 
 ```bash
 pip install -e ".[site]"
 ```
 
 ```bash
-python scripts/build_site.py --out site --repo-url https://github.com/<owner>/<repo>
+python scripts/build_site.py
 ```
 
-```bash
-VERCEL_TOKEN=... python scripts/deploy_vercel.py --site site --project siliconai
-```
-
-- `--repo-url` turns links to code and records into links to the repository, at the commit the
-  site was built from. Without it they stay plain text.
-- The build is deterministic: the same commit gives the same files.
-- `--preview` makes a preview deployment instead of production.
-- **Deploying on every push (not set up or tested here):** connect the repository in Vercel,
-  with `pip install markdown-it-py && python3 scripts/build_site.py --out site` as the build
-  command and `site` as the output directory. The builder takes the commit from
-  `VERCEL_GIT_COMMIT_SHA` when Vercel sets it.
+- A test fails if `public/` is older than the Markdown, so CI catches a forgotten rebuild.
+- The build is deterministic. Links to code and records point to the repository's `main` branch.
+- **Without GitHub:** `VERCEL_TOKEN=... python scripts/deploy_vercel.py` uploads `public/`
+  through Vercel's API (`--preview` for a preview deployment).
 
 **Limits:**
 
-- The site is a snapshot. It changes only when it is rebuilt and deployed.
+- The site changes only when `public/` is rebuilt and pushed.
 - It has no search.
 
 ## Reproducing the experiments
