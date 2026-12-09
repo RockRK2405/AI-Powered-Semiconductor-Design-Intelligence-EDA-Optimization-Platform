@@ -10,6 +10,8 @@ After a run, it diagnoses failures from the logs and points to the lines that su
 diagnosis. Every model was tested on design families it had never seen, against a simple baseline,
 under a protocol written before the data existed.
 
+**Project site (results and documentation, read-only):** https://siliconai.vercel.app
+
 > **Status: complete through Phase 11 (deployment and validation).**
 > - The app runs locally in a hardened container.
 > - Reproduction from a fresh clone passed:

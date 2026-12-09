@@ -203,6 +203,6 @@ Each item is specific and independently checkable. IDs are stable.
   - Down-weighting is possible with the columns, but no analysis uses it yet.
 - [x] P11-15 A public, static, read-only project site on Vercel (ADR-027, `docs/deploy.md`):
   `scripts/build_site.py` and `scripts/deploy_vercel.py`. The app itself is not deployed.
-- [ ] P11-16 Deploy the site from GitHub. `public/` is committed with a root `vercel.json`, so
+- [x] P11-16 Deploy the site from GitHub (live at https://siliconai.vercel.app). `public/` is committed with a root `vercel.json`, so
   importing the repository in Vercel (Add New → Project) deploys it with no settings and
   redeploys on every push. Waiting for you to import it; then record the URL.

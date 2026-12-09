@@ -736,7 +736,8 @@ override conflicts with it. In the image, 20 design configs fix the floorplan (`
     Vercel can't run the tools anyway. It stays local (ADR-024).
   - Checked: 27 files, 2.6 MB. Playwright on desktop and phone width showed no console errors
     and no horizontal scroll.
-  - **Deploy status:** pending. The Vercel token saved on the session's environment never
+  - **Deploy status (2026-12-09): live at https://siliconai.vercel.app**, deployed by you from
+    GitHub; it redeploys on every push. History: the Vercel token saved on the session's environment never
     reached Vercel ("missing token"). Since then, the built site is committed in `public/`, with a
     root `vercel.json`, so importing the repository in Vercel deploys it with no settings.
 - **Branch (2026-12-09):** `main` now exists at the same commit as
